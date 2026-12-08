@@ -1,0 +1,49 @@
+----------------------------------------------------------------------
+Ran 59 tests in 1.502s
+
+OK
+Автономний крок 1
+Автономний крок 2
+Автономний крок 1
+/tmp/tmp87wh5ewm/check.js:1
+let x=;
+      ^
+
+SyntaxError: Unexpected token ';'
+    at wrapSafe (node:internal/modules/cjs/loader:1662:18)
+    at checkSyntax (node:internal/main/check_syntax:78:3)
+
+Node.js v22.16.0
+
+Автономний крок 2
+Автономний крок 1
+Автономний крок 1
+runtime error
+Автономний крок 2
+runtime error
+Автономний крок 3
+runtime error
+Автономний крок 4
+runtime error
+Автономний крок 5
+runtime error
+Автономний крок 6
+runtime error
+Автономний крок 7
+runtime error
+Автономний крок 8
+runtime error
+Автономний крок 9
+runtime error
+Автономний крок 10
+runtime error
+Автономний крок 11
+runtime error
+Автономний крок 12
+runtime error
+Автономний крок 1
+Автономний крок 1
+Автономний крок 1
+Автоматично запускаю Ollama…
+
+Real runtime: Chromium launched; game file navigation blocked by administrator. Node syntax check passed. Ollama, diffusers, rembg unavailable. Windows untested.
