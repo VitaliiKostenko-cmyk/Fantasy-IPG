@@ -31,6 +31,7 @@ class ProjectMemory:
 
 def approve_task(agent):
     pending=[t for t in agent.data['tasks'] if t['status']=='review']
+    pending=[t for t in pending if not any(x.get('root_id')==t['id'] and x['status']!='approved' for x in agent.data['tasks'])]
     if len(pending)!=1: return 'Потрібен рівно один етап на узгодженні; поточна кількість: '+str(len(pending))
     task=pending[0]
     if any(t.get('root_id')==task['id'] and t['status']!='approved' for t in agent.data['tasks']):
