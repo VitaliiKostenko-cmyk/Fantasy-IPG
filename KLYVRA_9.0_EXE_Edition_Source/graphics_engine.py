@@ -10,19 +10,20 @@ class GraphicsEngine:
         self.game=self.root/'Fantasy_IPG_2_Alpha_004.html'
     def edit(self, engine, reference, prompt, status=lambda s:None, strength=.35):
         if not 0.1 <= strength <= .85: raise ValueError('Некоректна сила редагування')
-        import torch
-        from diffusers import StableDiffusionImg2ImgPipeline
-        status('Завантаження Image-to-Image…')
-        from quality_agent import hardware, profile
-        settings=profile(hardware())
-        device=settings['device'] if torch.cuda.is_available() else 'cpu'
-        if engine.pipe is None:
-            pipe=StableDiffusionImg2ImgPipeline.from_pretrained('stable-diffusion-v1-5/stable-diffusion-v1-5',torch_dtype=torch.float16 if device=='cuda' else torch.float32,use_safetensors=True).to(device)
-        else: pipe=StableDiffusionImg2ImgPipeline(**engine.pipe.components)
-        pipe.enable_attention_slicing()
-        with Image.open(reference) as im:
-            im=ImageOps.exif_transpose(im).convert('RGBA'); bg=Image.new('RGBA',im.size,'white'); bg.alpha_composite(im); im=ImageOps.pad(bg.convert('RGB'),(512,768),color='white')
-        result=pipe(prompt=prompt,image=im,strength=strength,num_inference_steps=settings['steps'],guidance_scale=7,negative_prompt='distorted anatomy, duplicate limbs, blurry').images[0]
+        from local_engine import generation_settings
+        with engine.lock:
+            pipe = engine.get_pipeline(status, edit=True)
+            with Image.open(reference) as im:
+                im = ImageOps.exif_transpose(im).convert('RGBA')
+                orientation = 'portrait' if im.height > im.width else 'landscape' if im.width > im.height else ''
+                settings = generation_settings(engine.available_vram(), orientation)
+                bg = Image.new('RGBA', im.size, 'white')
+                bg.alpha_composite(im)
+                im = ImageOps.pad(bg.convert('RGB'), (settings['width'], settings['height']), color='white')
+            def progress(pipe, step, timestep, kwargs):
+                status(f'Редагування: крок {step+1}')
+                return kwargs
+            result = pipe(prompt=prompt, image=im, strength=strength, num_inference_steps=settings['num_inference_steps'], guidance_scale=settings['guidance_scale'], callback_on_step_end=progress, negative_prompt='distorted anatomy, duplicate limbs, blurry').images[0]
         from uuid import uuid4
         folder=self.root/'candidates'; folder.mkdir(exist_ok=True)
         p=folder/(uuid4().hex+'.png'); result.save(p); return p
