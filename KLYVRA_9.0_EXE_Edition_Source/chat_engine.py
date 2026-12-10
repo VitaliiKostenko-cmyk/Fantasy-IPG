@@ -15,7 +15,7 @@ class ChatEngine:
     def clear(self):
         self.store.clear()
         self.history=[]
-    def chat(self,prompt,status):
+    def chat(self,prompt,status,on_token=None,stop=None):
         status('Підключення локального діалогу…')
         models=ensure_server(request,status)
         if not any(m.get('name')==MODEL for m in models.get('models',[])):
@@ -24,8 +24,24 @@ class ChatEngine:
             if result.get('status')!='success': raise RuntimeError(str(result))
         messages=[{'role':'system','content':'Ти KLYVRA, локальний помічник. Відповідай українською. Не стверджуй, що створив зображення.'}]+self.history[-12:]+[{'role':'user','content':prompt}]
         status('Формую відповідь…')
-        result=request('/api/chat',{'model':MODEL,'messages':messages,'stream':False,'keep_alive':0},600)
-        answer=result['message']['content']
+        payload={'model':MODEL,'messages':messages,'stream':True,'keep_alive':'5m'}
+        req=urllib.request.Request(BASE+'/api/chat',data=json.dumps(payload).encode(),headers={'Content-Type':'application/json'})
+        parts=[]
+        done=False
+        with urllib.request.urlopen(req,timeout=120) as response:
+            for line in response:
+                if stop is not None and stop.is_set(): raise RuntimeError('Запит зупинено.')
+                event=json.loads(line)
+                if event.get('error'): raise RuntimeError(event['error'])
+                token=event.get('message',{}).get('content','')
+                if token:
+                    parts.append(token)
+                    if on_token: on_token(token)
+                if event.get('done'):
+                    done=True
+                    break
+        if not done: raise RuntimeError('Потік відповіді перервано.')
+        answer=''.join(parts)
         if not isinstance(answer,str) or not answer.strip(): raise RuntimeError('Модель повернула порожню відповідь.')
         self.history=(self.history+messages[-1:]+[{'role':'assistant','content':answer}])[-100:]
         try: self.store.save(self.history)
