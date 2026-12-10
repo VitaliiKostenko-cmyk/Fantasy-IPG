@@ -23,7 +23,7 @@ class SimpleApp:
         win.title('KLYVRA  •  Local Studio'); win.geometry('960x760'); win.minsize(480,480); win.configure(bg=bg)
         header=tk.Frame(win,bg=bg); header.pack(fill='x',padx=30,pady=(22,8))
         tk.Label(header,text='✦  K L Y V R A',bg=bg,fg=accent,font=('Segoe UI',16,'bold')).pack(side='left')
-        tk.Label(header,text='LOCAL  /  9.0',bg=bg,fg=muted,font=('Segoe UI',9)).pack(side='right')
+        tk.Label(header,text='LOCAL  /  10.0',bg=bg,fg=muted,font=('Segoe UI',9)).pack(side='right')
         tk.Frame(win,bg='#35473b',height=1).pack(fill='x',padx=30)
         footer=tk.Frame(win,bg=bg); footer.pack(side='bottom',fill='x',padx=30,pady=(8,20))
         self.status=tk.Label(footer,text='Готово до творчості',bg=bg,fg=muted,font=('Segoe UI',10),wraplength=400); self.status.pack(fill='x',pady=(0,8))
@@ -31,20 +31,10 @@ class SimpleApp:
         self.entry=tk.Text(bar,height=3,wrap='word',bg=panel,fg=ink,insertbackground=accent,relief='flat',font=('Segoe UI',13),padx=8,pady=8,undo=True); self.entry.pack(fill='x',padx=12,pady=(6,0))
         self.entry.bind('<Return>',self.enter); self.entry.bind('<Control-Return>',self.enter)
         actions=tk.Frame(bar,bg=panel); actions.pack(fill='x',padx=12,pady=(0,10))
-        tk.Button(actions,text="Розробник гри",command=self.develop).pack(side="left")
-        tk.Button(actions,text="Стоп",command=self.dev.stop.set).pack(side="left")
-        tk.Button(actions,text="Референс",command=self.attach_file).pack(side="left")
-        tk.Button(actions,text="Редагувати спрайт",command=self.edit_sprite).pack(side="left")
-        tk.Button(actions,text="У гру",command=self.install_sprite).pack(side="left")
-        tools=tk.Frame(footer,bg=bg); tools.pack(fill='x')
-        for label,cmd in [('Видалити фон',self.remove_bg),('Маски',self.mask_editor),('Шари у гру',self.install_layers)]: tk.Button(tools,text=label,command=cmd).pack(side='left')
-        from smart_ui import open_smart, open_align
-        tk.Button(tools,text='Сегментація',command=lambda:open_smart(self)).pack(side='left')
-        tk.Button(tools,text='Координати шару',command=lambda:open_align(self)).pack(side='left')
-        auto=tk.Frame(footer,bg=bg); auto.pack(fill='x')
-        tk.Button(auto,text='Автономна розробка / продовжити',command=self.autonomous).pack(side='left')
-        tk.Button(auto,text="Доробити гру",command=self.factory).pack(side="left")
-        tk.Button(auto,text="Підтвердити етап",command=self.factory_approve).pack(side="left")
+        self.chat_stop=threading.Event()
+        self.chat_busy=False
+        tk.Button(actions,text="Стоп",command=self.stop_request).pack(side="left")
+        tk.Button(actions,text="＋ Файл",command=self.attach_file).pack(side="left")
         self.send=tk.Button(actions,text='Надіслати  ↑',command=self.submit,bg=accent,fg=bg,activebackground='#d0e5bb',activeforeground=bg,relief='flat',bd=0,padx=16,pady=8,cursor='hand2',font=('Segoe UI',11,'bold')); self.send.pack(side='right')
         tk.Label(footer,text='Enter — надіслати   ·   Shift+Enter — новий рядок   ·   Локальний ШІ',bg=bg,fg=muted,font=('Segoe UI',9)).pack(pady=(9,0))
         self.stage=tk.Frame(win,bg=bg); self.stage.pack(fill='both',expand=True,padx=30,pady=12)
@@ -111,7 +101,6 @@ class SimpleApp:
         if event.state & 1:return None
         self.submit(); return 'break'
     def attach_file(self):
-        if self.busy:return
         paths=filedialog.askopenfilenames(filetypes=[('Зображення','*.png *.jpg *.jpeg *.webp')]); self.refs=list(paths); self.status.configure(text=f'Референсів: {len(paths)}' if paths else '')
     def edit_sprite(self):
         if self.busy:return
@@ -176,30 +165,75 @@ class SimpleApp:
             try:self.q.put(('chat',(task,self.dev.run(task,lambda s:self.q.put((None,s))))))
             except Exception as e:self.q.put((False,str(e)))
         threading.Thread(target=worker,daemon=True).start()
+    def stop_request(self):
+        self.chat_stop.set()
+        self.dev.stop.set()
+        self.status.configure(text='Запит на зупинку надіслано; графічна операція може завершитися пізніше.')
+    def append(self,text):
+        self.result.pack_forget()
+        self.dialog.pack(fill='both',expand=True)
+        self.dialog.configure(state='normal')
+        self.dialog.insert('end',text)
+        self.dialog.configure(state='disabled')
+        self.dialog.see('end')
     def submit(self):
-        if self.busy:return
         prompt=self.entry.get('1.0','end').strip()
         if not prompt:return
-        if prompt.lower()=="/clear":
-            if messagebox.askyesno("KLYVRA", "Очистити локальну історію діалогів?"):
-                try: self.chat.clear()
-                except OSError as e: messagebox.showerror("KLYVRA",str(e)); return
-                self.dialog.configure(state="normal"); self.dialog.delete("1.0","end"); self.dialog.configure(state="disabled")
-                self.entry.delete("1.0","end"); self.status.configure(text="Історію очищено")
+        if route(prompt):
+            if self.busy:
+                self.append('\nГрафічна операція вже виконується.\n')
+                return
+            self.entry.delete('1.0','end')
+            self.append('\nВи: '+prompt+'\nKLYVRA: Починаю графічну операцію.\n')
+            self.busy=True
+            self.started=time.monotonic()
+            self.phase='Графіка'
+            refs=list(self.refs)
+            def graphic():
+                try:
+                    status=lambda s:self.q.put((None,s))
+                    result=self.graphics.edit(self.engine,refs[0],prompt,status,.35) if refs else self.engine.generate(prompt,status)
+                    self.q.put(('graphic_done',result))
+                except Exception as e:self.q.put(('graphic_error',str(e)))
+            threading.Thread(target=graphic,daemon=True).start()
             return
-        self.last_prompt=prompt; self.entry.delete("1.0","end"); self.started=time.monotonic(); self.phase='Підготовка локального ШІ…'; logging.info('Generation started'); self.busy=True; self.send.configure(state='disabled'); self.status.configure(text='Підготовка локального ШІ…')
+        if self.chat_busy:return
+        self.entry.delete('1.0','end')
+        self.append('\nВи: '+prompt+'\nKLYVRA: ')
+        self.chat_busy=True
+        self.chat_stop.clear()
         def worker():
             try:
-                if route(prompt):
-                    self.q.put((True,self.engine.generate(prompt,lambda s:self.q.put((None,s)))))
-                else:
-                    self.q.put(("chat",(prompt,self.chat.chat(prompt,lambda s:self.q.put((None,s))))))
-            except Exception as e:
-                logging.exception('Generation failed'); self.q.put((False,str(e) or type(e).__name__))
+                self.chat.chat(prompt,lambda s:self.q.put(('chat_status',s)),lambda t:self.q.put(('token',t)),self.chat_stop)
+                self.q.put(('chat_done',''))
+            except Exception as e:self.q.put(('chat_done','\nПомилка: '+str(e)))
         threading.Thread(target=worker,daemon=True).start()
     def poll(self):
         try:
             ok,value=self.q.get_nowait()
+            if ok in ('token','chat_done','chat_status','graphic_done','graphic_error'):
+                if ok=='token': self.append(value)
+                elif ok=='chat_status': self.status.configure(text=value)
+                elif ok=='chat_done':
+                    self.chat_busy=False
+                    self.append(value+'\n\n')
+                else:
+                    self.busy=False
+                    if ok=='graphic_done':
+                        self.current=value
+                        with Image.open(value) as im:
+                            im.thumbnail((640,480))
+                            photo=ImageTk.PhotoImage(im.copy())
+                        if not hasattr(self,'previews'):self.previews=[]
+                        self.previews.append(photo)
+                        self.append('\nЗбережено: '+str(value)+'\n')
+                        self.dialog.configure(state='normal')
+                        self.dialog.image_create('end',image=photo)
+                        self.dialog.configure(state='disabled')
+                        self.append('\n')
+                    else:self.append('\nПомилка графіки: '+value+'\n')
+                self.win.after(30,self.poll)
+                return
             if ok is None:
                 self.phase=value; logging.info('%s',value); self.status.configure(text=value); self.win.after(150,self.poll); return
             self.busy=False; self.send.configure(state='normal')
