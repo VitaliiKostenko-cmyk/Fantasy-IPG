@@ -193,7 +193,8 @@ class SimpleApp:
             self.append('\nВи: '+prompt+'\nKLYVRA: Виконую завдання.\n')
             self.busy=True
             self.started=time.monotonic()
-            self.phase='Розробка'\n            self.dev.stop.clear()
+            self.phase='Розробка'
+            self.dev.stop.clear()
             def studio_worker():
                 try:
                     result=execute(self.dev,action,task,lambda s:self.q.put((None,s)))
