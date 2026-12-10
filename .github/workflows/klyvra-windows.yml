@@ -1,7 +1,7 @@
 name: KLYVRA Windows x64
 on:
   push:
-    branches: [klyvra-9-build]
+    branches: [klyvra-10-studio]
   workflow_dispatch:
 permissions:
   contents: read
@@ -31,6 +31,6 @@ jobs:
         run: ./packaging/build.ps1
       - uses: actions/upload-artifact@v4
         with:
-          name: KLYVRA-9-Windows-x64
+          name: KLYVRA-10-Windows-x64
           path: KLYVRA_9.0_EXE_Edition_Source/release/*
           if-no-files-found: error
