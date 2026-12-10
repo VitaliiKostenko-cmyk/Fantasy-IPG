@@ -11,6 +11,7 @@ from local_engine import LocalEngine
 from chat_engine import ChatEngine, route
 from developer_engine import DeveloperEngine, GOAL
 from graphics_engine import GraphicsEngine
+from studio_controller import route_command, execute
 
 
 def is_edit(prompt):
@@ -179,6 +180,28 @@ class SimpleApp:
     def submit(self):
         prompt=self.entry.get('1.0','end').strip()
         if not prompt:return
+        action, task = route_command(prompt)
+        if action == 'stop':
+            self.entry.delete('1.0','end')
+            self.stop_request()
+            return
+        if action != 'chat':
+            if self.busy:
+                self.append('\nДочекайтеся завершення поточної операції.\n')
+                return
+            self.entry.delete('1.0','end')
+            self.append('\nВи: '+prompt+'\nKLYVRA: Виконую завдання.\n')
+            self.busy=True
+            self.started=time.monotonic()
+            self.phase='Розробка'\n            self.dev.stop.clear()
+            def studio_worker():
+                try:
+                    result=execute(self.dev,action,task,lambda s:self.q.put((None,s)))
+                    self.q.put(('studio_done',result))
+                except Exception as e:
+                    self.q.put(('studio_done','Помилка: '+str(e)))
+            threading.Thread(target=studio_worker,daemon=True).start()
+            return
         if route(prompt):
             if self.busy:
                 self.append('\nГрафічна операція вже виконується.\n')
@@ -211,6 +234,12 @@ class SimpleApp:
     def poll(self):
         try:
             ok,value=self.q.get_nowait()
+            if ok == 'studio_done':
+                self.busy=False
+                self.append('\n'+str(value)+'\n')
+                self.status.configure(text='Готово')
+                self.win.after(30,self.poll)
+                return
             if ok in ('token','chat_done','chat_status','graphic_done','graphic_error'):
                 if ok=='token': self.append(value)
                 elif ok=='chat_status': self.status.configure(text=value)
