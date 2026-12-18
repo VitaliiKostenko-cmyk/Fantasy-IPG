@@ -85,8 +85,11 @@ class EngineConfig:
     offline: bool = False
     cpu_fallback: bool = True
     cpu_dtype: str = "float32"
+    model_variant: str = ""
 
     def __post_init__(self):
+        if self.model_variant not in ("","fp16"):
+            raise ValueError("Unsupported model weight variant")
         if self.cpu_dtype not in ("float32","bfloat16"):
             raise ValueError("CPU dtype must be float32 or bfloat16")
         if self.family not in MODELS:
@@ -108,6 +111,7 @@ class EngineConfig:
             offline=os.environ.get("HF_HUB_OFFLINE") == "1",
             cpu_fallback=os.environ.get("KLYVRA_GRAPHICS_CPU_FALLBACK", "1") == "1",
             cpu_dtype=os.environ.get("KLYVRA_GRAPHICS_CPU_DTYPE","float32"),
+            model_variant=os.environ.get("KLYVRA_GRAPHICS_VARIANT",""),
         )
 
 
@@ -238,7 +242,9 @@ class LocalEngine:
         if controlled:
             kw["controlnet"] = d.ControlNetModel.from_pretrained(
                 cfg.control_model or CONTROL_MODELS[cfg.family], **kw)
-        if cfg.family == "sdxl" and not cfg.model and (policy != "cpu" or cfg.cpu_dtype == "bfloat16"):
+        if cfg.model_variant:
+            kw["variant"] = cfg.model_variant
+        elif cfg.family == "sdxl" and not cfg.model and (policy != "cpu" or cfg.cpu_dtype == "bfloat16"):
             kw["variant"] = "fp16"
         pipe = cls.from_pretrained(cfg.model or MODELS[cfg.family], **kw)
         if cfg.lora:
