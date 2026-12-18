@@ -74,7 +74,8 @@ def prepare(manifest_path, output, validation_fraction=.2, seed=42, resolution=1
             metadata.append({"file_name": name, "text": entry["caption"]})
             audit.append({"file": name, "split": split, "group": entry["group"],
                           "rights": entry["rights"], "permission_note": entry["permission_note"],
-                          "pixel_sha256": digest})
+                          "pixel_sha256": digest,
+                          "prepared_sha256": hashlib.sha256((folder/name).read_bytes()).hexdigest()})
         (folder/"metadata.jsonl").write_text("".join(json.dumps(x,ensure_ascii=False)+"\n" for x in metadata), encoding="utf-8")
         counts[split] = len(metadata)
     report = {"counts": counts, "resolution":resolution, "seed":seed, "entries":audit,
