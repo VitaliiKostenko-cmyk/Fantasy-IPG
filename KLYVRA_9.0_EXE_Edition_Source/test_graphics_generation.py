@@ -101,6 +101,8 @@ class GraphicsTests(unittest.TestCase):
         e.render("adult elf in opaque clothing",seed=42,single_character=True,size=(64,64),steps=2)
         self.assertIn("one character only",f.calls[-1]["prompt"])
         self.assertIn("multiple views",f.calls[-1]["negative_prompt"])
+        self.assertIn("decorative border",f.calls[-1]["negative_prompt"])
+        self.assertIn("plain solid background",f.calls[-1]["prompt"])
         self.assertTrue(e.last_run["single_character"])
         e.render("character lineup",seed=42,size=(64,64),steps=2)
         self.assertNotIn("one character only",f.calls[-1]["prompt"])
