@@ -7,7 +7,7 @@ import unittest
 from unittest.mock import patch
 
 from PIL import Image
-from local_engine import EngineConfig, LocalEngine, generation_settings, fit_box, cuda_failure, art_prompt, STYLE_ID, bounded_prompts
+from local_engine import EngineConfig, LocalEngine, generation_settings, fit_box, cuda_failure, art_prompt, STYLE_ID, bounded_prompts, latent_health
 from graphics_engine import GraphicsEngine
 from cpu_preflight import choose_dtype
 
@@ -95,6 +95,23 @@ class GraphicsTests(unittest.TestCase):
         self.assertEqual(EngineConfig(model_variant="fp16").model_variant,"fp16")
         with self.assertRaises(ValueError):
             EngineConfig(model_variant="unsupported")
+
+    def test_numeric_latent_guard(self):
+        class Scalar:
+            def __init__(self,value): self.value=value
+            def detach(self): return self
+            def abs(self): return self
+            def amax(self): return self
+            def item(self): return self.value
+        self.assertEqual(latent_health(Scalar(2.0)),2.)
+        self.assertIsNone(latent_health(None))
+        for value in (float("nan"),float("inf")):
+            with self.assertRaisesRegex(FloatingPointError,"Non-finite"):
+                latent_health(Scalar(value))
+        e=engine(Factory())
+        e.render("original adult courier",size=(64,64),steps=2,seed=42)
+        self.assertEqual(len(e.last_run["denoising_trace"]),1)
+        self.assertGreaterEqual(e.last_run["timing"]["inference_seconds"],0)
 
     def test_sampler_and_guidance_options(self):
         with self.assertRaisesRegex(ValueError,"scheduler"):
