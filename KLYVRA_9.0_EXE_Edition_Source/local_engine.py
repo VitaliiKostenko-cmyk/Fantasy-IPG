@@ -54,8 +54,11 @@ class EngineConfig:
     ip_scale: float = 0.55
     offline: bool = False
     cpu_fallback: bool = True
+    cpu_dtype: str = "float32"
 
     def __post_init__(self):
+        if self.cpu_dtype not in ("float32","bfloat16"):
+            raise ValueError("CPU dtype must be float32 or bfloat16")
         if self.family not in MODELS:
             raise ValueError("family must be sdxl or sd15")
         if not 0 <= self.lora_scale <= 2 or not 0 <= self.ip_scale <= 1:
@@ -74,6 +77,7 @@ class EngineConfig:
             control_model=os.environ.get("KLYVRA_GRAPHICS_CONTROL", ""),
             offline=os.environ.get("HF_HUB_OFFLINE") == "1",
             cpu_fallback=os.environ.get("KLYVRA_GRAPHICS_CPU_FALLBACK", "1") == "1",
+            cpu_dtype=os.environ.get("KLYVRA_GRAPHICS_CPU_DTYPE","float32"),
         )
 
 
@@ -199,12 +203,12 @@ class LocalEngine:
         prefix = "StableDiffusionXL" if cfg.family == "sdxl" else "StableDiffusion"
         suffix = {"text": "Pipeline", "edit": "Img2ImgPipeline", "mask": "InpaintPipeline"}[mode]
         cls = getattr(d, prefix + ("ControlNet" if controlled else "") + suffix)
-        dtype = t.float32 if policy == "cpu" else t.float16
+        dtype = getattr(t, cfg.cpu_dtype) if policy == "cpu" else t.float16
         kw = dict(torch_dtype=dtype, use_safetensors=True, local_files_only=cfg.offline)
         if controlled:
             kw["controlnet"] = d.ControlNetModel.from_pretrained(
                 cfg.control_model or CONTROL_MODELS[cfg.family], **kw)
-        if cfg.family == "sdxl" and not cfg.model and policy != "cpu":
+        if cfg.family == "sdxl" and not cfg.model and (policy != "cpu" or cfg.cpu_dtype == "bfloat16"):
             kw["variant"] = "fp16"
         pipe = cls.from_pretrained(cfg.model or MODELS[cfg.family], **kw)
         if cfg.lora:
@@ -355,7 +359,8 @@ class LocalEngine:
                 self.last_run = dict(seed=seed, family=self.config.family, device=policy, size=size,
                                      attempts=i+1, mode=mode, recovery=last_error, steps=settings["num_inference_steps"],
                                      model=self.config.model or MODELS[self.config.family],
-                                     style_profile=STYLE_ID if sprite else None)
+                                     style_profile=STYLE_ID if sprite else None,
+                                     dtype=self.config.cpu_dtype if policy == "cpu" else "float16")
                 if out.size != size:
                     raise RuntimeError(f"Unexpected pipeline output size: {out.size}, expected {size}")
                 if src is None:
