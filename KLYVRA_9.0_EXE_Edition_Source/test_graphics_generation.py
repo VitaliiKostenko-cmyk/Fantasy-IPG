@@ -9,6 +9,7 @@ from unittest.mock import patch
 from PIL import Image
 from local_engine import EngineConfig, LocalEngine, generation_settings, fit_box, cuda_failure, art_prompt, STYLE_ID, bounded_prompts
 from graphics_engine import GraphicsEngine
+from cpu_preflight import choose_dtype
 
 
 class FakeCuda:
@@ -84,6 +85,16 @@ class GraphicsTests(unittest.TestCase):
         self.assertTrue(p["prompt"].startswith("original adult elf"))
         self.assertTrue(p["prompt_2"].startswith("hand-drawn 2D RPG"))
         self.assertTrue(all(len(x.split())<=10 for x in p.values()))
+
+    def test_cpu_smoke_precision_budget(self):
+        self.assertEqual(choose_dtype(10,True),"bfloat16")
+        self.assertEqual(choose_dtype(16,False),"float32")
+        for ram,native in ((8,True),(12,False)):
+            with self.assertRaisesRegex(RuntimeError,"GPU runner"):
+                choose_dtype(ram,native)
+        self.assertEqual(EngineConfig(model_variant="fp16").model_variant,"fp16")
+        with self.assertRaises(ValueError):
+            EngineConfig(model_variant="unsupported")
 
     def test_default_sdxl(self):
         self.assertEqual(EngineConfig().family, "sdxl")
