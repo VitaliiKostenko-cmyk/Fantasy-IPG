@@ -39,7 +39,7 @@ class PoseTrainingTests(unittest.TestCase):
                 image=root/f"{i}.png"
                 Image.new("RGB",(128,256),(i,20,30)).save(image)
                 rows.append({"image":image.name,"actual":{"style_profile":STYLE_ID,"size":[128,256]},
-                             "profile":"sdxl","case":str(i),"seed":42})
+                             "profile":"sdxl","case":str(i),"seed":42,"image_sha256":digest(image)})
                 approvals.append({"file":image.name,"sha256":digest(image),
                                   "decision":"approved" if i<2 else "rejected",
                                   "rights":"owned","permission_note":"synthetic test fixture",
@@ -57,6 +57,11 @@ class PoseTrainingTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,"changed"):
                 prepare_dataset(manifest,root/"dataset2",resolution=512)
             approvals[0]["sha256"]=digest(root/"0.png")
+            decisions.write_text(json.dumps(approvals))
+            with self.assertRaisesRegex(ValueError,"since generation"):
+                make_manifest(results,decisions,root/"replaced.json")
+            rows[0]["image_sha256"]=approvals[0]["sha256"]
+            results.write_text(json.dumps(rows))
             approvals[0]["art_scores"]["proportions"]=2
             decisions.write_text(json.dumps(approvals))
             with self.assertRaisesRegex(ValueError,"criterion"):
