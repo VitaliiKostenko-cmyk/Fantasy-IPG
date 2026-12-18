@@ -75,6 +75,8 @@ class ActualDiffusion(unittest.TestCase):
             try:
                 result=engine.render("a",sprite=False,size=(64,64),steps=2,seed=42)
                 self.assertEqual(result.size,(64,64))
+                self.assertEqual(len(engine.last_run["denoising_trace"]),2)
+                self.assertTrue(all(x["latent_abs_max"] is not None for x in engine.last_run["denoising_trace"]))
                 again=engine.render("a",sprite=False,size=(64,64),steps=2,seed=42)
                 self.assertEqual(result.tobytes(),again.tobytes())
                 src=result.convert("RGBA")
