@@ -82,3 +82,23 @@ the same design in training and validation. Do not use unlicensed third-party ga
 The standard Diffusers 0.32.2 SDXL LoRA trainer can use the prepared `train` directory via
 `--train_data_dir`; install its official example requirements in a separate training venv.
 A trained LoRA checkpoint is not included. Use the validation set for independent human review.
+
+## Proportion-guided generation and LoRA launch plan
+`python pose_guides.py my-pose-test --prompt "original adult elf scout, opaque purple travel outfit"`
+creates three original COCO-style colored skeleton maps (neutral, alert, seated) with equal projected
+limb lengths, an SDXL OpenPose ControlNet manifest, and a rig JSON. Optionally pass
+`--identity original-approved.png` (authorized original character reference) and/or
+`--lora my-trained-style.safetensors`. Then run:
+`python graphics_benchmark.py my-pose-test/manifest.json my-pose-results`.
+The maps are synthetic 2D guides, not pose detection or verified character anatomy. The model may
+ignore or misinterpret a guide, and exact character identity still needs manual validation.
+
+`python lora_train_plan.py dataset-folder path/to/train_text_to_image_lora_sdxl.py new-checkpoint-dir`
+checks the dataset audit, permission records, dimensions and split before printing an actual command
+for the reviewed Diffusers 0.32.2 trainer. It does not auto-download or run the trainer.
+The real tiny-model CI test now performs an optimizer step on synthetic noise, exports a
+safetensors LoRA adapter and reloads it for inference. This proves the mechanics only, not learned art.
+
+The optional `benchmark_sdxl_cpu.json` is a real SDXL base smoke case with experimental
+CPU bfloat16 loading to reduce memory pressure. This is not the production quality benchmark;
+CPU support, disk capacity and memory vary. Default CPU precision remains float32.
