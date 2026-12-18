@@ -1,5 +1,6 @@
 """Run and compare local model candidates, recording actual settings and errors."""
 import argparse
+import hashlib
 from dataclasses import asdict
 import json
 from pathlib import Path
@@ -95,6 +96,7 @@ def run_manifest(manifest_path, output, factory=LocalEngine, status=print):
                         name=f"{profile}_{case}_{seed}.png"
                         im.save(folder/name)
                         row["image"]=name
+                        row["image_sha256"]=hashlib.sha256((folder/name).read_bytes()).hexdigest()
                     except Exception as exc:
                         row["seconds"]=round(perf_counter()-start,3)
                         row["error"]=f"{type(exc).__name__}: {exc}"
