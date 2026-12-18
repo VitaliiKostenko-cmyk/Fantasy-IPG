@@ -88,13 +88,41 @@ def matte_plain_background(source, tolerance=28):
     return im,report
 
 
-def save_candidate(source, output, tolerance=28):
+def apply_subject_mask(source, mask):
+    """Apply an explicitly supplied same-size subject mask; preserve source RGB.
+    White is foreground, black background. This performs no person detection.
+    """
+    im=open_image(source)
+    alpha=open_image(mask,"L")
+    if im.size!=alpha.size or im.getchannel("A").getextrema()!=(255,255):
+        raise ValueError("Mask must match the opaque source dimensions")
+    if alpha.getextrema()!=(0,255):
+        raise ValueError("Mask requires both fully transparent and opaque pixels")
+    im.putalpha(alpha)
+    report=inspect_sprite(im)
+    if looks_like_filled_panel(alpha):
+        report["warnings"].append("possible_framed_scene")
+    report.update(method="explicit_subject_mask", substantial_regions=significant_components(alpha),
+                  note="Operator-supplied mask; verify edges and subject before approval.")
+    if report["substantial_regions"]!=1:
+        report["warnings"].append("ambiguous_foreground_regions")
+    return im,report
+
+
+def save_candidate(source, output, tolerance=28, *, mask=None):
     source=Path(source).resolve();output=Path(output).resolve()
     if source==output or output.suffix.lower()!=".png":
         raise ValueError("Use a separate PNG path")
     info=output.with_suffix(".matte.json")
     if output.exists() or info.exists(): raise FileExistsError("Candidate output already exists")
-    im,report=matte_plain_background(source,tolerance)
+    if mask is None:
+        im,report=matte_plain_background(source,tolerance)
+    else:
+        mask=Path(mask).resolve()
+        if mask==output:
+            raise ValueError("Mask and output must be different files")
+        im,report=apply_subject_mask(source,mask)
+        report["mask_sha256"]=hashlib.sha256(mask.read_bytes()).hexdigest()
     report["source_sha256"]=hashlib.sha256(source.read_bytes()).hexdigest()
     with output.open("xb") as f: im.save(f,format="PNG")
     report["candidate_sha256"]=hashlib.sha256(output.read_bytes()).hexdigest()
@@ -105,4 +133,5 @@ def save_candidate(source, output, tolerance=28):
 if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("source");p.add_argument("output");p.add_argument("--tolerance",type=int,default=28)
-    a=p.parse_args();print(json.dumps(save_candidate(a.source,a.output,a.tolerance),indent=2))
+    p.add_argument("--mask",help="Explicit grayscale subject mask (white preserves the subject)")
+    a=p.parse_args();print(json.dumps(save_candidate(a.source,a.output,a.tolerance,mask=a.mask),indent=2))
