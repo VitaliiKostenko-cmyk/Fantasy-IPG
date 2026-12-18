@@ -249,3 +249,30 @@ It preserves aspect ratio, refuses possible panels, touching foreground
 and multiple significant alpha regions. Explicit ROI selection is available
 through sprite_layout.py --crop x0 y0 x1 y1; no reconstruction occurs.
 Neither a successful layout nor a matte constitutes approval.
+
+## Run 50330301047 and training-candidate isolation
+
+The initial quality trial stopped at CPU preflight: 14.2 GiB available,
+no native BF16, no CUDA. All 50 CI tests passed, but the 332-byte artifact
+contained diagnostics rather than an image. A failed-job rerun was requested;
+its preflight succeeded. Do not lower the conservative memory limits or
+treat runner availability as an inference failure.
+ 
+For complex backgrounds, use an explicitly drawn/segmented mask:
+`python sprite_matte.py source.png subject.png --mask subject_mask.png`.
+The mask must match the opaque RGB source, include black and white pixels,
+and represent foreground as white. Intermediate alpha is retained, original
+RGB is unchanged; the mask hash is recorded. This does not infer anatomy,
+and the operator must inspect foreground edges and remaining background.
+
+Benchmark results now record requested matte/layout stages. Review templates
+select the last valid derivative, not the raw image, for approved training.
+Missing stages, postprocessing errors, warning flags, multiple substantial
+regions, rectangle-like silhouettes and broken SHA-256 derivations block
+acceptance. Review and training hashes bind to the selected output, with
+raw-image provenance retained. Manual visual scores and rights declarations
+are still required, including for original externally created examples.
+Legacy results without postprocessing metadata require manual inspection.
+The previously rejected card scene (run 50327772302) is not a training sample.
+No new original artistic training weights produced or third-party artwork
+imported in this phase.
