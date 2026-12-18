@@ -40,6 +40,41 @@ def contact_sheet(results, folder):
     sheet.save(folder/"comparison.png")
 
 
+def candidate_gate(image):
+    """Conservative alpha geometry screen; never substitutes for human review."""
+    alpha = image.convert("RGBA").getchannel("A")
+    mask = alpha.resize((128, 192), Image.Resampling.NEAREST).point(lambda v: 255 if v >= 128 else 0)
+    w, h = mask.size
+    remaining = {(x, y) for y in range(h) for x in range(w) if mask.getpixel((x, y))}
+    total = len(remaining)
+    reasons = []
+    if not 0.12 <= total / (w*h) <= 0.85:
+        reasons.append("foreground_coverage")
+    components = []
+    while remaining:
+        start = remaining.pop()
+        stack = [start]
+        count = 0
+        while stack:
+            x, y = stack.pop()
+            count += 1
+            for p in ((x-1,y),(x+1,y),(x,y-1),(x,y+1)):
+                if p in remaining:
+                    remaining.remove(p)
+                    stack.append(p)
+        components.append(count)
+    significant = sum(c >= max(32, total*0.12) for c in components)
+    if significant != 1:
+        reasons.append("multiple_or_missing_large_components")
+    bounds = mask.getbbox()
+    if bounds and (bounds[0] <= 1 or bounds[1] <= 1 or bounds[2] >= w-1 or bounds[3] >= h-1):
+        reasons.append("foreground_touches_border")
+    return {"status": "rejected" if reasons else "needs_review",
+            "reasons": reasons, "large_components": significant,
+            "foreground_fraction": round(total/(w*h),4),
+            "approved_for_training": False, "approved_for_game": False}
+
+
 def run_manifest(manifest_path, output, factory=LocalEngine, status=print):
     path = Path(manifest_path).resolve()
     spec = json.loads(path.read_text(encoding="utf-8"))
@@ -126,9 +161,12 @@ def run_manifest(manifest_path, output, factory=LocalEngine, status=print):
                                 matte_name=Path(name).stem+"_matte.png"
                                 row["matte"]=save_candidate(folder/name,folder/matte_name)
                                 row["matte"]["image"]=matte_name
+                                if opts.get("single_character"):
+                                    with Image.open(folder/matte_name) as candidate:
+                                        row["quality_gate"]=candidate_gate(candidate)
                             except (ValueError,OSError) as exc:
                                 row["matte_error"]=str(exc)
-                            if layout and "matte" in row:
+                            if layout and "matte" in row and row.get("quality_gate", {}).get("status") != "rejected":
                                 try:
                                     layout_name=Path(name).stem+"_layout.png"
                                     row["layout"]=save_layout(folder/matte_name,folder/layout_name)
