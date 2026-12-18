@@ -6,6 +6,7 @@ import unittest
 from PIL import Image
 from sprite_quality import compare_pixels, inspect_sprite, review, RUBRIC, validate_landmarks
 from sprite_layers import export_layers, recomposite
+from sprite_matte import matte_plain_background, save_candidate
 from lora_dataset import prepare, plan_dataset
 from graphics_benchmark import run_manifest
 from local_engine import LocalEngine
@@ -26,6 +27,37 @@ class SpriteTools(unittest.TestCase):
         r=compare_pixels(a,b,m)
         self.assertEqual(r["changed_outside_mask_pixels"],1)
         self.assertFalse(r["alpha_identical"])
+    def test_plain_matte_preserves_enclosed_white_details(self):
+        im=Image.new("RGB",(64,64),"white")
+        im.paste("navy",(10,6,54,58))
+        im.paste("white",(20,20,44,40))
+        out,report=matte_plain_background(im)
+        self.assertEqual(out.getpixel((0,0))[3],0)
+        self.assertEqual(out.getpixel((30,30)),(255,255,255,255))
+        self.assertEqual(report["substantial_regions"],1)
+        self.assertEqual(out.size,im.size)
+        self.assertEqual(out.convert("RGB").tobytes(),im.tobytes())
+    def test_matte_two_regions_and_reject_complex(self):
+        im=Image.new("RGB",(64,64),"white")
+        im.paste("navy",(8,8,26,56));im.paste("navy",(38,8,56,56))
+        _,report=matte_plain_background(im)
+        self.assertEqual(report["substantial_regions"],2)
+        im.paste("red",(0,0,32,64))
+        with self.assertRaisesRegex(ValueError,"uniform"):
+            matte_plain_background(im)
+        with self.assertRaises(ValueError):
+            matte_plain_background(Image.new("RGBA",(64,64)))
+    def test_matte_output_keeps_source(self):
+        with tempfile.TemporaryDirectory() as t:
+            root=Path(t);src=root/"source.png";dst=root/"matte.png"
+            im=Image.new("RGB",(64,64),"white");im.paste("navy",(10,8,54,56));im.save(src)
+            before=src.read_bytes()
+            report=save_candidate(src,dst)
+            self.assertEqual(src.read_bytes(),before)
+            self.assertEqual(report["source_sha256"],hashlib.sha256(before).hexdigest())
+            self.assertTrue(dst.with_suffix(".matte.json").is_file())
+            with self.assertRaises(FileExistsError):save_candidate(src,dst)
+
     def test_empty_and_opaque(self):
         self.assertIn("no_visible_foreground",inspect_sprite(Image.new("RGBA",(5,5)))["warnings"])
         self.assertIn("no_transparent_background",inspect_sprite(Image.new("RGB",(5,5)))["warnings"])
@@ -73,12 +105,13 @@ class SpriteTools(unittest.TestCase):
                 plan_dataset([{**e,"rights":"unknown"},e],root)
     def test_benchmark_contract(self):
         with tempfile.TemporaryDirectory() as t:
-            root=Path(t);spec={"profiles":[{"id":"test"}],"cases":[{"id":"elf","prompt":"original adult elf","seeds":[1,2],"options":{"size":[64,64],"steps":2}}]}
+            root=Path(t);spec={"profiles":[{"id":"test"}],"cases":[{"id":"elf","prompt":"original adult elf","seeds":[1,2],"matte":True,"options":{"size":[64,64],"steps":2}}]}
             manifest=root/"bench.json";manifest.write_text(json.dumps(spec))
             def factory(cfg): return LocalEngine(cfg,SimpleNamespace(cuda=FakeCuda(0),Generator=FakeGenerator),Factory())
             rows=run_manifest(manifest,root/"out",factory,status=lambda s:None)
             self.assertEqual(len(rows),2)
             self.assertTrue(all("image" in x for x in rows))
+            self.assertTrue(all("matte_error" in x for x in rows))
             self.assertTrue((root/"out/comparison.png").exists())
             self.assertEqual(rows[0]["actual"]["steps"],2)
             progress=json.loads((root/"out/progress.json").read_text())
