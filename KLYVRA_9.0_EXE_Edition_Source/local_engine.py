@@ -1,6 +1,8 @@
 """Lazy, single-pipeline local sprite generation (Diffusers 0.32.2)."""
 from dataclasses import dataclass
 import gc
+from math import isfinite
+from time import perf_counter
 import os
 from pathlib import Path
 from secrets import randbits
@@ -117,6 +119,16 @@ class EngineConfig:
             model_variant=os.environ.get("KLYVRA_GRAPHICS_VARIANT",""),
             scheduler=os.environ.get("KLYVRA_GRAPHICS_SCHEDULER","default"),
         )
+
+
+def latent_health(latents):
+    """Read one scalar per denoising step; report numeric health, never art quality."""
+    if latents is None:
+        return None
+    peak=float(latents.detach().abs().amax().item())
+    if not isfinite(peak):
+        raise FloatingPointError("Non-finite diffusion latent; invalid image rejected")
+    return peak
 
 
 def configure_scheduler(pipe, name):
@@ -396,14 +408,23 @@ class LocalEngine:
                     kwargs["controlnet_conditioning_scale"] = .75
                 if ident is not None:
                     kwargs["ip_adapter_image"] = flatten(ident)
+                trace=[]
+                inference_start=None
                 def progress(pipe, step, timestep, values):
+                    peak=latent_health(values.get("latents"))
+                    trace.append({"step":step+1,"elapsed_seconds":round(perf_counter()-inference_start,3),
+                                  "latent_abs_max":peak})
                     status(f"Генерація: крок {step+1}/{settings['num_inference_steps']}")
                     return values
                 kwargs["callback_on_step_end"] = progress
                 try:
+                    load_start=perf_counter()
                     pipe = self._pipeline(mode, guide is not None, ident is not None, policy, status)
+                    load_seconds=perf_counter()-load_start
                     kwargs.update(bounded_prompts(pipe,prompt,sprite))
+                    inference_start=perf_counter()
                     out = pipe(**kwargs).images[0]
+                    inference_seconds=perf_counter()-inference_start
                 except Exception as exc:
                     kind = cuda_failure(exc)
                     if policy == "cpu" or kind is None:
@@ -421,6 +442,10 @@ class LocalEngine:
                                      model=self.config.model or MODELS[self.config.family],
                                      style_profile=STYLE_ID if sprite else None,
                                      scheduler=self.config.scheduler,
+                                     timing={"load_seconds":round(load_seconds,3),
+                                             "inference_seconds":round(inference_seconds,3),
+                                             "post_last_callback_seconds":round(max(0,inference_seconds-trace[-1]["elapsed_seconds"]),3) if trace else None},
+                                     denoising_trace=trace,
                                      scheduler_class=type(getattr(pipe,"scheduler",None)).__name__,
                                      dtype=self.config.cpu_dtype if policy == "cpu" else "float16",
                                      conditioning={k: kwargs[k] for k in ("prompt","prompt_2","negative_prompt","negative_prompt_2","guidance_scale") if k in kwargs})
