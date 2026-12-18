@@ -164,3 +164,21 @@ fails. FP16 is a checkpoint storage variant, not the CPU computation dtype.
 For artistic review use a CUDA-capable workstation (not the CI CPU smoke),
 with the existing original benchmark manifest. Compare the actual PNGs rather
 than treating model loading, automated tests or 4-step smoke as art acceptance.
+
+## Actual SDXL output (run 50325740117)
+
+Artifact 17240211618, PNG sdxl_cpu_smoke_original_dark_elf_42.png.
+SHA-256 d90de2f95f6fa98a0bb6cc127b4ac0ffc4b68f43f6deb5fb839259b84c7753e4.
+CPU BF16, 256x384, seed 42, 4 steps, 68.435 s including model loading;
+denoising itself took about 14 s. Hardware probe reported 14.21 GiB available
+RAM, BF16 hardware flag, torch 2.6.0+cpu, no CUDA.
+The PNG shows abstract black, white, purple and red blocks, no identifiable
+character, anatomy, clothing or pose. No transparent background. **Rejected**
+for artistic use and LoRA training. This is only successful execution of the
+full-weight pipeline, not successful character artwork.
+
+Next experiment: 640x960, 24 steps, DPM++ 2M Karras, CFG 5.5, seed 42.
+This changes multiple variables to obtain a useful candidate rather than
+claiming a controlled causal comparison. The original SDXL smoke stays
+separate. Neither the four-step failure nor a successful next render alone
+proves artistic style fidelity. A GPU-enabled quality trial remains needed.
