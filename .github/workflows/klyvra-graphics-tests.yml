@@ -71,16 +71,25 @@ jobs:
         run: |
           python -m pip install --no-cache-dir torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
           python -m pip install --no-cache-dir diffusers==0.32.2 transformers==4.49.0 accelerate==1.4.0 peft==0.14.0 "Pillow>=10,<13" "safetensors>=0.4"
-      - name: Generate original clothed character with pretrained SDXL
-        timeout-minutes: 32
+      - name: Probe CPU capability and memory before SDXL
+        timeout-minutes: 2
+        env:
+          OMP_NUM_THREADS: '4'
+          MKL_NUM_THREADS: '4'
+        run: python cpu_preflight.py benchmark_sdxl_cpu.json ci-sdxl-manifest.json ci-sdxl-preflight.json
+      - name: Short pretrained SDXL inference smoke (not art quality)
+        timeout-minutes: 12
         env:
           PYTHONUNBUFFERED: '1'
           OMP_NUM_THREADS: '4'
           MKL_NUM_THREADS: '4'
-        run: python graphics_benchmark.py benchmark_sdxl_cpu.json ci-sdxl
+        run: python graphics_benchmark.py ci-sdxl-manifest.json ci-sdxl
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: klyvra-sdxl-pretrained-cpu
-          path: KLYVRA_9.0_EXE_Edition_Source/ci-sdxl/
+          path: |
+            KLYVRA_9.0_EXE_Edition_Source/ci-sdxl/
+            KLYVRA_9.0_EXE_Edition_Source/ci-sdxl-preflight.json
+            KLYVRA_9.0_EXE_Edition_Source/ci-sdxl-manifest.json
           if-no-files-found: warn
