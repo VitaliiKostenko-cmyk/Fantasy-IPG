@@ -5,11 +5,11 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
-concurrency:
-  group: klyvra-graphics-${{ github.ref }}
-  cancel-in-progress: true
 jobs:
   graphics:
+    concurrency:
+      group: klyvra-graphics-unit-${{ github.ref }}
+      cancel-in-progress: true
     runs-on: ubuntu-latest
     timeout-minutes: 25
     defaults:
