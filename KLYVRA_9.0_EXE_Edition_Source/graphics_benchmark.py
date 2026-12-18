@@ -4,6 +4,7 @@ from dataclasses import asdict
 import json
 from pathlib import Path
 import re
+import traceback
 from time import perf_counter
 from PIL import Image, ImageDraw, ImageOps
 from local_engine import EngineConfig, LocalEngine, open_image, flatten
@@ -97,6 +98,7 @@ def run_manifest(manifest_path, output, factory=LocalEngine, status=print):
                     except Exception as exc:
                         row["seconds"]=round(perf_counter()-start,3)
                         row["error"]=f"{type(exc).__name__}: {exc}"
+                        row["traceback"]=traceback.format_exc(limit=12)
                     results.append(row)
                     checkpoint()
         finally:
