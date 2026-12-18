@@ -102,3 +102,24 @@ safetensors LoRA adapter and reloads it for inference. This proves the mechanics
 The optional `benchmark_sdxl_cpu.json` is a real SDXL base smoke case with experimental
 CPU bfloat16 loading to reduce memory pressure. This is not the production quality benchmark;
 CPU support, disk capacity and memory vary. Default CPU precision remains float32.
+
+
+## Reviewed original-art LoRA input
+
+After a benchmark, manually score the candidate PNGs. Record decisions in a separate
+JSON array (not automatic model scores). Each approved record uses the exact image
+filename and SHA-256, a reviewer, rights and permission note, character group,
+descriptive caption, six integer scores from the sprite rubric, nine integer
+art_scores from lora_review.ART_DIMENSIONS, and decision "approved".
+Use "rejected" for failed candidates. Generate a manifest with:
+
+    python lora_review.py output/results.json approvals.json output/approved_manifest.json
+    python lora_dataset.py output/approved_manifest.json dataset --resolution 1024
+
+The tool refuses altered images, missing rights, failed reviews and mixed profiles.
+Training and validation groups remain disjoint. Captions and prepared file hashes
+are checked again by lora_train_plan.py. These checks are not evidence of visual
+quality or verified legal rights: the reviewer supplies those attestations.
+No artistic LoRA trained or approved training corpus included.
+Full pretrained jobs are independent of subsequent ordinary CI pushes, so a quick
+test run cannot cancel a long-running model download/inference.
