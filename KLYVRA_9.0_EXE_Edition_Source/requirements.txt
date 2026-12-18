@@ -10,3 +10,6 @@ opencv-python-headless>=4.8,<5
 playwright>=1.49,<2
 
 psutil>=5.9,<8
+
+
+peft==0.14.0
