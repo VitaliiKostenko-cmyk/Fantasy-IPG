@@ -15,13 +15,17 @@ def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def is_smoke(row):
+    return row.get("purpose")=="smoke" or row.get("profile") in ("sdxl_cpu_smoke","sd15_cpu")
+
+
 def review_template(results_path, output):
     """Prepare blank decisions. Do not infer quality, rights or approval."""
     results_path=Path(results_path).resolve()
     rows=json.loads(results_path.read_text(encoding="utf-8"))
     decisions=[]
     for row in rows:
-        if not row.get("image") or row.get("error") or row.get("actual",{}).get("style_profile")!=STYLE_ID:
+        if not row.get("image") or row.get("error") or is_smoke(row) or row.get("actual",{}).get("style_profile")!=STYLE_ID:
             continue
         image=within(results_path.parent,row["image"])
         sha=digest(image)
@@ -69,6 +73,8 @@ def make_manifest(results_path, approvals_path, output):
         row = index.get(name)
         if not row or row.get("error") or row.get("actual", {}).get("style_profile") != STYLE_ID:
             raise ValueError("Not a successful benchmark for the approved style profile")
+        if is_smoke(row):
+            raise ValueError("Technical smoke outputs cannot enter the artistic training set")
         image = within(root, name)
         sha = digest(image)
         if row.get("image_sha256") and row["image_sha256"] != sha:
