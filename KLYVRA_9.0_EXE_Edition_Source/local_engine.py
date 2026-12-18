@@ -33,6 +33,10 @@ SPRITE_NEGATIVE = ("photorealism, 3d render, painterly brush texture, heavy airb
                    "long distorted limbs, extra fingers, noisy outlines, videogame HUD, text, watermark")
 
 
+SINGLE_CHARACTER = "one character only, single full-body figure, centered, head and feet inside frame"
+SINGLE_NEGATIVE = "multiple characters, multiple views, turnaround sheet, character sheet, duplicate figure, split panel"
+
+
 def art_prompt(prompt, sprite=True):
     if sprite:
         return f"{prompt}, {STYLE}", f"{NEGATIVE}, {SPRITE_NEGATIVE}"
@@ -60,16 +64,20 @@ def fit_prompt(tokenizer, primary, secondary=""):
     return ""
 
 
-def bounded_prompts(pipe, prompt, sprite):
+def bounded_prompts(pipe, prompt, sprite, single_character=False):
     tok = getattr(pipe,"tokenizer",None)
     tok2 = getattr(pipe,"tokenizer_2",None)
     neg = NEGATIVE + (", " + SPRITE_NEGATIVE if sprite else "")
-    args = {"prompt":fit_prompt(tok,prompt,STYLE if sprite else ""),
+    framing = SINGLE_CHARACTER + ", " if single_character else ""
+    if single_character:
+        neg = SINGLE_NEGATIVE + ", " + neg
+    args = {"prompt":fit_prompt(tok,framing+prompt,STYLE if sprite else ""),
             "negative_prompt":fit_prompt(tok,neg)}
     if tok2 is not None:
         # Subject priority in encoder 1, style priority in encoder 2.
-        args["prompt_2"] = fit_prompt(tok2,STYLE,prompt) if sprite else fit_prompt(tok2,prompt)
-        args["negative_prompt_2"] = fit_prompt(tok2,SPRITE_NEGATIVE,NEGATIVE) if sprite else fit_prompt(tok2,neg)
+        args["prompt_2"] = fit_prompt(tok2,framing+STYLE,prompt) if sprite else fit_prompt(tok2,framing+prompt)
+        negative_style = (SINGLE_NEGATIVE+", " if single_character else "") + SPRITE_NEGATIVE
+        args["negative_prompt_2"] = fit_prompt(tok2,negative_style,NEGATIVE) if sprite else fit_prompt(tok2,neg)
     return args
 
 
@@ -326,13 +334,15 @@ class LocalEngine:
 
     def render(self, prompt, status=lambda s: None, *, reference=None, mask=None,
                control=None, identity=None, strength=.35, seed=None, sprite=True,
-               preserve_alpha=True, size=None, steps=None, guidance_scale=None):
+               preserve_alpha=True, size=None, steps=None, guidance_scale=None, single_character=False):
         requested_size = tuple(size) if size is not None else None
         if requested_size is not None and (len(requested_size) != 2 or any(
                 type(n) is not int or not 64 <= n <= 1536 or n % 64 for n in requested_size)):
             raise ValueError("Size must be two multiples of 64 between 64 and 1536")
         if steps is not None and (type(steps) is not int or not 1 <= steps <= 100):
             raise ValueError("Steps must be an integer between 1 and 100")
+        if type(single_character) is not bool:
+            raise ValueError("single_character must be a boolean")
         if guidance_scale is not None and (type(guidance_scale) not in (int,float) or not 1 <= guidance_scale <= 15):
             raise ValueError("Guidance scale must be between 1 and 15")
         if not prompt.strip():
@@ -421,7 +431,7 @@ class LocalEngine:
                     load_start=perf_counter()
                     pipe = self._pipeline(mode, guide is not None, ident is not None, policy, status)
                     load_seconds=perf_counter()-load_start
-                    kwargs.update(bounded_prompts(pipe,prompt,sprite))
+                    kwargs.update(bounded_prompts(pipe,prompt,sprite,single_character))
                     inference_start=perf_counter()
                     out = pipe(**kwargs).images[0]
                     inference_seconds=perf_counter()-inference_start
@@ -442,6 +452,7 @@ class LocalEngine:
                                      model=self.config.model or MODELS[self.config.family],
                                      style_profile=STYLE_ID if sprite else None,
                                      scheduler=self.config.scheduler,
+                                     single_character=single_character,
                                      timing={"load_seconds":round(load_seconds,3),
                                              "inference_seconds":round(inference_seconds,3),
                                              "post_last_callback_seconds":round(max(0,inference_seconds-trace[-1]["elapsed_seconds"]),3) if trace else None},
