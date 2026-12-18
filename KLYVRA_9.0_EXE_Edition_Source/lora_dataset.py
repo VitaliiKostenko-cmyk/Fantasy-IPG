@@ -78,7 +78,7 @@ def prepare(manifest_path, output, validation_fraction=.2, seed=42, resolution=1
                           "rights": entry["rights"], "permission_note": entry["permission_note"],
                           "pixel_sha256": digest,
                           "caption_sha256": hashlib.sha256(entry["caption"].encode("utf-8")).hexdigest(),
-                          "review": {k: entry[k] for k in ("source_sha256","style_profile","reviewer","scores","art_scores","generation") if k in entry},
+                          "review": {k: entry[k] for k in ("source_sha256","style_profile","reviewer","scores","art_scores","generation","provenance") if k in entry},
                           "prepared_sha256": hashlib.sha256((folder/name).read_bytes()).hexdigest()})
         (folder/"metadata.jsonl").write_text("".join(json.dumps(x,ensure_ascii=False)+"\n" for x in metadata), encoding="utf-8")
         counts[split] = len(metadata)
