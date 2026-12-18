@@ -228,3 +228,24 @@ the candidate had 41.629% transparent pixels, two substantial disconnected
 regions and foreground touching the bottom edge. This agrees with the
 visual rejection of the two-view artwork; it does not make the source
 acceptable for training.
+
+## Single-character trial (run 50327772302)
+
+Artifact 17241308864: 640x960, seed 42, 24 steps DPM++ 2M Karras, CFG 5.5,
+CPU BF16, 599.042 seconds including load; all 24 latent checks finite.
+SHA-256 b69580c1117de069da3909a7bf238147ab950dd84d77ec0ac84c9f619e4fcb99.
+The new result depicts one dark-skinned elf in opaque clothing. It has
+dark rather than silver hair, simplified hands, an ornamental card frame
+and landscape. Reject for art and training: it is not an isolated sprite.
+Matte removed only the outer 17.501% of the canvas, retaining the card.
+The new rectangular silhouette heuristic flags possible_framed_scene
+and layout refuses this result. It is not a semantic person detector.
+Single-character conditioning now prioritizes a solid background and
+negates cards, borders and scenery; artistic improvement remains unverified.
+
+Optional layout=true requires matte=true. A separate transparent candidate
+is aligned to a 640x960 canvas with 32 px margin and 912 px baseline.
+It preserves aspect ratio, refuses possible panels, touching foreground
+and multiple significant alpha regions. Explicit ROI selection is available
+through sprite_layout.py --crop x0 y0 x1 y1; no reconstruction occurs.
+Neither a successful layout nor a matte constitutes approval.
