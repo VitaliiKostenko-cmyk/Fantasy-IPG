@@ -64,6 +64,18 @@ class PoseTrainingTests(unittest.TestCase):
             with self.assertRaises(FileExistsError):
                 review_template(results,output)
 
+    def test_smoke_cannot_enter_lora_training(self):
+        with tempfile.TemporaryDirectory() as t:
+            root=Path(t); image=root/"smoke.png"
+            Image.new("RGB",(128,256),"white").save(image)
+            rows=[{"image":image.name,"purpose":"smoke","actual":{"style_profile":STYLE_ID}}]
+            results=root/"results.json";results.write_text(json.dumps(rows))
+            decisions=root/"decisions.json"
+            self.assertEqual(review_template(results,root/"template.json"),[])
+            decisions.write_text(json.dumps([{"file":image.name,"decision":"approved"}]))
+            with self.assertRaisesRegex(ValueError,"smoke"):
+                make_manifest(results,decisions,root/"approved.json")
+
     def test_reviewed_dataset_filters_and_binds_images(self):
         with tempfile.TemporaryDirectory() as t:
             root=Path(t); rows=[]; approvals=[]
