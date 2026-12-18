@@ -97,6 +97,7 @@ class EngineConfig:
     cpu_dtype: str = "float32"
     model_variant: str = ""
     scheduler: str = "default"
+    control_scale: float = 0.75
 
     def __post_init__(self):
         if self.scheduler not in ("default","dpmpp_2m_karras"):
@@ -109,6 +110,8 @@ class EngineConfig:
             raise ValueError("family must be sdxl or sd15")
         if not 0 <= self.lora_scale <= 2 or not 0 <= self.ip_scale <= 1:
             raise ValueError("Adapter scale out of range")
+        if not 0 <= self.control_scale <= 2:
+            raise ValueError("ControlNet scale out of range")
         if self.lora:
             p = Path(self.lora)
             if p.suffix.lower() != ".safetensors" or not p.is_file():
@@ -121,6 +124,9 @@ class EngineConfig:
             model=os.environ.get("KLYVRA_GRAPHICS_MODEL", ""),
             lora=os.environ.get("KLYVRA_GRAPHICS_LORA", ""),
             control_model=os.environ.get("KLYVRA_GRAPHICS_CONTROL", ""),
+            control_scale=float(os.environ.get("KLYVRA_GRAPHICS_CONTROL_SCALE", "0.75")),
+            ip_scale=float(os.environ.get("KLYVRA_GRAPHICS_IP_SCALE", "0.55")),
+            lora_scale=float(os.environ.get("KLYVRA_GRAPHICS_LORA_SCALE", "0.8")),
             offline=os.environ.get("HF_HUB_OFFLINE") == "1",
             cpu_fallback=os.environ.get("KLYVRA_GRAPHICS_CPU_FALLBACK", "1") == "1",
             cpu_dtype=os.environ.get("KLYVRA_GRAPHICS_CPU_DTYPE","float32"),
@@ -415,7 +421,7 @@ class LocalEngine:
                 if guide is not None:
                     control_box = box or fit_box(guide.size, size)
                     kwargs["control_image" if src is not None else "image"] = fit(flatten(guide), size, control_box)
-                    kwargs["controlnet_conditioning_scale"] = .75
+                    kwargs["controlnet_conditioning_scale"] = self.config.control_scale
                 if ident is not None:
                     kwargs["ip_adapter_image"] = flatten(ident)
                 trace=[]
@@ -452,6 +458,9 @@ class LocalEngine:
                                      model=self.config.model or MODELS[self.config.family],
                                      style_profile=STYLE_ID if sprite else None,
                                      scheduler=self.config.scheduler,
+                                     adapter_scales={"control": self.config.control_scale if guide is not None else None,
+                                                     "identity": self.config.ip_scale if ident is not None else None,
+                                                     "lora": self.config.lora_scale if self.config.lora else None},
                                      single_character=single_character,
                                      timing={"load_seconds":round(load_seconds,3),
                                              "inference_seconds":round(inference_seconds,3),
