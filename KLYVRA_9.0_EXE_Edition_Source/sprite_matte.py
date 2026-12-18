@@ -35,6 +35,17 @@ def significant_components(alpha):
 
 
 
+def looks_like_filled_panel(alpha):
+    """Conservative rectangular silhouette warning, not semantic segmentation."""
+    mask=alpha.point(lambda v:255 if v>=128 else 0)
+    box=mask.getbbox()
+    if box is None:
+        return False
+    w,h=box[2]-box[0],box[3]-box[1]
+    fill=mask.histogram()[255]/(w*h)
+    return w>=.75*alpha.width and h>=.80*alpha.height and fill>=.90
+
+
 def matte_plain_background(source, tolerance=28):
     """Remove only border-connected pixels near the dominant edge color.
 
@@ -68,6 +79,8 @@ def matte_plain_background(source, tolerance=28):
     alpha=ImageChops.invert(removed)
     im.putalpha(alpha)
     report=inspect_sprite(im)
+    if looks_like_filled_panel(alpha):
+        report["warnings"].append("possible_framed_scene")
     report.update(method="border_connected_color",background_rgb=list(bg),tolerance=tolerance,
                   uniform_edge_fraction=round(edge_fraction,5),
                   substantial_regions=significant_components(alpha),
