@@ -23,7 +23,7 @@ IP_WEIGHTS = {
 }
 STYLE = ("original 2D fantasy RPG character sprite, clean variable-width outlines, "
          "flat color shapes, clear cel shading, readable silhouette, full body, "
-         "neutral pose, plain background")
+         "plain background")
 NEGATIVE = "blurry, low quality, extra limbs, malformed hands, cropped head, cropped feet"
 MAX_PIXELS = 16_000_000
 
@@ -228,6 +228,10 @@ class LocalEngine:
         # Offload installs hooks only on a newly loaded CPU pipeline.
         return "cuda" if diag["free_gib"] >= threshold else "offload"
 
+    def close(self):
+        with self.lock:
+            self._clear()
+
     def get_pipeline(self, status, edit=False):
         """Compatibility for earlier callers; render() provides recovery."""
         with self.lock:
@@ -237,7 +241,13 @@ class LocalEngine:
 
     def render(self, prompt, status=lambda s: None, *, reference=None, mask=None,
                control=None, identity=None, strength=.35, seed=None, sprite=True,
-               preserve_alpha=True):
+               preserve_alpha=True, size=None, steps=None):
+        requested_size = tuple(size) if size is not None else None
+        if requested_size is not None and (len(requested_size) != 2 or any(
+                type(n) is not int or not 64 <= n <= 1536 or n % 64 for n in requested_size)):
+            raise ValueError("Size must be two multiples of 64 between 64 and 1536")
+        if steps is not None and (type(steps) is not int or not 1 <= steps <= 100):
+            raise ValueError("Steps must be an integer between 1 and 100")
         if not prompt.strip():
             raise ValueError("Prompt is empty")
         if not .1 <= strength <= 1:
@@ -260,6 +270,7 @@ class LocalEngine:
         if not 0 <= seed < 2**63:
             raise ValueError("Seed out of range")
         with self.lock:
+            self.last_run = None
             diag = self.diagnostics()
             if diag["error"]:
                 status("GPU: " + diag["error"])
@@ -282,6 +293,14 @@ class LocalEngine:
                     continue
                 settings = generation_settings(diag["total_gib"], orientation or (prompt + (" sprite" if sprite else "")),
                                                self.config.family, constrained=(i > 0 or policy == "cpu"))
+                if requested_size is not None:
+                    # An explicit benchmark size is never silently changed. Retry offloading
+                    # or report failure; auto-size requests can still shrink on OOM.
+                    settings["width"], settings["height"] = requested_size
+                if steps is not None:
+                    settings["num_inference_steps"] = steps
+                if src is not None and int(settings["num_inference_steps"] * strength) < 1:
+                    raise ValueError("At least one denoising step required; increase steps or strength")
                 size = (settings["width"], settings["height"])
                 box = fit_box(src.size, size) if src is not None else None
                 kwargs = dict(prompt=prompt + (", " + STYLE if sprite else ""), negative_prompt=NEGATIVE,
@@ -317,7 +336,8 @@ class LocalEngine:
                     self._clear()
                     continue
                 self.last_run = dict(seed=seed, family=self.config.family, device=policy, size=size,
-                                     attempts=i+1, mode=mode, recovery=last_error)
+                                     attempts=i+1, mode=mode, recovery=last_error, steps=settings["num_inference_steps"],
+                                     model=self.config.model or MODELS[self.config.family])
                 if out.size != size:
                     raise RuntimeError(f"Unexpected pipeline output size: {out.size}, expected {size}")
                 if src is None:
