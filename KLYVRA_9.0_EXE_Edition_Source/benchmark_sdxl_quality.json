@@ -13,9 +13,9 @@
   "cases": [
     {
       "id": "original_dark_elf",
-      "prompt": "Adult dark elf scout, plum-brown skin, silver hair ponytail, red eyes, purple cloth tunic, trousers, boots, relaxed standing pose, visible hands, solid light gray",
+      "prompt": "Solo adult female dark elf, single full-length standing figure, silver ponytail, plum-brown skin, purple tunic and trousers, boots, hand-drawn western fantasy RPG illustration, plain light gray backdrop",
       "seeds": [
-        42
+        137
       ],
       "options": {
         "size": [
@@ -23,7 +23,7 @@
           960
         ],
         "steps": 24,
-        "guidance_scale": 5.5,
+        "guidance_scale": 6.5,
         "single_character": true
       },
       "matte": true,
