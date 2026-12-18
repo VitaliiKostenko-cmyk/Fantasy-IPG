@@ -393,7 +393,8 @@ class LocalEngine:
                                      attempts=i+1, mode=mode, recovery=last_error, steps=settings["num_inference_steps"],
                                      model=self.config.model or MODELS[self.config.family],
                                      style_profile=STYLE_ID if sprite else None,
-                                     dtype=self.config.cpu_dtype if policy == "cpu" else "float16")
+                                     dtype=self.config.cpu_dtype if policy == "cpu" else "float16",
+                                     conditioning={k: kwargs[k] for k in ("prompt","prompt_2","negative_prompt","negative_prompt_2","guidance_scale") if k in kwargs})
                 if out.size != size:
                     raise RuntimeError(f"Unexpected pipeline output size: {out.size}, expected {size}")
                 if src is None:
