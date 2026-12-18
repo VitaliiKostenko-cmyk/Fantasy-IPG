@@ -7,7 +7,7 @@ import unittest
 from unittest.mock import patch
 
 from PIL import Image
-from local_engine import EngineConfig, LocalEngine, generation_settings, fit_box, cuda_failure
+from local_engine import EngineConfig, LocalEngine, generation_settings, fit_box, cuda_failure, art_prompt, STYLE_ID
 from graphics_engine import GraphicsEngine
 
 
@@ -60,6 +60,19 @@ def engine(factory, gib=16, broken=False, **conf):
 
 
 class GraphicsTests(unittest.TestCase):
+    def test_style_profile_and_plain_mode(self):
+        positive, negative = art_prompt("original adult courier in opaque blue coat")
+        self.assertIn("two-tone cel shading", positive)
+        self.assertIn("3d render", negative)
+        self.assertIn("opaque blue coat", positive)
+        self.assertEqual(art_prompt("landscape", False)[0], "landscape")
+        f = Factory()
+        e = engine(f)
+        e.render("original adult courier", seed=42)
+        self.assertEqual(e.last_run["style_profile"], STYLE_ID)
+        e.render("landscape", sprite=False)
+        self.assertIsNone(e.last_run["style_profile"])
+
     def test_default_sdxl(self):
         self.assertEqual(EngineConfig().family, "sdxl")
         self.assertEqual(generation_settings(12, "portrait", "sdxl")["height"], 1152)
