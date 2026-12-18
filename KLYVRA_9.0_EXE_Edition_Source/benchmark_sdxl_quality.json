@@ -13,7 +13,7 @@
   "cases": [
     {
       "id": "original_dark_elf",
-      "prompt": "Full body, original adult dark elf scout, standing, both hands visible, silver ponytail, plum skin, red eyes, opaque purple tunic, gold trim, trousers, boots, white background",
+      "prompt": "Dark-skinned adult elf woman scout, deep plum-brown skin, silver ponytail, red eyes, neutral three-quarter standing pose, hands visible, opaque purple tunic, trousers, boots, plain gray background",
       "seeds": [
         42
       ],
@@ -23,7 +23,8 @@
           960
         ],
         "steps": 24,
-        "guidance_scale": 5.5
+        "guidance_scale": 5.5,
+        "single_character": true
       }
     }
   ],
