@@ -33,8 +33,8 @@ SPRITE_NEGATIVE = ("photorealism, 3d render, painterly brush texture, heavy airb
                    "long distorted limbs, extra fingers, noisy outlines, videogame HUD, text, watermark")
 
 
-SINGLE_CHARACTER = "one character only, single full-body figure, centered, head and feet inside frame"
-SINGLE_NEGATIVE = "multiple characters, multiple views, turnaround sheet, character sheet, duplicate figure, split panel"
+SINGLE_CHARACTER = "one character only, isolated full body, plain solid background, centered"
+SINGLE_NEGATIVE = "picture frame, decorative border, tarot card, landscape, scenery, multiple views, multiple characters, duplicate figure, turnaround sheet, cropped feet, cropped head"
 
 
 def art_prompt(prompt, sprite=True):
