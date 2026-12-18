@@ -1,4 +1,31 @@
 {
-  "profiles": [{"id":"sdxl_quality", "config":{"family":"sdxl","cpu_dtype":"bfloat16","model_variant":"fp16","scheduler":"dpmpp_2m_karras"}}],
-  "cases": [{"id":"original_dark_elf","prompt":"Full body, original adult dark elf scout, standing, both hands visible, silver ponytail, plum skin, red eyes, opaque purple tunic, gold trim, trousers, boots, white background","seeds":[42],"options":{"size":[640,960],"steps":24,"guidance_scale":5.5}}]
+  "profiles": [
+    {
+      "id": "sdxl_quality",
+      "config": {
+        "family": "sdxl",
+        "cpu_dtype": "bfloat16",
+        "model_variant": "fp16",
+        "scheduler": "dpmpp_2m_karras"
+      }
+    }
+  ],
+  "cases": [
+    {
+      "id": "original_dark_elf",
+      "prompt": "Full body, original adult dark elf scout, standing, both hands visible, silver ponytail, plum skin, red eyes, opaque purple tunic, gold trim, trousers, boots, white background",
+      "seeds": [
+        42
+      ],
+      "options": {
+        "size": [
+          640,
+          960
+        ],
+        "steps": 24,
+        "guidance_scale": 5.5
+      }
+    }
+  ],
+  "purpose": "art_candidate"
 }
