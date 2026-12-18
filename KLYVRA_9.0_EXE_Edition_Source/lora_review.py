@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 from lora_dataset import RIGHTS, within
 from local_engine import STYLE_ID, open_image
-from sprite_quality import review
+from sprite_quality import review, RUBRIC
 
 ART_DIMENSIONS = ("line_clarity", "cel_shading", "face", "hair", "proportions",
                   "pose", "outfit", "originality", "layer_readiness")
@@ -13,6 +13,28 @@ ART_DIMENSIONS = ("line_clarity", "cel_shading", "face", "hair", "proportions",
 
 def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def review_template(results_path, output):
+    """Prepare blank decisions. Do not infer quality, rights or approval."""
+    results_path=Path(results_path).resolve()
+    rows=json.loads(results_path.read_text(encoding="utf-8"))
+    decisions=[]
+    for row in rows:
+        if not row.get("image") or row.get("error") or row.get("actual",{}).get("style_profile")!=STYLE_ID:
+            continue
+        image=within(results_path.parent,row["image"])
+        sha=digest(image)
+        if row.get("image_sha256") and row["image_sha256"]!=sha:
+            raise ValueError("Image changed since generation")
+        decisions.append({"file":row["image"],"sha256":sha,"decision":"pending",
+                          "rights":None,"permission_note":"","reviewer":"","group":"",
+                          "caption":"","scores":dict.fromkeys(RUBRIC,None),
+                          "art_scores":dict.fromkeys(ART_DIMENSIONS,None),
+                          "notes":""})
+    with Path(output).open("x",encoding="utf-8") as f:
+        json.dump(decisions,f,ensure_ascii=False,indent=2)
+    return decisions
 
 
 def make_manifest(results_path, approvals_path, output):
@@ -79,6 +101,12 @@ def make_manifest(results_path, approvals_path, output):
 
 if __name__ == "__main__":
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument("results");p.add_argument("approvals");p.add_argument("output")
+    p.add_argument("results");p.add_argument("approvals");p.add_argument("output",nargs="?")
+    p.add_argument("--template",action="store_true")
     a=p.parse_args()
-    print(f"Approved samples: {len(make_manifest(a.results,a.approvals,a.output))}")
+    if a.template:
+        if a.output is not None: p.error("Template takes results and output only")
+        print(f"Pending reviews: {len(review_template(a.results,a.approvals))}")
+    else:
+        if a.output is None: p.error("Approved manifest output required")
+        print(f"Approved samples: {len(make_manifest(a.results,a.approvals,a.output))}")
