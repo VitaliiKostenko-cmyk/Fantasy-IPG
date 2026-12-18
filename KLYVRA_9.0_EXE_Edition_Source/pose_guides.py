@@ -69,9 +69,10 @@ def draw_guide(pose,size=(768,1152)):
     return im
 
 
-def prepare(output, prompt, identity=None, lora=None, size=(768,1152), seed=42):
+def prepare(output, prompt, identity=None, lora=None, size=(768,1152), seed=42, compare_lora=False):
     """Create local benchmark manifest and guide maps; no inference or training here."""
     from local_engine import open_image
+    if compare_lora and lora is None: raise ValueError("LoRA comparison requires local adapter weights")
     if not prompt.strip(): raise ValueError("Original character prompt required")
     if identity is not None: ref=open_image(identity)
     if lora is not None:
@@ -80,15 +81,20 @@ def prepare(output, prompt, identity=None, lora=None, size=(768,1152), seed=42):
     output=Path(output); output.mkdir(parents=True,exist_ok=False)
     if identity is not None: ref.save(output/"identity.png")
     config={"family":"sdxl","control_model":POSE_MODEL}
-    if lora is not None: config["lora"]=str(lora)
+    if lora is not None and not compare_lora: config["lora"]=str(lora)
     cases=[]
     for pose in POSES:
         name=pose+".png";draw_guide(pose,size).save(output/name)
         opts={"control":name,"size":list(size),"steps":30}
         if identity is not None: opts["identity"]="identity.png"
-        cases.append({"id":pose,"prompt":prompt+", "+pose+" pose, opaque outfit, original character, full-body framing",
+        cases.append({"id":pose,"prompt":"Full body, "+pose+" pose, "+prompt+", opaque outfit, original character",
                       "seeds":[seed],"options":opts})
-    manifest={"profiles":[{"id":"sdxl_pose","config":config}],"cases":cases}
+    profiles=[{"id":"sdxl_pose","config":config}]
+    if compare_lora:
+        profiles=[{"id":"sdxl_baseline","config":config}]+[
+            {"id":f"sdxl_lora_{int(scale*100)}","config":config|{"lora":str(lora),"lora_scale":scale}}
+            for scale in (.5,.8,1.)]
+    manifest={"profiles":profiles,"cases":cases}
     (output/"manifest.json").write_text(json.dumps(manifest,indent=2),encoding="utf-8")
     (output/"rig.json").write_text(json.dumps({"units":"relative head-height units","poses":{p:joints(p) for p in POSES},
                                               "bone_lengths":bone_lengths(joints("neutral"))},indent=2),encoding="utf-8")
@@ -101,5 +107,6 @@ if __name__=="__main__":
     parser.add_argument("--prompt",required=True)
     parser.add_argument("--identity",help="Original authorized character reference")
     parser.add_argument("--lora")
+    parser.add_argument("--compare-lora",action="store_true")
     args=parser.parse_args()
-    print(prepare(args.output,args.prompt,args.identity,args.lora))
+    print(prepare(args.output,args.prompt,args.identity,args.lora,compare_lora=args.compare_lora))
