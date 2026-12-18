@@ -9,6 +9,7 @@ from lora_train_plan import make_plan
 from lora_review import make_manifest, ART_DIMENSIONS, digest, review_template, training_candidate
 from sprite_matte import save_candidate
 from sprite_layout import save_layout
+from original_lora_intake import draft, approve
 from sprite_quality import RUBRIC
 from local_engine import STYLE_ID
 
@@ -144,6 +145,35 @@ class PoseTrainingTests(unittest.TestCase):
             Image.new("RGBA",(640,960),"red").save(layout)
             with self.assertRaisesRegex(ValueError,"changed"):
                 training_candidate(root,row)
+
+    def test_external_original_intake_requires_rights_and_approval(self):
+        with tempfile.TemporaryDirectory() as t:
+            root=Path(t);files=[]
+            for i in range(2):
+                name=f"original{i}.png";files.append(name)
+                im=Image.new("RGBA",(128,256))
+                im.paste((20+i,30,50,255),(48,16,80,240));im.save(root/name)
+            decisions=root/"review.json"
+            rows=draft(root,files,decisions)
+            self.assertIsNone(rows[0]["rights"])
+            with self.assertRaisesRegex(ValueError,"approval"):
+                approve(decisions,root/"manifest.json")
+            for i,row in enumerate(rows):
+                row.update(decision="approved", rights="owned",
+                           permission_note="synthetic test fixture", provenance="created by unit test",
+                           reviewer="fixture", group=str(i), caption="original fixture",
+                           scores=dict.fromkeys(RUBRIC,4),art_scores=dict.fromkeys(ART_DIMENSIONS,4))
+            rows[0]["provenance"]=""
+            decisions.write_text(json.dumps(rows))
+            with self.assertRaisesRegex(ValueError,"origin"):
+                approve(decisions,root/"manifest.json")
+            rows[0]["provenance"]="created by test"
+            decisions.write_text(json.dumps(rows))
+            output=root/"manifest.json"
+            self.assertEqual(len(approve(decisions,output)),2)
+            audit=prepare_dataset(output,root/"dataset",resolution=512)
+            self.assertEqual(audit["counts"],{"train":1,"validation":1})
+            self.assertTrue(all(e["review"]["provenance"] for e in audit["entries"]))
 
     def test_caption_tamper_rejected(self):
         with tempfile.TemporaryDirectory() as t:
