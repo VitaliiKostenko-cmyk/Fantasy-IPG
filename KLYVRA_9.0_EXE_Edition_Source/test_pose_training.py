@@ -6,7 +6,7 @@ from PIL import Image
 from pose_guides import joints, bone_lengths, draw_guide, prepare, POSES, POSE_MODEL
 from lora_dataset import prepare as prepare_dataset
 from lora_train_plan import make_plan
-from lora_review import make_manifest, ART_DIMENSIONS, digest
+from lora_review import make_manifest, ART_DIMENSIONS, digest, review_template
 from sprite_quality import RUBRIC
 from local_engine import STYLE_ID
 
@@ -32,6 +32,38 @@ class PoseTrainingTests(unittest.TestCase):
             for row in data["cases"]:
                 self.assertEqual(row["options"]["identity"],"identity.png")
                 self.assertTrue((manifest.parent/row["options"]["control"]).is_file())
+    def test_lora_pose_comparison(self):
+        with tempfile.TemporaryDirectory() as t:
+            root=Path(t); lora=root/"example.safetensors"; lora.write_bytes(b"fixture")
+            data=json.loads(prepare(root/"comparison","original adult courier",lora=lora,
+                                    compare_lora=True).read_text())
+            profiles=data["profiles"]
+            self.assertEqual(len(profiles),4)
+            self.assertNotIn("lora",profiles[0]["config"])
+            self.assertEqual([p["config"]["lora_scale"] for p in profiles[1:]],[.5,.8,1.])
+            self.assertTrue(all(p["config"]["control_model"]==POSE_MODEL for p in profiles))
+            self.assertTrue(all(c["prompt"].startswith("Full body,") for c in data["cases"]))
+            self.assertEqual(len(data["cases"]),3)
+            with self.assertRaises(ValueError):
+                prepare(root/"bad","original adult courier",compare_lora=True)
+
+    def test_review_template_no_automatic_approval(self):
+        with tempfile.TemporaryDirectory() as t:
+            root=Path(t); image=root/"sprite.png"
+            Image.new("RGB",(128,256),"navy").save(image)
+            data=[{"image":image.name,"actual":{"style_profile":STYLE_ID},"image_sha256":digest(image)},
+                  {"error":"failed"}, {"image":"unrelated.png","actual":{"style_profile":None}}]
+            results=root/"results.json";results.write_text(json.dumps(data))
+            output=root/"review.json";rows=review_template(results,output)
+            self.assertEqual(len(rows),1)
+            self.assertEqual(rows[0]["decision"],"pending")
+            self.assertIsNone(rows[0]["rights"])
+            self.assertTrue(all(v is None for v in rows[0]["art_scores"].values()))
+            with self.assertRaisesRegex(ValueError,"decision"):
+                make_manifest(results,output,root/"manifest.json")
+            with self.assertRaises(FileExistsError):
+                review_template(results,output)
+
     def test_reviewed_dataset_filters_and_binds_images(self):
         with tempfile.TemporaryDirectory() as t:
             root=Path(t); rows=[]; approvals=[]
