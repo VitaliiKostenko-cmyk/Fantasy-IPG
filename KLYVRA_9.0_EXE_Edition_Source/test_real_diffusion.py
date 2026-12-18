@@ -6,7 +6,7 @@ from pathlib import Path
 import tempfile
 import unittest
 from PIL import Image
-from local_engine import LocalEngine, EngineConfig
+from local_engine import LocalEngine, EngineConfig, configure_scheduler
 
 
 class ActualDiffusion(unittest.TestCase):
@@ -64,11 +64,14 @@ class ActualDiffusion(unittest.TestCase):
                                           tokenizer_2=tokenizer,unet=unet,scheduler=DDIMScheduler(),add_watermarker=False)
             base.load_lora_weights(lora_dir,weight_name="pytorch_lora_weights.safetensors",adapter_name="trained_copy")
             base.set_adapters(["trained_copy"],adapter_weights=[1.0])
+            configure_scheduler(base,"dpmpp_2m_karras")
+            self.assertEqual(type(base.scheduler).__name__,"DPMSolverMultistepScheduler")
+            self.assertTrue(base.scheduler.config.use_karras_sigmas)
             def factory(mode,control,ip,policy):
                 assert policy=="cpu" and not control and not ip
                 if mode=="text": return base
                 return StableDiffusionXLInpaintPipeline(**base.components,add_watermarker=False)
-            engine=LocalEngine(EngineConfig(offline=True),torch,factory)
+            engine=LocalEngine(EngineConfig(offline=True,scheduler="dpmpp_2m_karras"),torch,factory)
             try:
                 result=engine.render("a",sprite=False,size=(64,64),steps=2,seed=42)
                 self.assertEqual(result.size,(64,64))
