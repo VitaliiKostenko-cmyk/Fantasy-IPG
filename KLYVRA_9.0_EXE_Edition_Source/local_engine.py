@@ -21,10 +21,26 @@ IP_WEIGHTS = {
     "sdxl": ("sdxl_models", "ip-adapter_sdxl.safetensors"),
     "sd15": ("models", "ip-adapter_sd15.safetensors"),
 }
-STYLE = ("original 2D fantasy RPG character sprite, clean variable-width outlines, "
-         "flat color shapes, clear cel shading, readable silhouette, full body, "
-         "plain background")
+# Generic original game-art direction, not a reproduction of a named game asset.
+STYLE_ID = "original_cel_rpg_v1"
+STYLE = ("original hand-drawn 2D fantasy RPG sprite, clean confident dark brown variable-weight "
+         "ink contours, economical interior lines, broad flat color areas, two-tone cel shading, "
+         "warm light and softly colored shadows, small graphic highlights, restrained gradients, "
+         "large expressive eyes with clear iris shapes, simplified readable hair locks, "
+         "natural stylized adult proportions, readable joints and hands, coherent silhouette, "
+         "simple legible fabric folds, crisp edges, isolated character, plain background")
 NEGATIVE = "blurry, low quality, extra limbs, malformed hands, cropped head, cropped feet"
+SPRITE_NEGATIVE = ("photorealism, 3d render, painterly brush texture, heavy airbrushing, "
+                   "overdetailed costume, excessive ornaments, extreme proportions, "
+                   "long distorted limbs, extra fingers, noisy outlines, videogame HUD, text, watermark")
+
+
+def art_prompt(prompt, sprite=True):
+    if sprite:
+        return f"{prompt}, {STYLE}", f"{NEGATIVE}, {SPRITE_NEGATIVE}"
+    return prompt, NEGATIVE
+
+
 MAX_PIXELS = 16_000_000
 
 
@@ -303,7 +319,8 @@ class LocalEngine:
                     raise ValueError("At least one denoising step required; increase steps or strength")
                 size = (settings["width"], settings["height"])
                 box = fit_box(src.size, size) if src is not None else None
-                kwargs = dict(prompt=prompt + (", " + STYLE if sprite else ""), negative_prompt=NEGATIVE,
+                positive, negative = art_prompt(prompt, sprite)
+                kwargs = dict(prompt=positive, negative_prompt=negative,
                               **settings, generator=self.torch().Generator(device="cpu").manual_seed(seed))
                 if src is not None:
                     kwargs.update(image=fit(flatten(src), size, box), strength=strength)
@@ -337,7 +354,8 @@ class LocalEngine:
                     continue
                 self.last_run = dict(seed=seed, family=self.config.family, device=policy, size=size,
                                      attempts=i+1, mode=mode, recovery=last_error, steps=settings["num_inference_steps"],
-                                     model=self.config.model or MODELS[self.config.family])
+                                     model=self.config.model or MODELS[self.config.family],
+                                     style_profile=STYLE_ID if sprite else None)
                 if out.size != size:
                     raise RuntimeError(f"Unexpected pipeline output size: {out.size}, expected {size}")
                 if src is None:
