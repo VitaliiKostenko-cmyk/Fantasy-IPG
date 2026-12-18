@@ -96,6 +96,18 @@ class GraphicsTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             EngineConfig(model_variant="unsupported")
 
+    def test_sampler_and_guidance_options(self):
+        with self.assertRaisesRegex(ValueError,"scheduler"):
+            EngineConfig(scheduler="invalid")
+        f=Factory()
+        e=engine(f,scheduler="dpmpp_2m_karras")
+        e.render("original adult courier",seed=42,guidance_scale=5.5,size=(64,64),steps=3)
+        self.assertEqual(f.calls[-1]["guidance_scale"],5.5)
+        self.assertEqual(e.last_run["scheduler"],"dpmpp_2m_karras")
+        for value in (0,16,float("nan"),True):
+            with self.assertRaisesRegex(ValueError,"Guidance"):
+                e.render("original adult courier",guidance_scale=value)
+
     def test_default_sdxl(self):
         self.assertEqual(EngineConfig().family, "sdxl")
         self.assertEqual(generation_settings(12, "portrait", "sdxl")["height"], 1152)
