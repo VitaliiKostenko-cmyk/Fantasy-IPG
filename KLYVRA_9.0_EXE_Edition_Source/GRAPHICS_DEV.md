@@ -182,3 +182,15 @@ This changes multiple variables to obtain a useful candidate rather than
 claiming a controlled causal comparison. The original SDXL smoke stays
 separate. Neither the four-step failure nor a successful next render alone
 proves artistic style fidelity. A GPU-enabled quality trial remains needed.
+
+## Numerical diagnostics and training isolation
+
+Each inference reports a loading duration, pipeline inference duration and
+time after the final denoising callback (which includes decoding and other
+postprocessing). The callback checks the absolute maximum latent value;
+NaN or infinity raises an explicit exception before an invalid PNG can be
+accepted. A finite tensor is not evidence of recognizable or high-quality art.
+CI benchmark purposes distinguish smoke from art candidates. Smoke images
+are excluded from the LoRA review template and cannot be approved into the
+artistic training manifest. This includes the known legacy SDXL CPU smoke
+and SD 1.5 CPU smoke profile identifiers.
