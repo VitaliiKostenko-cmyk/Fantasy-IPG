@@ -72,7 +72,9 @@ jobs:
           python -m pip install --no-cache-dir torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
           python -m pip install --no-cache-dir diffusers==0.32.2 transformers==4.49.0 accelerate==1.4.0 peft==0.14.0 "Pillow>=10,<13" "safetensors>=0.4"
       - name: Generate original clothed character with pretrained SDXL
+        timeout-minutes: 32
         env:
+          PYTHONUNBUFFERED: '1'
           OMP_NUM_THREADS: '4'
           MKL_NUM_THREADS: '4'
         run: python graphics_benchmark.py benchmark_sdxl_cpu.json ci-sdxl
