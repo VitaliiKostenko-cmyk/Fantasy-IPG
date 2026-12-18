@@ -123,3 +123,25 @@ quality or verified legal rights: the reviewer supplies those attestations.
 No artistic LoRA trained or approved training corpus included.
 Full pretrained jobs are independent of subsequent ordinary CI pushes, so a quick
 test run cannot cancel a long-running model download/inference.
+
+
+## Matched LoRA validation and pending reviews
+
+To compare a local trained LoRA against the base model in the three original pose
+guides, with the same seed and parameters:
+
+    python pose_guides.py evaluation --prompt "Original adult courier in opaque travel clothing" --lora path/to/adapter.safetensors --compare-lora
+    python graphics_benchmark.py evaluation/manifest.json evaluation_results
+
+This generates the same three cases for the base model and adapter weights
+0.5, 0.8 and 1.0. The comparison is not a visual quality verdict; inspect the
+results manually. A pose guide is conditioning rather than an anatomy guarantee.
+Start the human review without filling in invented scores:
+
+    python lora_review.py evaluation_results/results.json evaluation_results/reviews.json --template
+
+The initial review decisions are pending; none authorizes training. A benchmark
+also writes progress.json atomically before inference and at progress callbacks.
+If CI inference hits its step timeout, the job has remaining time to upload the
+progress record and any completed candidates. No GPU speed or style claim
+follows from these changes.
