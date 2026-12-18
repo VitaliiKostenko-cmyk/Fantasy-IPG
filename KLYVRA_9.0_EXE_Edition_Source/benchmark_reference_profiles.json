@@ -1,0 +1,63 @@
+{
+  "purpose": "art_candidate",
+  "profiles": [
+    {
+      "id": "baseline",
+      "config": {
+        "family": "sdxl",
+        "scheduler": "dpmpp_2m_karras",
+        "ip_scale": 0.55,
+        "control_scale": 0.75
+      }
+    },
+    {
+      "id": "identity",
+      "config": {
+        "family": "sdxl",
+        "scheduler": "dpmpp_2m_karras",
+        "ip_scale": 0.85,
+        "control_scale": 0.75
+      }
+    },
+    {
+      "id": "geometry",
+      "config": {
+        "family": "sdxl",
+        "scheduler": "dpmpp_2m_karras",
+        "ip_scale": 0.85,
+        "control_scale": 0.95
+      }
+    },
+    {
+      "id": "variation",
+      "config": {
+        "family": "sdxl",
+        "scheduler": "dpmpp_2m_karras",
+        "ip_scale": 0.65,
+        "control_scale": 0.6
+      }
+    }
+  ],
+  "cases": [
+    {
+      "id": "reference_comparison",
+      "prompt": "One adult dark elf woman, full body with generous empty margins above head and below feet, detailed purple and gold fantasy costume, silver ponytail, clean ink contours, coherent shading, plain gray background",
+      "seeds": [
+        137
+      ],
+      "options": {
+        "identity": "reference_assets/approved.png",
+        "control": "reference_assets/approved_edges.png",
+        "size": [
+          1024,
+          1536
+        ],
+        "steps": 30,
+        "guidance_scale": 6.5,
+        "single_character": true
+      },
+      "matte": true,
+      "layout": true
+    }
+  ]
+}
