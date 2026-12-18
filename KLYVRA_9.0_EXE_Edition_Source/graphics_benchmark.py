@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 import traceback
 from time import perf_counter
+from datetime import datetime, timezone
 from PIL import Image, ImageDraw, ImageOps
 from local_engine import EngineConfig, LocalEngine, open_image, flatten
 from sprite_quality import inspect_sprite, compare_pixels, RUBRIC
@@ -76,6 +77,13 @@ def run_manifest(manifest_path, output, factory=LocalEngine, status=print):
         tmp=folder/"results.tmp"
         tmp.write_text(json.dumps(results,ensure_ascii=False,indent=2),encoding="utf-8")
         tmp.replace(folder/"results.json")
+    def progress_record(state, **details):
+        tmp=folder/"progress.tmp"
+        tmp.write_text(json.dumps({"state":state,"updated_utc":datetime.now(timezone.utc).isoformat(),
+                                   **details},ensure_ascii=False,indent=2),encoding="utf-8")
+        tmp.replace(folder/"progress.json")
+    checkpoint()
+    progress_record("starting")
     for profile,cfg in configs:
         engine = factory(cfg)
         try:
@@ -85,8 +93,13 @@ def run_manifest(manifest_path, output, factory=LocalEngine, status=print):
                     row={"profile":profile,"case":case,"seed":seed,"prompt":prompt,"config":asdict(cfg),
                          "requested_options":{k:Path(v).name if k in ASSET_KEYS else v for k,v in opts.items()},
                          "review":{k:None for k in RUBRIC}}
+                    def report(message):
+                        progress_record("generating",profile=profile,case=case,seed=seed,
+                                        message=str(message),seconds=round(perf_counter()-start,3))
+                        status(message)
                     try:
-                        im=engine.render(prompt,status,seed=seed,**opts)
+                        report("Starting candidate")
+                        im=engine.render(prompt,report,seed=seed,**opts)
                         row["seconds"]=round(perf_counter()-start,3)
                         row["actual"]=engine.last_run
                         row["diagnostics"]=engine.diagnostics()
@@ -106,6 +119,8 @@ def run_manifest(manifest_path, output, factory=LocalEngine, status=print):
         finally:
             engine.close()
     contact_sheet(results,folder)
+    progress_record("completed",success=sum("image" in r for r in results),
+                    errors=sum("error" in r for r in results))
     return results
 
 
