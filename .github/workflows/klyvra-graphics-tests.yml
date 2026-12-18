@@ -56,7 +56,7 @@ jobs:
           path: KLYVRA_9.0_EXE_Edition_Source/ci-benchmark/
           if-no-files-found: warn
   sdxl-pretrained-smoke:
-    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[sdxl-pretrained]')
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[sdxl-pretrained]') || contains(github.event.head_commit.message, '[sdxl-quality]')
     runs-on: ubuntu-latest
     timeout-minutes: 40
     defaults:
@@ -74,11 +74,15 @@ jobs:
       - name: Probe CPU capability and memory before SDXL
         timeout-minutes: 2
         env:
+          QUALITY_TRIAL: ${{ contains(github.event.head_commit.message, '[sdxl-quality]') }}
           OMP_NUM_THREADS: '4'
           MKL_NUM_THREADS: '4'
-        run: python cpu_preflight.py benchmark_sdxl_cpu.json ci-sdxl-manifest.json ci-sdxl-preflight.json
-      - name: Short pretrained SDXL inference smoke (not art quality)
-        timeout-minutes: 12
+        run: |
+          spec=benchmark_sdxl_cpu.json
+          if [[ "$QUALITY_TRIAL" == "true" ]]; then spec=benchmark_sdxl_quality.json; fi
+          python cpu_preflight.py "$spec" ci-sdxl-manifest.json ci-sdxl-preflight.json
+      - name: Run selected pretrained SDXL benchmark
+        timeout-minutes: 25
         env:
           PYTHONUNBUFFERED: '1'
           OMP_NUM_THREADS: '4'
