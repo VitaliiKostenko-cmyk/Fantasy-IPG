@@ -1,0 +1,114 @@
+"""Run and compare local model candidates, recording actual settings and errors."""
+import argparse
+from dataclasses import asdict
+import json
+from pathlib import Path
+import re
+from time import perf_counter
+from PIL import Image, ImageDraw, ImageOps
+from local_engine import EngineConfig, LocalEngine, open_image, flatten
+from sprite_quality import inspect_sprite, compare_pixels, RUBRIC
+
+ASSET_KEYS = ("reference", "mask", "control", "identity")
+
+
+def identifier(value):
+    if not isinstance(value,str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,40}",value):
+        raise ValueError("Invalid identifier")
+    return value
+
+
+def contact_sheet(results, folder):
+    selected = [r for r in results if r.get("image")]
+    if not selected:
+        return
+    cols = min(4, len(selected))
+    rows = (len(selected)+cols-1)//cols
+    sheet = Image.new("RGB", (cols*256,rows*300),"#e4e4e4")
+    draw = ImageDraw.Draw(sheet)
+    for i,r in enumerate(selected):
+        x,y = i%cols*256,i//cols*300
+        img = ImageOps.contain(flatten(open_image(folder/r["image"])),(248,260))
+        sheet.paste(img,(x+(256-img.width)//2,y))
+        draw.text((x+4,y+262), f'{r["profile"][:16]} / {r["case"][:16]}', fill="black")
+        draw.text((x+4,y+278), f'seed {r["seed"]} | {r["seconds"]:.2f}s',fill="black")
+    sheet.save(folder/"comparison.png")
+
+
+def run_manifest(manifest_path, output, factory=LocalEngine, status=print):
+    path = Path(manifest_path).resolve()
+    spec = json.loads(path.read_text(encoding="utf-8"))
+    profiles, cases = spec["profiles"], spec["cases"]
+    if not 1 <= len(profiles) <= 12 or not 1 <= len(cases) <= 40:
+        raise ValueError("Invalid benchmark size")
+    prepared = []
+    seen = set()
+    for case in cases:
+        name = identifier(case["id"])
+        if name in seen: raise ValueError("Duplicate case")
+        seen.add(name)
+        options = dict(case.get("options",{}))
+        if not set(options)<=set(ASSET_KEYS+("strength","size","steps","sprite","preserve_alpha")):
+            raise ValueError("Unsupported generation option")
+        for key in ASSET_KEYS:
+            if key in options:
+                asset = (path.parent/options[key]).resolve()
+                if not asset.is_relative_to(path.parent) or not asset.is_file():
+                    raise ValueError("Asset must exist within manifest folder")
+                options[key] = str(asset)
+        seeds = case.get("seeds",[42])
+        if not 1<=len(seeds)<=12 or len(set(seeds))!=len(seeds) or any(type(s) is not int or not 0<=s<2**63 for s in seeds):
+            raise ValueError("Invalid seeds")
+        prepared.append((name,case["prompt"],seeds,options))
+    configs = []
+    seen = set()
+    for profile in profiles:
+        name = identifier(profile["id"])
+        if name in seen: raise ValueError("Duplicate profile")
+        seen.add(name)
+        configs.append((name,EngineConfig(**profile.get("config",{}))))
+    folder = Path(output)
+    folder.mkdir(parents=True,exist_ok=False)
+    results = []
+    def checkpoint():
+        tmp=folder/"results.tmp"
+        tmp.write_text(json.dumps(results,ensure_ascii=False,indent=2),encoding="utf-8")
+        tmp.replace(folder/"results.json")
+    for profile,cfg in configs:
+        engine = factory(cfg)
+        try:
+            for case,prompt,seeds,opts in prepared:
+                for seed in seeds:
+                    start=perf_counter()
+                    row={"profile":profile,"case":case,"seed":seed,"prompt":prompt,"config":asdict(cfg),
+                         "requested_options":{k:Path(v).name if k in ASSET_KEYS else v for k,v in opts.items()},
+                         "review":{k:None for k in RUBRIC}}
+                    try:
+                        im=engine.render(prompt,status,seed=seed,**opts)
+                        row["seconds"]=round(perf_counter()-start,3)
+                        row["actual"]=engine.last_run
+                        row["diagnostics"]=engine.diagnostics()
+                        row["technical"]=inspect_sprite(im)
+                        if opts.get("reference"):
+                            row["registered_pixels"]=compare_pixels(opts["reference"],im,opts.get("mask"))
+                        name=f"{profile}_{case}_{seed}.png"
+                        im.save(folder/name)
+                        row["image"]=name
+                    except Exception as exc:
+                        row["seconds"]=round(perf_counter()-start,3)
+                        row["error"]=f"{type(exc).__name__}: {exc}"
+                    results.append(row)
+                    checkpoint()
+        finally:
+            engine.close()
+    contact_sheet(results,folder)
+    return results
+
+
+if __name__=="__main__":
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument("manifest");p.add_argument("output")
+    a=p.parse_args()
+    rows=run_manifest(a.manifest,a.output)
+    print(json.dumps({"success":sum("image" in r for r in rows),"errors":sum("error" in r for r in rows)}))
+    raise SystemExit(any("error" in r for r in rows))
