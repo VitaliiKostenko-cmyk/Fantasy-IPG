@@ -1,0 +1,14 @@
+{
+  "profiles": [
+    {"id": "sd15", "config": {"family": "sd15"}},
+    {"id": "sdxl", "config": {"family": "sdxl"}}
+  ],
+  "cases": [
+    {
+      "id": "elf_ranger",
+      "prompt": "Original adult dark elf woman ranger, compact adult build, silver ponytail, plum skin, amber eyes, opaque forest-green travel jacket and trousers, practical boots, standing front view, both hands visible, clear full-body sprite",
+      "seeds": [42, 314],
+      "options": {"size": [512, 768], "steps": 24}
+    }
+  ]
+}
