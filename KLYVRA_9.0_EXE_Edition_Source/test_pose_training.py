@@ -6,6 +6,9 @@ from PIL import Image
 from pose_guides import joints, bone_lengths, draw_guide, prepare, POSES, POSE_MODEL
 from lora_dataset import prepare as prepare_dataset
 from lora_train_plan import make_plan
+from lora_review import make_manifest, ART_DIMENSIONS, digest
+from sprite_quality import RUBRIC
+from local_engine import STYLE_ID
 
 
 class PoseTrainingTests(unittest.TestCase):
@@ -29,6 +32,52 @@ class PoseTrainingTests(unittest.TestCase):
             for row in data["cases"]:
                 self.assertEqual(row["options"]["identity"],"identity.png")
                 self.assertTrue((manifest.parent/row["options"]["control"]).is_file())
+    def test_reviewed_dataset_filters_and_binds_images(self):
+        with tempfile.TemporaryDirectory() as t:
+            root=Path(t); rows=[]; approvals=[]
+            for i in range(3):
+                image=root/f"{i}.png"
+                Image.new("RGB",(128,256),(i,20,30)).save(image)
+                rows.append({"image":image.name,"actual":{"style_profile":STYLE_ID,"size":[128,256]},
+                             "profile":"sdxl","case":str(i),"seed":42})
+                approvals.append({"file":image.name,"sha256":digest(image),
+                                  "decision":"approved" if i<2 else "rejected",
+                                  "rights":"owned","permission_note":"synthetic test fixture",
+                                  "reviewer":"fixture","group":str(i),"caption":"test",
+                                  "scores":dict.fromkeys(RUBRIC,4),"art_scores":dict.fromkeys(ART_DIMENSIONS,4)})
+            results=root/"results.json";results.write_text(json.dumps(rows))
+            decisions=root/"decisions.json";decisions.write_text(json.dumps(approvals))
+            manifest=root/"manifest.json"
+            self.assertEqual(len(make_manifest(results,decisions,manifest)),2)
+            self.assertEqual(prepare_dataset(manifest,root/"dataset",resolution=512)["counts"],
+                             {"train":1,"validation":1})
+            Image.new("RGB",(128,256),(90,20,30)).save(root/"0.png")
+            with self.assertRaisesRegex(ValueError,"changed"):
+                make_manifest(results,decisions,root/"second.json")
+            with self.assertRaisesRegex(ValueError,"changed"):
+                prepare_dataset(manifest,root/"dataset2",resolution=512)
+            approvals[0]["sha256"]=digest(root/"0.png")
+            approvals[0]["art_scores"]["proportions"]=2
+            decisions.write_text(json.dumps(approvals))
+            with self.assertRaisesRegex(ValueError,"criterion"):
+                make_manifest(results,decisions,root/"third.json")
+
+    def test_caption_tamper_rejected(self):
+        with tempfile.TemporaryDirectory() as t:
+            root=Path(t); entries=[]
+            for i in range(2):
+                name=f"{i}.png";Image.new("RGB",(128,128),(i,20,30)).save(root/name)
+                entries.append({"file":name,"group":str(i),"caption":"original fixture",
+                                "rights":"owned","permission_note":"test"})
+            manifest=root/"manifest.json";manifest.write_text(json.dumps(entries))
+            dataset=root/"dataset";prepare_dataset(manifest,dataset,resolution=512)
+            trainer=root/"train_text_to_image_lora_sdxl.py";trainer.write_text("# test")
+            metadata=dataset/"train/metadata.jsonl"
+            row=json.loads(metadata.read_text());row["text"]="tampered caption"
+            metadata.write_text(json.dumps(row)+"\n")
+            with self.assertRaisesRegex(ValueError,"Caption differs"):
+                make_plan(dataset,trainer,root/"out")
+
     def test_lora_plan(self):
         with tempfile.TemporaryDirectory() as t:
             base=Path(t); entries=[]
