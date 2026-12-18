@@ -1,0 +1,4 @@
+{
+  "profiles": [{"id":"sdxl_cpu", "config":{"family":"sdxl","cpu_dtype":"bfloat16"}}],
+  "cases": [{"id":"original_dark_elf", "prompt":"Original adult dark elf woman scout, compact adult stylized build, silver lavender high ponytail, dark plum brown skin, red eyes, opaque high-neck purple tunic with simple gold trim, dark trousers, practical boots, relaxed standing pose, both hands visible, full body", "seeds":[42], "options":{"size":[512,768],"steps":12}}]
+}
