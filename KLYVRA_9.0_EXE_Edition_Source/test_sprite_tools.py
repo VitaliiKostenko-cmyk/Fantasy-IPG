@@ -7,6 +7,7 @@ from PIL import Image
 from sprite_quality import compare_pixels, inspect_sprite, review, RUBRIC, validate_landmarks
 from sprite_layers import export_layers, recomposite
 from sprite_matte import matte_plain_background, save_candidate
+from sprite_layout import align_sprite
 from lora_dataset import prepare, plan_dataset
 from graphics_benchmark import run_manifest
 from local_engine import LocalEngine
@@ -47,6 +48,16 @@ class SpriteTools(unittest.TestCase):
             matte_plain_background(im)
         with self.assertRaises(ValueError):
             matte_plain_background(Image.new("RGBA",(64,64)))
+    def test_framed_scene_is_not_a_sprite(self):
+        im=Image.new("RGB",(100,150),"white")
+        im.paste("navy",(5,5,95,145))
+        im.paste("beige",(10,10,90,140))
+        out,report=matte_plain_background(im)
+        self.assertIn("possible_framed_scene",report["warnings"])
+        self.assertEqual(report["substantial_regions"],1)
+        with self.assertRaisesRegex(ValueError,"framed scene"):
+            align_sprite(out)
+
     def test_matte_output_keeps_source(self):
         with tempfile.TemporaryDirectory() as t:
             root=Path(t);src=root/"source.png";dst=root/"matte.png"
@@ -57,6 +68,22 @@ class SpriteTools(unittest.TestCase):
             self.assertEqual(report["source_sha256"],hashlib.sha256(before).hexdigest())
             self.assertTrue(dst.with_suffix(".matte.json").is_file())
             with self.assertRaises(FileExistsError):save_candidate(src,dst)
+
+    def test_layout_explicit_region_and_baseline(self):
+        im=Image.new("RGBA",(100,100))
+        im.paste((10,20,30,255),(5,5,30,90))
+        im.paste((10,20,30,255),(60,5,95,90))
+        with self.assertRaisesRegex(ValueError,"one substantial"):
+            align_sprite(im)
+        out,report=align_sprite(im,crop=(0,0,50,100),canvas=(128,192),margin=8,baseline=180)
+        self.assertEqual(out.size,(128,192))
+        self.assertEqual(report["placement"][3],180)
+        self.assertEqual(report["source_crop"],[0,0,50,100])
+        self.assertFalse(report["warnings"])
+        with self.assertRaisesRegex(ValueError,"boundary"):
+            align_sprite(im,crop=(10,0,50,100))
+        with self.assertRaisesRegex(ValueError,"outside"):
+            align_sprite(im,crop=(0,0,120,100))
 
     def test_empty_and_opaque(self):
         self.assertIn("no_visible_foreground",inspect_sprite(Image.new("RGBA",(5,5)))["warnings"])
@@ -105,7 +132,7 @@ class SpriteTools(unittest.TestCase):
                 plan_dataset([{**e,"rights":"unknown"},e],root)
     def test_benchmark_contract(self):
         with tempfile.TemporaryDirectory() as t:
-            root=Path(t);spec={"profiles":[{"id":"test"}],"cases":[{"id":"elf","prompt":"original adult elf","seeds":[1,2],"matte":True,"options":{"size":[64,64],"steps":2}}]}
+            root=Path(t);spec={"profiles":[{"id":"test"}],"cases":[{"id":"elf","prompt":"original adult elf","seeds":[1,2],"matte":True,"layout":True,"options":{"size":[64,64],"steps":2}}]}
             manifest=root/"bench.json";manifest.write_text(json.dumps(spec))
             def factory(cfg): return LocalEngine(cfg,SimpleNamespace(cuda=FakeCuda(0),Generator=FakeGenerator),Factory())
             rows=run_manifest(manifest,root/"out",factory,status=lambda s:None)
