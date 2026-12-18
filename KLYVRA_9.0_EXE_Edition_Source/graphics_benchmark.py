@@ -12,6 +12,7 @@ from PIL import Image, ImageDraw, ImageOps
 from local_engine import EngineConfig, LocalEngine, open_image, flatten
 from sprite_quality import inspect_sprite, compare_pixels, RUBRIC
 from sprite_matte import save_candidate
+from sprite_layout import save_layout
 
 ASSET_KEYS = ("reference", "mask", "control", "identity")
 
@@ -68,7 +69,10 @@ def run_manifest(manifest_path, output, factory=LocalEngine, status=print):
             raise ValueError("Invalid seeds")
         matte=case.get("matte",False)
         if type(matte) is not bool:raise ValueError("matte must be a boolean")
-        prepared.append((name,case["prompt"],seeds,options,matte))
+        layout=case.get("layout",False)
+        if type(layout) is not bool or (layout and not matte):
+            raise ValueError("layout must be a boolean and requires matte")
+        prepared.append((name,case["prompt"],seeds,options,matte,layout))
     configs = []
     seen = set()
     for profile in profiles:
@@ -93,7 +97,7 @@ def run_manifest(manifest_path, output, factory=LocalEngine, status=print):
     for profile,cfg in configs:
         engine = factory(cfg)
         try:
-            for case,prompt,seeds,opts,matte in prepared:
+            for case,prompt,seeds,opts,matte,layout in prepared:
                 for seed in seeds:
                     start=perf_counter()
                     row={"profile":profile,"case":case,"seed":seed,"purpose":purpose,"prompt":prompt,"config":asdict(cfg),
@@ -123,6 +127,13 @@ def run_manifest(manifest_path, output, factory=LocalEngine, status=print):
                                 row["matte"]["image"]=matte_name
                             except (ValueError,OSError) as exc:
                                 row["matte_error"]=str(exc)
+                            if layout and "matte" in row:
+                                try:
+                                    layout_name=Path(name).stem+"_layout.png"
+                                    row["layout"]=save_layout(folder/matte_name,folder/layout_name)
+                                    row["layout"]["image"]=layout_name
+                                except (ValueError,OSError) as exc:
+                                    row["layout_error"]=str(exc)
                     except Exception as exc:
                         row["seconds"]=round(perf_counter()-start,3)
                         row["error"]=f"{type(exc).__name__}: {exc}"
