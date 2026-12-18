@@ -6,7 +6,7 @@ import unittest
 from PIL import Image
 from sprite_quality import compare_pixels, inspect_sprite, review, RUBRIC, validate_landmarks
 from sprite_layers import export_layers, recomposite
-from sprite_matte import matte_plain_background, save_candidate
+from sprite_matte import matte_plain_background, save_candidate, apply_subject_mask
 from sprite_layout import align_sprite
 from lora_dataset import prepare, plan_dataset
 from graphics_benchmark import run_manifest
@@ -57,6 +57,29 @@ class SpriteTools(unittest.TestCase):
         self.assertEqual(report["substantial_regions"],1)
         with self.assertRaisesRegex(ValueError,"framed scene"):
             align_sprite(out)
+
+    def test_explicit_mask_preserves_source_pixels(self):
+        im=Image.new("RGB",(64,96),"beige")
+        im.paste("navy",(24,10,40,85))
+        mask=Image.new("L",im.size)
+        mask.paste(255,(24,10,40,85))
+        mask.putpixel((23,20),127)
+        out,report=apply_subject_mask(im,mask)
+        self.assertEqual(out.convert("RGB").tobytes(),im.tobytes())
+        self.assertEqual(out.getchannel("A").tobytes(),mask.tobytes())
+        self.assertEqual(report["substantial_regions"],1)
+        self.assertEqual(report["method"],"explicit_subject_mask")
+        with self.assertRaisesRegex(ValueError,"dimensions"):
+            apply_subject_mask(im,Image.new("L",(32,32)))
+        with self.assertRaisesRegex(ValueError,"transparent"):
+            apply_subject_mask(im,Image.new("L",im.size,255))
+        with tempfile.TemporaryDirectory() as t:
+            root=Path(t)
+            src,mp,dst=[root/n for n in ("src.png","mask.png","out.png")]
+            im.save(src);mask.save(mp)
+            report=save_candidate(src,dst,mask=mp)
+            self.assertEqual(report["mask_sha256"],hashlib.sha256(mp.read_bytes()).hexdigest())
+            self.assertTrue(dst.exists())
 
     def test_matte_output_keeps_source(self):
         with tempfile.TemporaryDirectory() as t:
@@ -139,6 +162,7 @@ class SpriteTools(unittest.TestCase):
             self.assertEqual(len(rows),2)
             self.assertTrue(all("image" in x for x in rows))
             self.assertTrue(all("matte_error" in x for x in rows))
+            self.assertTrue(all(x["requested_postprocess"]=={"matte":True,"layout":True} for x in rows))
             self.assertTrue((root/"out/comparison.png").exists())
             self.assertEqual(rows[0]["actual"]["steps"],2)
             progress=json.loads((root/"out/progress.json").read_text())
