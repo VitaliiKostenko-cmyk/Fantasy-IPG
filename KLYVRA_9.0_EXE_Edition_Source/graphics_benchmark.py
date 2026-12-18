@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 from PIL import Image, ImageDraw, ImageOps
 from local_engine import EngineConfig, LocalEngine, open_image, flatten
 from sprite_quality import inspect_sprite, compare_pixels, RUBRIC
+from sprite_matte import save_candidate
 
 ASSET_KEYS = ("reference", "mask", "control", "identity")
 
@@ -65,7 +66,9 @@ def run_manifest(manifest_path, output, factory=LocalEngine, status=print):
         seeds = case.get("seeds",[42])
         if not 1<=len(seeds)<=12 or len(set(seeds))!=len(seeds) or any(type(s) is not int or not 0<=s<2**63 for s in seeds):
             raise ValueError("Invalid seeds")
-        prepared.append((name,case["prompt"],seeds,options))
+        matte=case.get("matte",False)
+        if type(matte) is not bool:raise ValueError("matte must be a boolean")
+        prepared.append((name,case["prompt"],seeds,options,matte))
     configs = []
     seen = set()
     for profile in profiles:
@@ -90,7 +93,7 @@ def run_manifest(manifest_path, output, factory=LocalEngine, status=print):
     for profile,cfg in configs:
         engine = factory(cfg)
         try:
-            for case,prompt,seeds,opts in prepared:
+            for case,prompt,seeds,opts,matte in prepared:
                 for seed in seeds:
                     start=perf_counter()
                     row={"profile":profile,"case":case,"seed":seed,"purpose":purpose,"prompt":prompt,"config":asdict(cfg),
@@ -113,6 +116,13 @@ def run_manifest(manifest_path, output, factory=LocalEngine, status=print):
                         im.save(folder/name)
                         row["image"]=name
                         row["image_sha256"]=hashlib.sha256((folder/name).read_bytes()).hexdigest()
+                        if matte:
+                            try:
+                                matte_name=Path(name).stem+"_matte.png"
+                                row["matte"]=save_candidate(folder/name,folder/matte_name)
+                                row["matte"]["image"]=matte_name
+                            except (ValueError,OSError) as exc:
+                                row["matte_error"]=str(exc)
                     except Exception as exc:
                         row["seconds"]=round(perf_counter()-start,3)
                         row["error"]=f"{type(exc).__name__}: {exc}"
