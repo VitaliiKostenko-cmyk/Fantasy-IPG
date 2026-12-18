@@ -51,3 +51,34 @@ Offline tests cover routing, retry policy, cache, seeds, masks, alpha and file o
 The separate contract test inspects actual installed Diffusers APIs without weights; CI requires Diffusers.
 Neither confirms real GPU inference, trained style, output anatomy or speed. A real image benchmark on the
 target Windows GPU and authorized original art dataset are the next milestones.
+
+## Reproducible comparison and dataset preparation
+Run `python graphics_benchmark.py benchmark_original_sprites.json results-folder` on the target PC.
+It records seed, model, actual inference settings, elapsed time (including cold model load),
+device and recovery information, PNG candidates and a comparison contact sheet.
+An explicit size is held constant on retries rather than silently reduced. It does not score anatomy
+or facial similarity from pixel distances. Use the manual 0–5 rubric in sprite_quality.py and annotate
+standing landmarks for rough proportions. A failed generation remains a failed row, not a placeholder.
+The tiny SDXL CI test executes actual PyTorch denoising and inpainting with synthetic random weights
+and a tiny PEFT adapter; it cannot assess artistic quality. The optional CPU pretrained smoke uses
+actual SD 1.5 weights, one seed and reduced inference steps, not a fair artistic benchmark. Run the
+full two-model manifest on the target GPU with sufficient RAM, VRAM and disk space.
+
+Layer export: call `sprite_layers.export_layers(source, {"coat": "coat-mask.png"}, output_folder)`.
+Masks must be aligned, binary and mutually exclusive. The residual layer retains uncovered visible
+pixels; recomposition does not create hidden areas. Do not treat extracted layers as completed
+independently changeable outfits without additional original art.
+
+For LoRA, create a JSON list near authorized images:
+```json
+[{"file":"my-original-sprite.png","caption":"original fantasy sprite, cel-shading, adult elf, coat",
+  "group":"elf_design_A","rights":"owned","permission_note":"My own original artwork"}]
+```
+Use multiple independent groups and authorized images (the example itself is not enough).
+`python lora_dataset.py manifest.json dataset-folder` creates train and validation ImageFolder
+directories, captions, checksums and an audit manifest. It rejects unknown permissions,
+duplicate pixels, too-small images and paths outside the source folder. Group split avoids putting
+the same design in training and validation. Do not use unlicensed third-party game assets.
+The standard Diffusers 0.32.2 SDXL LoRA trainer can use the prepared `train` directory via
+`--train_data_dir`; install its official example requirements in a separate training venv.
+A trained LoRA checkpoint is not included. Use the validation set for independent human review.
