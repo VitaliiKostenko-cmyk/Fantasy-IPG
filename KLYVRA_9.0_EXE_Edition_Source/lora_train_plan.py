@@ -32,7 +32,7 @@ def make_plan(dataset, trainer, output, *, rank=16, steps=1000, seed=42, precisi
         rows=[json.loads(line) for line in (dataset/split/"metadata.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
         entries=[r for r in audit["entries"] if r["split"]==split]
         index={r["file"]:r for r in entries}
-        if not rows or len(rows)!=len(entries) or len(index)!=len(entries) or len(rows)!=audit["counts"][split]:
+        if len({r["file_name"] for r in rows}) != len(rows) or not rows or len(rows)!=len(entries) or len(index)!=len(entries) or len(rows)!=audit["counts"][split]:
             raise ValueError("Dataset audit and caption rows mismatch")
         groups[split]=set()
         for row in rows:
@@ -42,6 +42,8 @@ def make_plan(dataset, trainer, output, *, rank=16, steps=1000, seed=42, precisi
             ent=index[file]
             if ent["rights"] not in RIGHTS or not ent["permission_note"].strip():
                 raise ValueError("Missing training permission")
+            if hashlib.sha256(row["text"].encode("utf-8")).hexdigest()!=ent.get("caption_sha256"):
+                raise ValueError("Caption differs from dataset audit; rebuild dataset")
             groups[split].add(ent["group"])
             if ent["pixel_sha256"] in seen: raise ValueError("Duplicate sample")
             seen.add(ent["pixel_sha256"])
