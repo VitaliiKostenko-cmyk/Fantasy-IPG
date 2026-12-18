@@ -7,7 +7,7 @@ import unittest
 from unittest.mock import patch
 
 from PIL import Image
-from local_engine import EngineConfig, LocalEngine, generation_settings, fit_box, cuda_failure, art_prompt, STYLE_ID
+from local_engine import EngineConfig, LocalEngine, generation_settings, fit_box, cuda_failure, art_prompt, STYLE_ID, bounded_prompts
 from graphics_engine import GraphicsEngine
 
 
@@ -72,6 +72,18 @@ class GraphicsTests(unittest.TestCase):
         self.assertEqual(e.last_run["style_profile"], STYLE_ID)
         e.render("landscape", sprite=False)
         self.assertIsNone(e.last_run["style_profile"])
+
+    def test_token_budget_dual_encoders(self):
+        class Tok:
+            model_max_length=12
+            def num_special_tokens_to_add(self,pair=False): return 2
+            def encode(self,text,add_special_tokens=False): return text.split()
+            def decode(self,ids,skip_special_tokens=True): return " ".join(ids)
+        p=bounded_prompts(SimpleNamespace(tokenizer=Tok(),tokenizer_2=Tok()),
+                          "original adult elf in opaque coat with gold trim and gloves",True)
+        self.assertTrue(p["prompt"].startswith("original adult elf"))
+        self.assertTrue(p["prompt_2"].startswith("hand-drawn 2D RPG"))
+        self.assertTrue(all(len(x.split())<=10 for x in p.values()))
 
     def test_default_sdxl(self):
         self.assertEqual(EngineConfig().family, "sdxl")
