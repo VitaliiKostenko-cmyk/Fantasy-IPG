@@ -276,3 +276,16 @@ Legacy results without postprocessing metadata require manual inspection.
 The previously rejected card scene (run 50327772302) is not a training sample.
 No new original artistic training weights produced or third-party artwork
 imported in this phase.
+
+### Original artwork intake
+
+For selected project-owned or explicitly ML-licensed artwork outside the
+benchmark, `original_lora_intake.py draft ROOT ROOT/review.json example.png`
+records exact SHA-256, technical status and blank approval/rights scores.
+`original_lora_intake.py approve ROOT/review.json ROOT/manifest.json`
+requires explicit approval, origin, rights, reviewer, group, caption and
+passing art review. It requires an isolated transparent subject, rejects
+changed bytes and duplicates, and validates group-separated dataset
+eligibility. No automatic import from game archives. The source origin
+is preserved in the dataset audit. A one-image draft is not a trainable
+dataset and will not pass the minimum two-character-group gate.
