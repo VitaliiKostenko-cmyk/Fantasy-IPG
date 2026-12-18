@@ -6,7 +6,9 @@ from PIL import Image
 from pose_guides import joints, bone_lengths, draw_guide, prepare, POSES, POSE_MODEL
 from lora_dataset import prepare as prepare_dataset
 from lora_train_plan import make_plan
-from lora_review import make_manifest, ART_DIMENSIONS, digest, review_template
+from lora_review import make_manifest, ART_DIMENSIONS, digest, review_template, training_candidate
+from sprite_matte import save_candidate
+from sprite_layout import save_layout
 from sprite_quality import RUBRIC
 from local_engine import STYLE_ID
 
@@ -110,6 +112,38 @@ class PoseTrainingTests(unittest.TestCase):
             decisions.write_text(json.dumps(approvals))
             with self.assertRaisesRegex(ValueError,"criterion"):
                 make_manifest(results,decisions,root/"third.json")
+
+    def test_training_requires_verified_final_sprite(self):
+        with tempfile.TemporaryDirectory() as t:
+            root=Path(t); raw=root/"raw.png"
+            im=Image.new("RGB",(128,256),"white")
+            im.paste("navy",(48,16,80,240));im.save(raw)
+            row={"image":raw.name,"image_sha256":digest(raw),"actual":{"style_profile":STYLE_ID,"size":[128,256]},
+                 "profile":"sdxl","case":"fixture","seed":42,
+                 "requested_postprocess":{"matte":True,"layout":True}}
+            results=root/"results.json";results.write_text(json.dumps([row]))
+            self.assertEqual(review_template(results,root/"blocked.json"),[])
+            with self.assertRaisesRegex(ValueError,"missing"):
+                training_candidate(root,row)
+            matte=root/"m.png";layout=root/"l.png"
+            row["matte"]=save_candidate(raw,matte)|{"image":matte.name}
+            row["layout"]=save_layout(matte,layout)|{"image":layout.name}
+            results.write_text(json.dumps([row]))
+            review=review_template(results,root/"review.json")[0]
+            self.assertEqual(review["file"],layout.name)
+            self.assertEqual(review["raw_file"],raw.name)
+            self.assertEqual(review["sha256"],digest(layout))
+            row["layout"]["warnings"]=["possible_framed_scene"]
+            with self.assertRaisesRegex(ValueError,"warnings"):
+                training_candidate(root,row)
+            row["layout"]["warnings"]=[]
+            row["layout_error"]="layout failed"
+            with self.assertRaisesRegex(ValueError,"failed"):
+                training_candidate(root,row)
+            del row["layout_error"]
+            Image.new("RGBA",(640,960),"red").save(layout)
+            with self.assertRaisesRegex(ValueError,"changed"):
+                training_candidate(root,row)
 
     def test_caption_tamper_rejected(self):
         with tempfile.TemporaryDirectory() as t:
