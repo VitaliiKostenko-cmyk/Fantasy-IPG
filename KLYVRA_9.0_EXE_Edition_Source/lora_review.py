@@ -49,6 +49,8 @@ def make_manifest(results_path, approvals_path, output):
             raise ValueError("Not a successful benchmark for the approved style profile")
         image = within(root, name)
         sha = digest(image)
+        if row.get("image_sha256") and row["image_sha256"] != sha:
+            raise ValueError("Image changed since generation")
         if entry.get("sha256") != sha:
             raise ValueError("Image changed since visual approval")
         actual_size = tuple(row["actual"]["size"])
