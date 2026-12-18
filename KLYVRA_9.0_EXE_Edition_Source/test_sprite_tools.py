@@ -1,4 +1,5 @@
 import json
+import hashlib
 from pathlib import Path
 import tempfile
 import unittest
@@ -80,6 +81,8 @@ class SpriteTools(unittest.TestCase):
             self.assertTrue(all("image" in x for x in rows))
             self.assertTrue((root/"out/comparison.png").exists())
             self.assertEqual(rows[0]["actual"]["steps"],2)
+            self.assertIn("two-tone cel shading",rows[0]["actual"]["conditioning"]["prompt"])
+            self.assertEqual(rows[0]["image_sha256"],hashlib.sha256((root/"out"/rows[0]["image"]).read_bytes()).hexdigest())
             self.assertEqual(rows[0]["review"],dict.fromkeys(RUBRIC,None))
 
 
