@@ -8,25 +8,19 @@ class GraphicsEngine:
     def __init__(self, root):
         self.root=Path(root).resolve()
         self.game=self.root/'Fantasy_IPG_2_Alpha_004.html'
-    def edit(self, engine, reference, prompt, status=lambda s:None, strength=.35):
-        if not 0.1 <= strength <= .85: raise ValueError('Некоректна сила редагування')
-        from local_engine import generation_settings
-        with engine.lock:
-            pipe = engine.get_pipeline(status, edit=True)
-            with Image.open(reference) as im:
-                im = ImageOps.exif_transpose(im).convert('RGBA')
-                orientation = 'portrait' if im.height > im.width else 'landscape' if im.width > im.height else ''
-                settings = generation_settings(engine.available_vram(), orientation)
-                bg = Image.new('RGBA', im.size, 'white')
-                bg.alpha_composite(im)
-                im = ImageOps.pad(bg.convert('RGB'), (settings['width'], settings['height']), color='white')
-            def progress(pipe, step, timestep, kwargs):
-                status(f'Редагування: крок {step+1}')
-                return kwargs
-            result = pipe(prompt=prompt, image=im, strength=strength, num_inference_steps=settings['num_inference_steps'], guidance_scale=settings['guidance_scale'], callback_on_step_end=progress, negative_prompt='distorted anatomy, duplicate limbs, blurry').images[0]
+    def edit(self, engine, reference, prompt, status=lambda s:None, strength=.35,
+             *, mask=None, control=None, identity=None, seed=None, preserve_alpha=True):
+        """Create a candidate only; do not change the game's current sprite."""
+        result = engine.render(prompt, status, reference=reference, mask=mask,
+                               control=control, identity=identity, strength=strength,
+                               seed=seed, preserve_alpha=preserve_alpha)
         from uuid import uuid4
-        folder=self.root/'candidates'; folder.mkdir(exist_ok=True)
-        p=folder/(uuid4().hex+'.png'); result.save(p); return p
+        folder = self.root/'candidates'
+        folder.mkdir(parents=True, exist_ok=True)
+        p = folder/(uuid4().hex+'.png')
+        with p.open('xb') as f:
+            result.save(f, format='PNG')
+        return p
     def install(self, path):
         # Only the main sprite; never silently reuse obsolete accessory overlays.
         with Image.open(path) as im:
@@ -48,3 +42,4 @@ class GraphicsEngine:
         try: os.replace(tmp,self.game)
         finally: tmp.unlink(missing_ok=True)
         return backup
+
