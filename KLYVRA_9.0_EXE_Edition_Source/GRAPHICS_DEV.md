@@ -145,3 +145,22 @@ also writes progress.json atomically before inference and at progress callbacks.
 If CI inference hits its step timeout, the job has remaining time to upload the
 progress record and any completed candidates. No GPU speed or style claim
 follows from these changes.
+
+## Full SDXL CPU timeout diagnosis (run 50300125689)
+
+The official SDXL weights downloaded in around 20 seconds and the pipeline
+components loaded. The process reached 0/12 denoising iterations but never
+finished iteration one before the 40-minute job limit. No PNG was produced.
+The logs do not establish whether the bottleneck was BF16 emulation, paging,
+or CPU compute. The prior attempt is a failed smoke, not a visual benchmark.
+
+The shortened CPU smoke now probes available RAM, native BF16 flags and a
+small matrix operation before downloading the full model. A conservative
+memory budget rejects unsuitable hosts instead of repeating a long timeout.
+The 256x384 / 4-step test only checks full-weight inference; it cannot establish
+production visual quality. Its diagnostic JSON is uploaded even if generation
+fails. FP16 is a checkpoint storage variant, not the CPU computation dtype.
+
+For artistic review use a CUDA-capable workstation (not the CI CPU smoke),
+with the existing original benchmark manifest. Compare the actual PNGs rather
+than treating model loading, automated tests or 4-step smoke as art acceptance.
