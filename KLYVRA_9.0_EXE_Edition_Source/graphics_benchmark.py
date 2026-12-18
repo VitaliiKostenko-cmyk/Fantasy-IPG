@@ -41,6 +41,9 @@ def contact_sheet(results, folder):
 def run_manifest(manifest_path, output, factory=LocalEngine, status=print):
     path = Path(manifest_path).resolve()
     spec = json.loads(path.read_text(encoding="utf-8"))
+    purpose=spec.get("purpose","art_candidate")
+    if purpose not in ("smoke","art_candidate"):
+        raise ValueError("Unknown benchmark purpose")
     profiles, cases = spec["profiles"], spec["cases"]
     if not 1 <= len(profiles) <= 12 or not 1 <= len(cases) <= 40:
         raise ValueError("Invalid benchmark size")
@@ -90,7 +93,7 @@ def run_manifest(manifest_path, output, factory=LocalEngine, status=print):
             for case,prompt,seeds,opts in prepared:
                 for seed in seeds:
                     start=perf_counter()
-                    row={"profile":profile,"case":case,"seed":seed,"prompt":prompt,"config":asdict(cfg),
+                    row={"profile":profile,"case":case,"seed":seed,"purpose":purpose,"prompt":prompt,"config":asdict(cfg),
                          "requested_options":{k:Path(v).name if k in ASSET_KEYS else v for k,v in opts.items()},
                          "review":{k:None for k in RUBRIC}}
                     def report(message):
