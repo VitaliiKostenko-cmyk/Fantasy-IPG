@@ -86,8 +86,11 @@ class EngineConfig:
     cpu_fallback: bool = True
     cpu_dtype: str = "float32"
     model_variant: str = ""
+    scheduler: str = "default"
 
     def __post_init__(self):
+        if self.scheduler not in ("default","dpmpp_2m_karras"):
+            raise ValueError("Unsupported diffusion scheduler")
         if self.model_variant not in ("","fp16"):
             raise ValueError("Unsupported model weight variant")
         if self.cpu_dtype not in ("float32","bfloat16"):
@@ -112,7 +115,20 @@ class EngineConfig:
             cpu_fallback=os.environ.get("KLYVRA_GRAPHICS_CPU_FALLBACK", "1") == "1",
             cpu_dtype=os.environ.get("KLYVRA_GRAPHICS_CPU_DTYPE","float32"),
             model_variant=os.environ.get("KLYVRA_GRAPHICS_VARIANT",""),
+            scheduler=os.environ.get("KLYVRA_GRAPHICS_SCHEDULER","default"),
         )
+
+
+def configure_scheduler(pipe, name):
+    """Switch from checkpoint defaults only when a caller explicitly requests it."""
+    if name == "default":
+        return
+    if name != "dpmpp_2m_karras":
+        raise ValueError("Unsupported diffusion scheduler")
+    from diffusers import DPMSolverMultistepScheduler
+    pipe.scheduler = DPMSolverMultistepScheduler.from_config(
+        pipe.scheduler.config, algorithm_type="dpmsolver++",
+        solver_order=2, use_karras_sigmas=True)
 
 
 def generation_settings(vram_gib, prompt, family="sd15", constrained=False):
@@ -247,6 +263,7 @@ class LocalEngine:
         elif cfg.family == "sdxl" and not cfg.model and (policy != "cpu" or cfg.cpu_dtype == "bfloat16"):
             kw["variant"] = "fp16"
         pipe = cls.from_pretrained(cfg.model or MODELS[cfg.family], **kw)
+        configure_scheduler(pipe, cfg.scheduler)
         if cfg.lora:
             p = Path(cfg.lora)
             pipe.load_lora_weights(str(p.parent), weight_name=p.name, adapter_name="sprite",
@@ -297,13 +314,15 @@ class LocalEngine:
 
     def render(self, prompt, status=lambda s: None, *, reference=None, mask=None,
                control=None, identity=None, strength=.35, seed=None, sprite=True,
-               preserve_alpha=True, size=None, steps=None):
+               preserve_alpha=True, size=None, steps=None, guidance_scale=None):
         requested_size = tuple(size) if size is not None else None
         if requested_size is not None and (len(requested_size) != 2 or any(
                 type(n) is not int or not 64 <= n <= 1536 or n % 64 for n in requested_size)):
             raise ValueError("Size must be two multiples of 64 between 64 and 1536")
         if steps is not None and (type(steps) is not int or not 1 <= steps <= 100):
             raise ValueError("Steps must be an integer between 1 and 100")
+        if guidance_scale is not None and (type(guidance_scale) not in (int,float) or not 1 <= guidance_scale <= 15):
+            raise ValueError("Guidance scale must be between 1 and 15")
         if not prompt.strip():
             raise ValueError("Prompt is empty")
         if not .1 <= strength <= 1:
@@ -355,6 +374,8 @@ class LocalEngine:
                     settings["width"], settings["height"] = requested_size
                 if steps is not None:
                     settings["num_inference_steps"] = steps
+                if guidance_scale is not None:
+                    settings["guidance_scale"] = guidance_scale
                 if src is not None and int(settings["num_inference_steps"] * strength) < 1:
                     raise ValueError("At least one denoising step required; increase steps or strength")
                 size = (settings["width"], settings["height"])
@@ -399,6 +420,8 @@ class LocalEngine:
                                      attempts=i+1, mode=mode, recovery=last_error, steps=settings["num_inference_steps"],
                                      model=self.config.model or MODELS[self.config.family],
                                      style_profile=STYLE_ID if sprite else None,
+                                     scheduler=self.config.scheduler,
+                                     scheduler_class=type(getattr(pipe,"scheduler",None)).__name__,
                                      dtype=self.config.cpu_dtype if policy == "cpu" else "float16",
                                      conditioning={k: kwargs[k] for k in ("prompt","prompt_2","negative_prompt","negative_prompt_2","guidance_scale") if k in kwargs})
                 if out.size != size:
