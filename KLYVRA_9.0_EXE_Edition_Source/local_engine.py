@@ -23,12 +23,8 @@ IP_WEIGHTS = {
 }
 # Generic original game-art direction, not a reproduction of a named game asset.
 STYLE_ID = "original_cel_rpg_v1"
-STYLE = ("original hand-drawn 2D fantasy RPG sprite, clean confident dark brown variable-weight "
-         "ink contours, economical interior lines, broad flat color areas, two-tone cel shading, "
-         "warm light and softly colored shadows, small graphic highlights, restrained gradients, "
-         "large expressive eyes with clear iris shapes, simplified readable hair locks, "
-         "natural stylized adult proportions, readable joints and hands, coherent silhouette, "
-         "simple legible fabric folds, crisp edges, isolated character, plain background")
+STYLE = ("hand-drawn 2D RPG sprite, dark ink contours, flat colors, two-tone cel shading, "
+         "graphic highlights, expressive eyes, simplified hair shapes, stylized adult proportions")
 NEGATIVE = "blurry, low quality, extra limbs, malformed hands, cropped head, cropped feet"
 SPRITE_NEGATIVE = ("photorealism, 3d render, painterly brush texture, heavy airbrushing, "
                    "overdetailed costume, excessive ornaments, extreme proportions, "
@@ -39,6 +35,40 @@ def art_prompt(prompt, sprite=True):
     if sprite:
         return f"{prompt}, {STYLE}", f"{NEGATIVE}, {SPRITE_NEGATIVE}"
     return prompt, NEGATIVE
+
+
+def fit_prompt(tokenizer, primary, secondary=""):
+    """Bound the actual tokenizer's sequence, not an approximate word count."""
+    if tokenizer is None:
+        return ", ".join(x for x in (primary,secondary) if x)
+    limit = tokenizer.model_max_length - tokenizer.num_special_tokens_to_add(pair=False)
+    if limit <= 0:
+        raise ValueError("Invalid tokenizer token limit")
+    text = ", ".join(x for x in (primary,secondary) if x)
+    ids = tokenizer.encode(text, add_special_tokens=False)
+    if len(ids) <= limit:
+        return text
+    # Decode the bounded prefix, then recheck in case BPE boundary changes.
+    while ids:
+        ids = ids[:limit]
+        bounded = tokenizer.decode(ids, skip_special_tokens=True)
+        if len(tokenizer.encode(bounded, add_special_tokens=False)) <= limit:
+            return bounded
+        ids.pop()
+    return ""
+
+
+def bounded_prompts(pipe, prompt, sprite):
+    tok = getattr(pipe,"tokenizer",None)
+    tok2 = getattr(pipe,"tokenizer_2",None)
+    neg = NEGATIVE + (", " + SPRITE_NEGATIVE if sprite else "")
+    args = {"prompt":fit_prompt(tok,prompt,STYLE if sprite else ""),
+            "negative_prompt":fit_prompt(tok,neg)}
+    if tok2 is not None:
+        # Subject priority in encoder 1, style priority in encoder 2.
+        args["prompt_2"] = fit_prompt(tok2,STYLE,prompt) if sprite else fit_prompt(tok2,prompt)
+        args["negative_prompt_2"] = fit_prompt(tok2,SPRITE_NEGATIVE,NEGATIVE) if sprite else fit_prompt(tok2,neg)
+    return args
 
 
 MAX_PIXELS = 16_000_000
@@ -229,7 +259,7 @@ class LocalEngine:
         elif policy == "sequential":
             pipe.enable_sequential_cpu_offload()
         else:
-            pipe.to(policy)
+            pipe.to(device=policy, dtype=dtype)
         return pipe
 
     def _pipeline(self, mode, controlled, ip, policy, status):
@@ -344,13 +374,16 @@ class LocalEngine:
                     return values
                 kwargs["callback_on_step_end"] = progress
                 try:
-                    out = self._pipeline(mode, guide is not None, ident is not None, policy, status)(**kwargs).images[0]
+                    pipe = self._pipeline(mode, guide is not None, ident is not None, policy, status)
+                    kwargs.update(bounded_prompts(pipe,prompt,sprite))
+                    out = pipe(**kwargs).images[0]
                 except Exception as exc:
                     kind = cuda_failure(exc)
                     if policy == "cpu" or kind is None:
                         self._clear()
                         raise
                     last_error = str(exc)
+                    pipe = None
                     if kind == "cuda":
                         self._cuda_disabled = True
                     status(f"GPU {kind}: {last_error}; спроба відновлення")
