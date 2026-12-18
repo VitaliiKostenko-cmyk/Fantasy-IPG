@@ -209,3 +209,22 @@ production art or training. The next trial explicitly requests a single figure,
 centered head-to-feet framing, dark plum-brown skin and a neutral 3/4 pose.
 The single-character constraint is opt-in to preserve intentional multi-view
 character sheets. The next result must still be visually reviewed.
+
+## Transparent sprite candidate preparation
+
+`python sprite_matte.py input.png output.png --tolerance 28` writes a new
+RGBA candidate and checksum-bound .matte.json report. It removes only
+border-connected pixels near the median border color, retains enclosed
+light-colored details and rejects nonuniform backgrounds. The report
+includes a downsampled estimate of substantial disconnected regions,
+not a person count. Hard alpha boundaries and any missing edge details
+must be visually reviewed. Setting `"matte": true` on a benchmark case
+creates this derivative alongside the untouched generated PNG; ambiguity
+is recorded as matte_error without pretending the source failed inference.
+No automatic sprite installation or LoRA approval occurs.
+
+On the previously reviewed 640x960 two-view artifact (run 50326605238),
+the candidate had 41.629% transparent pixels, two substantial disconnected
+regions and foreground touching the bottom edge. This agrees with the
+visual rejection of the two-view artwork; it does not make the source
+acceptable for training.
