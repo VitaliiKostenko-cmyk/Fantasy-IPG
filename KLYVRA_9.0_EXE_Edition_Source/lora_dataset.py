@@ -1,0 +1,93 @@
+"""Prepare an authorized SDXL ImageFolder dataset without uploading or training."""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+from PIL import Image, ImageOps
+from local_engine import open_image, flatten
+
+RIGHTS = {"owned", "licensed_for_ml", "public_domain"}
+
+
+def within(root, value):
+    path = (root / value).resolve()
+    if not path.is_relative_to(root) or not path.is_file():
+        raise ValueError("Source path must be a regular file inside the source folder")
+    return path
+
+
+def plan_dataset(manifest, root, validation_fraction=.2, seed=42):
+    root = Path(root).resolve()
+    if not 0 < validation_fraction < 1:
+        raise ValueError("Validation fraction must be between 0 and 1")
+    if not isinstance(manifest, list) or len(manifest) < 2:
+        raise ValueError("At least two authorized samples required")
+    rows, hashes = [], set()
+    for entry in manifest:
+        if entry.get("rights") not in RIGHTS or not str(entry.get("permission_note", "")).strip():
+            raise ValueError("Explicit rights and permission note required for each sample")
+        group, caption = entry.get("group"), entry.get("caption")
+        if not isinstance(group, str) or not group.strip() or not isinstance(caption, str) or not caption.strip():
+            raise ValueError("Caption and group required")
+        p = within(root, entry["file"])
+        if p.suffix.lower() not in {".png", ".jpg", ".jpeg", ".webp"}:
+            raise ValueError("Only static image files allowed")
+        im = open_image(p)
+        if min(im.size) < 128 or not im.getchannel("A").getbbox():
+            raise ValueError("Empty or too small training image")
+        # Pixel hash detects duplicates even with different filename/compression.
+        canonical = flatten(im)
+        h = hashlib.sha256(str(canonical.size).encode() + canonical.tobytes()).hexdigest()
+        if h in hashes:
+            raise ValueError("Duplicate training image, including across groups")
+        hashes.add(h)
+        rows.append((entry, p, h))
+    groups = sorted({r[0]["group"] for r in rows}, key=lambda g: hashlib.sha256(f"{seed}:{g}".encode()).hexdigest())
+    if len(groups) < 2:
+        raise ValueError("At least two groups needed for leakage-resistant validation")
+    n = min(len(groups)-1, max(1, round(len(groups)*validation_fraction)))
+    valid = set(groups[:n])
+    return [(entry, p, h, "validation" if entry["group"] in valid else "train") for entry,p,h in rows]
+
+
+def prepare(manifest_path, output, validation_fraction=.2, seed=42, resolution=1024):
+    manifest_path = Path(manifest_path).resolve()
+    if type(resolution) is not int or resolution not in (512,768,1024):
+        raise ValueError("Resolution must be 512, 768 or 1024")
+    rows = plan_dataset(json.loads(manifest_path.read_text(encoding="utf-8")), manifest_path.parent,
+                        validation_fraction, seed)
+    output = Path(output)
+    output.mkdir(parents=True, exist_ok=False)
+    audit, counts = [], {}
+    for split in ("train","validation"):
+        folder = output/split
+        folder.mkdir()
+        metadata = []
+        for entry, src, digest, item_split in rows:
+            if item_split != split:
+                continue
+            name = digest[:24]+".png"
+            # Pad rather than crop; keep full-body proportions.
+            image = ImageOps.pad(flatten(open_image(src)), (resolution,resolution),
+                                 method=Image.Resampling.LANCZOS, color="white")
+            image.save(folder/name)
+            metadata.append({"file_name": name, "text": entry["caption"]})
+            audit.append({"file": name, "split": split, "group": entry["group"],
+                          "rights": entry["rights"], "permission_note": entry["permission_note"],
+                          "pixel_sha256": digest})
+        (folder/"metadata.jsonl").write_text("".join(json.dumps(x,ensure_ascii=False)+"\n" for x in metadata), encoding="utf-8")
+        counts[split] = len(metadata)
+    report = {"counts": counts, "resolution":resolution, "seed":seed, "entries":audit,
+              "note":"Permissions are supplied by the operator, not independently verified. No training performed."}
+    (output/"dataset_audit.json").write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf-8")
+    return report
+
+
+if __name__ == "__main__":
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("manifest");p.add_argument("output")
+    p.add_argument("--resolution", type=int, default=1024)
+    p.add_argument("--seed",type=int,default=42)
+    p.add_argument("--validation-fraction",type=float,default=.2)
+    a=p.parse_args()
+    print(json.dumps(prepare(a.manifest,a.output,a.validation_fraction,a.seed,a.resolution)["counts"]))
