@@ -102,7 +102,8 @@ def run_manifest(manifest_path, output, factory=LocalEngine, status=print):
                     start=perf_counter()
                     row={"profile":profile,"case":case,"seed":seed,"purpose":purpose,"prompt":prompt,"config":asdict(cfg),
                          "requested_options":{k:Path(v).name if k in ASSET_KEYS else v for k,v in opts.items()},
-                         "review":{k:None for k in RUBRIC}}
+                         "review":{k:None for k in RUBRIC},
+                         "requested_postprocess":{"matte":matte,"layout":layout}}
                     def report(message):
                         progress_record("generating",profile=profile,case=case,seed=seed,
                                         message=str(message),seconds=round(perf_counter()-start,3))
