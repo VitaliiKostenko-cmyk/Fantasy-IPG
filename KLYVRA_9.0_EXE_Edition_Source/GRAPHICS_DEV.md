@@ -194,3 +194,18 @@ CI benchmark purposes distinguish smoke from art candidates. Smoke images
 are excluded from the LoRA review template and cannot be approved into the
 artistic training manifest. This includes the known legacy SDXL CPU smoke
 and SD 1.5 CPU smoke profile identifiers.
+
+## Actual quality trial (run 50326605238)
+
+Artifact 17238848969: sdxl_quality_original_dark_elf_42.png,
+SHA-256 c8e2d97899ff673ff069cf35cd8b9974ea7d99c0731ec965e07ad4466c449d43.
+640x960, 24 steps, DPM++ 2M Karras, CFG 5.5, seed 42, CPU BF16,
+200.725 seconds including model loading. The output is recognizable original
+elf character art with strong outlines and relatively flat colors. The image
+contains two views (front/back) rather than a single sprite; the front face
+has pale skin, white hair is not a convincing ponytail, the outfit is armor-like,
+hands are simplified, and the background is opaque. It is not approved for
+production art or training. The next trial explicitly requests a single figure,
+centered head-to-feet framing, dark plum-brown skin and a neutral 3/4 pose.
+The single-character constraint is opt-in to preserve intentional multi-view
+character sheets. The next result must still be visually reviewed.
