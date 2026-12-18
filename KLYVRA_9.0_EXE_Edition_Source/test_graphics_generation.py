@@ -96,6 +96,17 @@ class GraphicsTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             EngineConfig(model_variant="unsupported")
 
+    def test_single_character_conditioning(self):
+        f=Factory();e=engine(f)
+        e.render("adult elf in opaque clothing",seed=42,single_character=True,size=(64,64),steps=2)
+        self.assertIn("one character only",f.calls[-1]["prompt"])
+        self.assertIn("multiple views",f.calls[-1]["negative_prompt"])
+        self.assertTrue(e.last_run["single_character"])
+        e.render("character lineup",seed=42,size=(64,64),steps=2)
+        self.assertNotIn("one character only",f.calls[-1]["prompt"])
+        with self.assertRaises(ValueError):
+            e.render("adult courier",single_character="yes")
+
     def test_numeric_latent_guard(self):
         class Scalar:
             def __init__(self,value): self.value=value
