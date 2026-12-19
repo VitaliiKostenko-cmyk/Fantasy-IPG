@@ -1,0 +1,201 @@
+{
+  "candidate_count": 1,
+  "eligible_training_count": 0,
+  "ready_for_training": false,
+  "records": [
+    {
+      "sample_id": "pilot_human_cartographer_137",
+      "role": "pending_generated_original",
+      "proposed_source_family": "klyvra_cartographer_design",
+      "requested_prompt": "Adult human woman, short chestnut bob, hazel eyes, teal high-collar cartographer coat, brass buckles, leather gloves, brown belt and map pouch, dark trousers, ankle boots, crisp ink contours, two-tone cel shading",
+      "caption_pending": true,
+      "rights_confirmed": false,
+      "approved_for_training": false,
+      "approved_for_game": false,
+      "reviewer": null,
+      "status": "rejected",
+      "file": "original_style_pilot_human_cartographer_137_matte.png",
+      "source_sha256": "a412834136e375140ecec77495b362bbfa9ee121237ae996090d91d57330c7b7",
+      "prepared_sha256": "58305fb8a972b08c2b95ec1b74eedc6d155a944be825a680478326134cb2a328",
+      "size": [
+        512,
+        768
+      ],
+      "quality_gate": {
+        "status": "rejected",
+        "reasons": [
+          "foreground_touches_border"
+        ],
+        "large_components": 1,
+        "foreground_fraction": 0.5347,
+        "approved_for_training": false,
+        "approved_for_game": false
+      },
+      "actual": {
+        "seed": 137,
+        "family": "sdxl",
+        "device": "cpu",
+        "size": [
+          512,
+          768
+        ],
+        "attempts": 1,
+        "mode": "text",
+        "recovery": null,
+        "steps": 22,
+        "model": "stabilityai/stable-diffusion-xl-base-1.0",
+        "style_profile": "original_cel_rpg_v1",
+        "scheduler": "dpmpp_2m_karras",
+        "adapter_scales": {
+          "control": null,
+          "identity": null,
+          "lora": null
+        },
+        "single_character": true,
+        "ip_variant": null,
+        "timing": {
+          "pipeline_reused": false,
+          "load_seconds": 43.057,
+          "identity_embeddings_reused": null,
+          "identity_embedding_seconds": null,
+          "text_embeddings_reused": null,
+          "text_embedding_seconds": null,
+          "inference_seconds": 83.925,
+          "post_last_callback_seconds": 7.153
+        },
+        "denoising_trace": [
+          {
+            "step": 1,
+            "elapsed_seconds": 4.075,
+            "latent_abs_max": 3.34375
+          },
+          {
+            "step": 2,
+            "elapsed_seconds": 7.546,
+            "latent_abs_max": 3.375
+          },
+          {
+            "step": 3,
+            "elapsed_seconds": 11.02,
+            "latent_abs_max": 3.375
+          },
+          {
+            "step": 4,
+            "elapsed_seconds": 14.436,
+            "latent_abs_max": 3.40625
+          },
+          {
+            "step": 5,
+            "elapsed_seconds": 17.972,
+            "latent_abs_max": 3.4375
+          },
+          {
+            "step": 6,
+            "elapsed_seconds": 21.509,
+            "latent_abs_max": 3.484375
+          },
+          {
+            "step": 7,
+            "elapsed_seconds": 25.037,
+            "latent_abs_max": 3.53125
+          },
+          {
+            "step": 8,
+            "elapsed_seconds": 28.539,
+            "latent_abs_max": 3.546875
+          },
+          {
+            "step": 9,
+            "elapsed_seconds": 32.074,
+            "latent_abs_max": 3.578125
+          },
+          {
+            "step": 10,
+            "elapsed_seconds": 35.649,
+            "latent_abs_max": 3.734375
+          },
+          {
+            "step": 11,
+            "elapsed_seconds": 39.162,
+            "latent_abs_max": 3.84375
+          },
+          {
+            "step": 12,
+            "elapsed_seconds": 42.665,
+            "latent_abs_max": 3.828125
+          },
+          {
+            "step": 13,
+            "elapsed_seconds": 46.123,
+            "latent_abs_max": 3.765625
+          },
+          {
+            "step": 14,
+            "elapsed_seconds": 49.509,
+            "latent_abs_max": 3.78125
+          },
+          {
+            "step": 15,
+            "elapsed_seconds": 52.907,
+            "latent_abs_max": 3.734375
+          },
+          {
+            "step": 16,
+            "elapsed_seconds": 56.254,
+            "latent_abs_max": 3.65625
+          },
+          {
+            "step": 17,
+            "elapsed_seconds": 59.604,
+            "latent_abs_max": 3.59375
+          },
+          {
+            "step": 18,
+            "elapsed_seconds": 63.059,
+            "latent_abs_max": 3.53125
+          },
+          {
+            "step": 19,
+            "elapsed_seconds": 66.5,
+            "latent_abs_max": 3.484375
+          },
+          {
+            "step": 20,
+            "elapsed_seconds": 69.927,
+            "latent_abs_max": 3.46875
+          },
+          {
+            "step": 21,
+            "elapsed_seconds": 73.323,
+            "latent_abs_max": 3.4375
+          },
+          {
+            "step": 22,
+            "elapsed_seconds": 76.772,
+            "latent_abs_max": 3.421875
+          }
+        ],
+        "scheduler_class": "DPMSolverMultistepScheduler",
+        "dtype": "bfloat16",
+        "conditioning": {
+          "prompt": "one character only, full body, centered, plain solid background, empty margins, head and boots visible, adult human woman, short chestnut bob, hazel eyes, teal high - collar cartographer coat, brass buckles, leather gloves, brown belt and map pouch, dark trousers, ankle boots, crisp ink contours, two - tone cel shading, hand - drawn 2 d",
+          "prompt_2": "one character only, full body, centered, plain solid background, empty margins, head and boots visible, adult human woman, short chestnut bob, hazel eyes, teal high - collar cartographer coat, brass buckles, leather gloves, brown belt and map pouch, dark trousers, ankle boots, crisp ink contours, two - tone cel shading, hand - drawn 2 d",
+          "negative_prompt": "picture frame, decorative border, tarot card, landscape, scenery, multiple views, multiple characters, duplicate figure, turnaround sheet, cropped feet, cropped head, staff, cape, scenery, map in background, extra character, cropped feet, cropped head, blurry, low quality, extra limbs, malformed hands, cropped head, cropped feet, photorealism, 3 d render",
+          "negative_prompt_2": "picture frame, decorative border, tarot card, landscape, scenery, multiple views, multiple characters, duplicate figure, turnaround sheet, cropped feet, cropped head, staff, cape, scenery, map in background, extra character, cropped feet, cropped head, photorealism, 3 d render, painterly brush texture, heavy airbrushing, cluttered costume, incoherent ornaments",
+          "guidance_scale": 6.5
+        }
+      }
+    }
+  ],
+  "note": "New prompt-only generated art, not reference derivatives; requested prompt is not a verified caption. Human art and rights review required.",
+  "run_id": 50528627619,
+  "job_id": 155909852493,
+  "artifact_id": 17325957436,
+  "artifact_zip_sha256": "4109e1e1b3b98e981ba9f1bdd0e1d332f30ec30b0a2422327e766a825c70abf7",
+  "visual_review": {
+    "strengths": "Distinct original human character, single full-body figure, short chestnut hair, teal/brown costume, boots.",
+    "weaknesses": "Background architecture and floor shadow survive matting; simpler outlines and clothing details than approved style.",
+    "decision": "Reject for training and game; reattempt same seed with explicit isolated white framing, no profession/map scene cue, no conditioning.",
+    "training_status": "Rights, caption and art approval pending; zero eligible samples."
+  }
+}

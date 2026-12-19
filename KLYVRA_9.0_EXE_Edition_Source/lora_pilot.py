@@ -13,8 +13,8 @@ from graphics_benchmark import run_manifest,candidate_gate
 
 ROOT=Path(__file__).resolve().parent
 
-def pilot_manifest(dtype="bfloat16"):
-    return {"purpose":"art_candidate","profiles":[{"id":"original_style_pilot",
+def pilot_manifest(dtype="bfloat16", *, framing_v2=False):
+    spec= {"purpose":"art_candidate","profiles":[{"id":"original_style_pilot",
         "config":{"family":"sdxl","cpu_dtype":dtype,"model_variant":"fp16",
                   "scheduler":"dpmpp_2m_karras"}}],
         "cases":[{"id":"human_cartographer","seeds":[137],
@@ -22,6 +22,15 @@ def pilot_manifest(dtype="bfloat16"):
           "options":{"size":[512,768],"steps":22,"guidance_scale":6.5,"single_character":True,
                      "negative_detail":"staff, cape, scenery, map in background, extra character, cropped feet, cropped head"},
           "matte":True,"layout":True}]}
+    if framing_v2:
+        case=spec["cases"][0]
+        spec["profiles"][0]["id"]="original_style_pilot_v2"
+        case["prompt"]=("Isolated full-body game sprite on solid white, adult human woman, chestnut bob, "
+                        "teal closed high-collar coat, fine brass fasteners, leather gloves, belt pouch, "
+                        "dark trousers, boots, intricate crisp ink lines, two-tone cel shading")
+        case["options"]["negative_detail"]=("architecture, arches, buildings, geometric background, grid, map, scenery, horizon, "
+                                             "floor, ground shadow, cast shadow, extra person, cropped feet, cropped head")
+    return spec
 
 def sha(path):return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
@@ -57,12 +66,12 @@ def review(folder,rows):
             "records":records,"note":"New prompt-only generated art, not reference derivatives; requested prompt is not a verified caption. Human art and rights review required."}
 
 def main():
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument("output");a=p.parse_args()
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument("output");p.add_argument("--framing-v2",action="store_true");a=p.parse_args()
     out=Path(a.output);preflight=probe()
     (ROOT/"ci-lora-pilot-preflight.json").write_text(json.dumps(preflight,indent=2))
     if preflight.get("error") or not preflight.get("native_bf16") or preflight["available_gib"]<9:
         raise RuntimeError("Original pilot requires native BF16 and 9 GiB available RAM")
-    manifest=ROOT/"ci-lora-pilot-manifest.json";manifest.write_text(json.dumps(pilot_manifest(),indent=2))
+    manifest=ROOT/"ci-lora-pilot-manifest.json";manifest.write_text(json.dumps(pilot_manifest(framing_v2=a.framing_v2),indent=2))
     rows=run_manifest(manifest,out,max_seconds=1500)
     audit=review(out,rows);(out/"review_queue.json").write_text(json.dumps(audit,indent=2))
     if not any(r["status"]=="needs_review" for r in audit["records"]):

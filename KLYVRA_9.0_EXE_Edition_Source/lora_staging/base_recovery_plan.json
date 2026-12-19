@@ -40,6 +40,36 @@
       "cuda_available": false,
       "error": "SDXL CPU smoke needs native BF16 and ~9 GiB available RAM, or ~15 GiB for FP32; use a GPU runner"
     },
-    "retry_requested": true
+    "retry_requested": true,
+    "latest_job_id": 155910016781,
+    "latest_conclusion": "failure_before_generation",
+    "latest_artifact_id": 17326341125,
+    "latest_artifact_sha256": "ccc8fc7bf76a6097eb6077057c06115ed2ea72d54e36455554adc0007a289868",
+    "latest_preflight": {
+      "available_gib": 14.2,
+      "native_bf16": false,
+      "torch": "2.6.0+cpu",
+      "threads": 2,
+      "cores": 4,
+      "cuda_available": false,
+      "error": "SDXL CPU smoke needs native BF16 and ~9 GiB available RAM, or ~15 GiB for FP32; use a GPU runner"
+    },
+    "all_three_attempts_failed_preflight": true,
+    "png_available": false
+  },
+  "next_trial": {
+    "strategy": "Independent one-seed jobs, no unverified precision override.",
+    "seeds": [
+      42,
+      137
+    ],
+    "size": [
+      640,
+      960
+    ],
+    "workflow_marker": "[sdxl-base-split]",
+    "same_settings_as_native_plus": true,
+    "cross_runner_cache_comparison_valid": false,
+    "limit": "Both runners may still lack native BF16; no native Base-vs-Plus ranking until matched output is present."
   }
 }

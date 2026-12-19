@@ -191,6 +191,45 @@ jobs:
             KLYVRA_9.0_EXE_Edition_Source/ci-reference-manifest.json
           if-no-files-found: warn
 
+  sdxl-reference-base-split:
+    if: contains(github.event.head_commit.message, '[sdxl-base-split]')
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [42, 137]
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    defaults:
+      run:
+        working-directory: KLYVRA_9.0_EXE_Edition_Source
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install CPU inference runtime
+        run: |
+          python -m pip install --no-cache-dir torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install --no-cache-dir diffusers==0.32.2 transformers==4.49.0 accelerate==1.4.0 peft==0.14.0 "Pillow>=10,<13" "safetensors>=0.4" psutil
+      - name: Generate selected higher-detail SDXL reference trial
+        timeout-minutes: 45
+        env:
+          RECOVERY_SEED: ${{ matrix.seed }}
+          PYTHONUNBUFFERED: '1'
+          OMP_NUM_THREADS: '4'
+          MKL_NUM_THREADS: '4'
+        run: |
+          python reference_trial.py geometry --quality --base-recovery --recovery-seed "$RECOVERY_SEED" --soft-budget-seconds 2400
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: klyvra-reference-base-${{ matrix.seed }}
+          path: |
+            KLYVRA_9.0_EXE_Edition_Source/ci-reference/
+            KLYVRA_9.0_EXE_Edition_Source/ci-reference-preflight.json
+            KLYVRA_9.0_EXE_Edition_Source/ci-reference-manifest.json
+          if-no-files-found: warn
+
   sdxl-eye-refinement:
     if: contains(github.event.head_commit.message, '[sdxl-eye-refine]')
     runs-on: ubuntu-latest
@@ -252,7 +291,7 @@ jobs:
           if-no-files-found: warn
 
   sdxl-original-lora-pilot:
-    if: contains(github.event.head_commit.message, '[sdxl-lora-pilot]')
+    if: contains(github.event.head_commit.message, '[sdxl-lora-pilot]') || contains(github.event.head_commit.message, '[sdxl-lora-pilot-v2]')
     runs-on: ubuntu-latest
     timeout-minutes: 40
     defaults:
@@ -273,7 +312,11 @@ jobs:
           PYTHONUNBUFFERED: '1'
           OMP_NUM_THREADS: '4'
           MKL_NUM_THREADS: '4'
-        run: python lora_pilot.py ci-lora-pilot
+          FRAMING_V2: ${{ contains(github.event.head_commit.message, '[sdxl-lora-pilot-v2]') }}
+        run: |
+          args=()
+          if [[ "$FRAMING_V2" == "true" ]]; then args+=(--framing-v2); fi
+          python lora_pilot.py ci-lora-pilot "${args[@]}"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

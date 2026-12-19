@@ -54,11 +54,13 @@ def plus_manifest():
     spec["profiles"][0]["config"].update(ip_variant="plus", cache_identity_embeddings=True)
     return spec
 
-def base_recovery_manifest():
+def base_recovery_manifest(seed=42):
     """Single matched Base seed after the earlier two-seed runner failed."""
+    if type(seed) is not int or seed not in (42,137):
+        raise ValueError("Recovery seed must match the native Plus benchmark")
     spec=quality_manifest()
     spec["profiles"][0]["id"]="geometry_base_recovery"
-    spec["cases"][0]["seeds"]=[42]
+    spec["cases"][0]["seeds"]=[seed]
     return spec
 
 
@@ -105,10 +107,13 @@ def main():
     p.add_argument("--quality", action="store_true")
     p.add_argument("--plus", action="store_true")
     p.add_argument("--detail", action="store_true", help="Matched single-seed Plus detail correction trial")
-    p.add_argument("--base-recovery", action="store_true", help="Matched Base seed 42 only")
+    p.add_argument("--base-recovery", action="store_true", help="One matched Base seed per runner")
+    p.add_argument("--recovery-seed", type=int, choices=(42,137), default=None)
     p.add_argument("--cache-text", action="store_true", help="Explicit experimental cache for both text and reference")
     p.add_argument("--soft-budget-seconds", type=float, default=None, help="Keep completed candidates before CI timeout")
     args = p.parse_args()
+    if args.recovery_seed is not None and not args.base_recovery:
+        p.error("--recovery-seed requires --base-recovery")
     if args.base_recovery and (not args.quality or args.plus or args.detail or args.cache_text):
         p.error("--base-recovery requires only --quality")
     if args.detail and (not args.plus or args.cache_text):
@@ -125,7 +130,7 @@ def main():
         raise ValueError("Quality mode uses the reviewed geometry profile")
     spec = plus_manifest() if args.plus else quality_manifest() if args.quality else preview_manifest(args.profile, refined=args.refined)
     if args.base_recovery:
-        spec = base_recovery_manifest()
+        spec = base_recovery_manifest(args.recovery_seed or 42)
     if args.detail:
         spec = detail_manifest()
     if args.cache_text:

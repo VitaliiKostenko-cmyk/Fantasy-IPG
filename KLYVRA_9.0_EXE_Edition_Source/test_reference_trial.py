@@ -3,7 +3,7 @@ import unittest
 from PIL import Image
 from local_engine import identity_canvas
 from graphics_benchmark import candidate_gate
-from reference_trial import PROFILES, preview_manifest, verify_assets
+from reference_trial import PROFILES, preview_manifest, verify_assets, base_recovery_manifest, plus_manifest
 from test_graphics_generation import Factory, engine
 
 class ReferenceTrial(unittest.TestCase):
@@ -14,6 +14,17 @@ class ReferenceTrial(unittest.TestCase):
         self.assertEqual(len({(s["profiles"][0]["config"]["ip_scale"],s["profiles"][0]["config"]["control_scale"]) for s in specs}),4)
         self.assertTrue(all(s["cases"] == specs[0]["cases"] for s in specs))
         self.assertEqual(specs[0]["cases"][0]["options"]["size"],[512,768])
+    def test_split_base_is_matched_and_bounded(self):
+        plus=plus_manifest()
+        for seed in (42,137):
+            spec=base_recovery_manifest(seed)
+            self.assertEqual(spec['cases'][0]['seeds'],[seed])
+            expected=dict(plus['cases'][0],seeds=[seed])
+            self.assertEqual(spec['cases'][0],expected)
+            for key in ('ip_scale','control_scale','scheduler','cpu_dtype','model_variant'):
+                self.assertEqual(spec['profiles'][0]['config'][key],plus['profiles'][0]['config'][key])
+        with self.assertRaises(ValueError):
+            base_recovery_manifest(999)
     def test_identity_padding(self):
         im = Image.new("RGB",(20,40),"red")
         out = identity_canvas(im)

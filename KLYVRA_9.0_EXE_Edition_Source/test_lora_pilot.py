@@ -13,6 +13,17 @@ class PilotTests(unittest.TestCase):
             self.assertFalse(set(c["options"])&{"reference","mask","identity","control"})
             self.assertTrue(c["matte"])
 
+    def test_framing_v2_keeps_controlled_settings_and_no_reference(self):
+        original=pilot_manifest(); revised=pilot_manifest(framing_v2=True)
+        case=revised['cases'][0]; old=original['cases'][0]
+        self.assertEqual(case['seeds'],old['seeds'])
+        self.assertEqual(revised['profiles'][0]['config'],original['profiles'][0]['config'])
+        self.assertIn('solid white',case['prompt'])
+        self.assertIn('architecture',case['options']['negative_detail'])
+        self.assertNotIn('cartographer',case['prompt'])
+        self.assertEqual({k:v for k,v in case['options'].items() if k!='negative_detail'},
+                         {k:v for k,v in old['options'].items() if k!='negative_detail'})
+        self.assertFalse(set(case['options'])&{'reference','mask','identity','control'})
     def test_review_is_pending_and_verifies_assets(self):
         with TemporaryDirectory() as t:
             root=Path(t)
