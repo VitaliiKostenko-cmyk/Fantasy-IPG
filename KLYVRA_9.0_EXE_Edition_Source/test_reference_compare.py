@@ -136,6 +136,20 @@ class ReferenceCompareTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"Uncontrolled non-prompt"):
             compare_detail(self.ref,self.control,original,p)
 
+    def test_partial_base_recovery_and_tampered_candidate(self):
+        p=self.paths["base"]
+        self.modify("base", lambda rows:rows.pop(0))
+        with self.assertRaisesRegex(ValueError,"same cases and seeds"):
+            self.run_compare()
+        audit=compare(self.ref,self.control,p,self.paths["plus"],allow_partial=True)
+        self.assertEqual(audit["matched_seed_count"],1)
+        self.assertFalse(audit["coverage"]["complete"])
+        self.assertEqual(audit["coverage"]["plus_only"],[["reference_comparison",137]])
+        # An explicit partial flag is never a way to bypass artifact verification.
+        self.modify("base",lambda rows:rows[0]["matte"].update(candidate_sha256="invalid"))
+        with self.assertRaisesRegex(ValueError,"Unusable"):
+            compare(self.ref,self.control,p,self.paths["plus"],allow_partial=True)
+
     def test_wrong_variant(self):
         self.modify("plus",lambda r:r[0]["actual"].update(ip_variant="base"))
         with self.assertRaisesRegex(ValueError,"Wrong adapter"):

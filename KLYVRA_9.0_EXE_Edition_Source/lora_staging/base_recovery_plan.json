@@ -1,0 +1,30 @@
+{
+  "run_id": 50522865015,
+  "first_attempt_diagnostic_artifact": 17323409231,
+  "diagnostic_zip_sha256": "fb08fde74dfbe59c35922eaddbfcbc7b5b9f35be91c64223069dbe71696af690",
+  "first_attempt_preflight": {
+    "available_gib": 14.17,
+    "native_bf16": false,
+    "torch": "2.6.0+cpu",
+    "threads": 2,
+    "cores": 4,
+    "cuda_available": false,
+    "error": "SDXL CPU smoke needs native BF16 and ~9 GiB available RAM, or ~15 GiB for FP32; use a GPU runner"
+  },
+  "retry_job_id": 155892248743,
+  "retry_conclusion": "failure",
+  "retry_logs_available": false,
+  "retry_png_available": false,
+  "note": "First attempt lacked native BF16. Second attempt failed without a new artifact or accessible job logs; precise cause is not established.",
+  "recovery": {
+    "matched_plus_run": 50523857254,
+    "seed": 42,
+    "native_size": [
+      640,
+      960
+    ],
+    "same_model_conditioning_as_quality_manifest": true,
+    "paired_seed_only": true,
+    "approval_for_training": false
+  }
+}

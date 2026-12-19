@@ -54,6 +54,14 @@ def plus_manifest():
     spec["profiles"][0]["config"].update(ip_variant="plus", cache_identity_embeddings=True)
     return spec
 
+def base_recovery_manifest():
+    """Single matched Base seed after the earlier two-seed runner failed."""
+    spec=quality_manifest()
+    spec["profiles"][0]["id"]="geometry_base_recovery"
+    spec["cases"][0]["seeds"]=[42]
+    return spec
+
+
 def detail_manifest():
     """One matched Plus seed: isolate revised description from adapter/model changes."""
     spec = plus_manifest()
@@ -97,9 +105,12 @@ def main():
     p.add_argument("--quality", action="store_true")
     p.add_argument("--plus", action="store_true")
     p.add_argument("--detail", action="store_true", help="Matched single-seed Plus detail correction trial")
+    p.add_argument("--base-recovery", action="store_true", help="Matched Base seed 42 only")
     p.add_argument("--cache-text", action="store_true", help="Explicit experimental cache for both text and reference")
     p.add_argument("--soft-budget-seconds", type=float, default=None, help="Keep completed candidates before CI timeout")
     args = p.parse_args()
+    if args.base_recovery and (not args.quality or args.plus or args.detail or args.cache_text):
+        p.error("--base-recovery requires only --quality")
     if args.detail and (not args.plus or args.cache_text):
         p.error("--detail requires --plus and excludes --cache-text for controlled comparison")
     if args.cache_text and not (args.quality or args.plus):
@@ -113,6 +124,8 @@ def main():
     if (args.quality or args.plus) and args.profile != "geometry":
         raise ValueError("Quality mode uses the reviewed geometry profile")
     spec = plus_manifest() if args.plus else quality_manifest() if args.quality else preview_manifest(args.profile, refined=args.refined)
+    if args.base_recovery:
+        spec = base_recovery_manifest()
     if args.detail:
         spec = detail_manifest()
     if args.cache_text:

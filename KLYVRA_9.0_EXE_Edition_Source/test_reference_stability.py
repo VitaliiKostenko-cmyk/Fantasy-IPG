@@ -8,7 +8,7 @@ import unittest
 from PIL import Image
 
 from local_engine import EngineConfig, LocalEngine
-from reference_trial import quality_manifest, plus_manifest, cached_manifest, detail_manifest
+from reference_trial import quality_manifest, plus_manifest, cached_manifest, detail_manifest, base_recovery_manifest
 from graphics_benchmark import run_manifest
 from unittest.mock import patch
 from reference_stability import report
@@ -91,6 +91,13 @@ class StabilityTests(unittest.TestCase):
         for text in ("open crimson eyes","gold braided headband","gold drop earrings","floral gold embroidery"):
             self.assertIn(text,b["prompt"])
         self.assertIn("black irises",b["options"]["negative_detail"])
+
+    def test_base_recovery_is_matched_single_seed(self):
+        orig=quality_manifest(); recovery=base_recovery_manifest()
+        self.assertEqual(orig["profiles"][0]["config"],recovery["profiles"][0]["config"])
+        self.assertEqual(recovery["cases"][0]["seeds"],[42])
+        self.assertEqual({k:v for k,v in orig["cases"][0].items() if k!="seeds"},
+                         {k:v for k,v in recovery["cases"][0].items() if k!="seeds"})
 
     def test_cached_trial_is_opt_in(self):
         for variant, original in (("base",quality_manifest()),("plus",plus_manifest())):

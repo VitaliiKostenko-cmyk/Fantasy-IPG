@@ -30,16 +30,22 @@ def _legacy_asset_evidence(reference, control, proof):
     return expected
 
 
-def _load(reference, control, manifest, variant, legacy_proof=None):
+def _load(reference, control, manifest, variant, legacy_proof=None, *, allow_failed_rows=False):
     manifest = Path(manifest).resolve()
     rows = json.loads(manifest.read_text(encoding="utf-8"))
     audit = inspect_results(reference, [manifest])["candidates"]
     expected_assets = {"identity": _digest(reference), "control": _digest(control)}
     matches = {}
+    seen=set()
     for row, candidate in zip(rows, audit):
         key = (row["case"], row["seed"])
-        if key in matches:
+        if key in seen:
             raise ValueError(f"Duplicate case/seed: {key}")
+        seen.add(key)
+        # Explicitly failed rows may be omitted in a partial report; a candidate
+        # with a tampered hash or a failed matte is never silently dropped.
+        if allow_failed_rows and row.get("error") and not row.get("image"):
+            continue
         if candidate["status"] != "needs_review":
             raise ValueError(f"Unusable {variant} candidate: {key}")
         recorded = row.get("asset_sha256")
@@ -94,13 +100,18 @@ def _load(reference, control, manifest, variant, legacy_proof=None):
     return matches
 
 
-def compare(reference, control, base_manifest, plus_manifest, *, legacy_base_provenance=None):
-    base = _load(reference, control, base_manifest, "base", legacy_base_provenance)
-    plus = _load(reference, control, plus_manifest, "plus")
-    if set(base) != set(plus):
+def compare(reference, control, base_manifest, plus_manifest, *, legacy_base_provenance=None, allow_partial=False):
+    if type(allow_partial) is not bool:
+        raise ValueError("allow_partial must be boolean")
+    base = _load(reference, control, base_manifest, "base", legacy_base_provenance,allow_failed_rows=allow_partial)
+    plus = _load(reference, control, plus_manifest, "plus",allow_failed_rows=allow_partial)
+    if set(base) != set(plus) and not allow_partial:
         raise ValueError("Base and Plus must cover the same cases and seeds")
+    matched=set(base)&set(plus)
+    if not matched:
+        raise ValueError("No matched Base/Plus seeds")
     pairs = []
-    for key in sorted(base):
+    for key in sorted(matched):
         a, b = base[key], plus[key]
         if a[0] != b[0]:
             differing = [k for k in a[0] if a[0][k] != b[0][k]]
@@ -116,6 +127,9 @@ def compare(reference, control, base_manifest, plus_manifest, *, legacy_base_pro
                       "approved_for_training": False, "approved_for_game": False})
     return {"reference_sha256": _digest(reference), "control_sha256": _digest(control),
             "pairs": pairs, "matched_seed_count": len(pairs),
+            "coverage":{"complete":set(base)==set(plus),"base_only":[list(k) for k in sorted(set(base)-set(plus))],
+                        "plus_only":[list(k) for k in sorted(set(plus)-set(base))],
+                        "partial_allowed":allow_partial},
             "legacy_base_checkout_provenance": legacy_base_provenance,
             "base_stability": stability_report(reference, base_manifest),
             "plus_stability": stability_report(reference, plus_manifest),
@@ -166,12 +180,13 @@ if __name__ == "__main__":
         p.add_argument(name)
     p.add_argument("--legacy-base-provenance", help="Explicit checkout asset proof for a legacy Base artifact")
     p.add_argument("--prompt-detail", action="store_true", help="Compare original Plus and revised Plus manifests instead of Base/Plus")
+    p.add_argument("--allow-partial", action="store_true", help="Report only matched seeds and explicitly disclose missing coverage")
     a = p.parse_args()
     proof = json.loads(Path(a.legacy_base_provenance).read_text()) if a.legacy_base_provenance else None
     if a.prompt_detail:
-        if proof is not None:
-            p.error("--prompt-detail does not accept legacy Base provenance")
+        if proof is not None or a.allow_partial:
+            p.error("--prompt-detail does not accept legacy Base provenance or partial mode")
         result=compare_detail(a.reference,a.control,a.base_manifest,a.plus_manifest)
     else:
-        result=compare(a.reference,a.control,a.base_manifest,a.plus_manifest,legacy_base_provenance=proof)
+        result=compare(a.reference,a.control,a.base_manifest,a.plus_manifest,legacy_base_provenance=proof,allow_partial=a.allow_partial)
     Path(a.output).write_text(json.dumps(result,indent=2),encoding="utf-8")

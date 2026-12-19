@@ -144,7 +144,7 @@ jobs:
           if-no-files-found: warn
 
   sdxl-reference-quality:
-    if: contains(github.event.head_commit.message, '[sdxl-reference-quality]') || contains(github.event.head_commit.message, '[sdxl-reference-plus]') || contains(github.event.head_commit.message, '[sdxl-reference-detail]')
+    if: contains(github.event.head_commit.message, '[sdxl-reference-quality]') || contains(github.event.head_commit.message, '[sdxl-reference-plus]') || contains(github.event.head_commit.message, '[sdxl-reference-detail]') || contains(github.event.head_commit.message, '[sdxl-reference-base42]')
     runs-on: ubuntu-latest
     timeout-minutes: 55
     defaults:
@@ -164,6 +164,7 @@ jobs:
         env:
           PLUS: ${{ contains(github.event.head_commit.message, '[sdxl-reference-plus]') }}
           DETAIL: ${{ contains(github.event.head_commit.message, '[sdxl-reference-detail]') }}
+          BASE_RECOVERY: ${{ contains(github.event.head_commit.message, '[sdxl-reference-base42]') }}
           CACHE_TEXT: ${{ contains(github.event.head_commit.message, '[sdxl-cache-text]') }}
           PYTHONUNBUFFERED: '1'
           OMP_NUM_THREADS: '4'
@@ -171,7 +172,9 @@ jobs:
         run: |
           args=(--soft-budget-seconds 2400)
           if [[ "$CACHE_TEXT" == "true" ]]; then args+=(--cache-text); fi
-          if [[ "$DETAIL" == "true" ]]; then
+          if [[ "$BASE_RECOVERY" == "true" ]]; then
+            python reference_trial.py geometry --quality --base-recovery "${args[@]}"
+          elif [[ "$DETAIL" == "true" ]]; then
             python reference_trial.py geometry --plus --detail "${args[@]}"
           elif [[ "$PLUS" == "true" ]]; then
             python reference_trial.py geometry --plus "${args[@]}"
