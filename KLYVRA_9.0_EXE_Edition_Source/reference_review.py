@@ -10,6 +10,25 @@ from reference_metrics import compare_reference
 def digest(p):
     return hashlib.sha256(p.read_bytes()).hexdigest()
 
+def inspect_layout(manifest, row, matte):
+    """Verify a standardized game canvas without mistaking resizing for native inference."""
+    meta = row["layout"]
+    layout = (manifest.parent / meta["image"]).resolve()
+    if not layout.is_relative_to(manifest.parent):
+        raise ValueError("Invalid layout artifact path")
+    if digest(layout) != meta["candidate_sha256"] or digest(matte) != meta["source_sha256"]:
+        raise ValueError("Layout hash or matte lineage mismatch")
+    with Image.open(layout) as im, Image.open(matte) as src:
+        if list(im.size) != meta["size"] or im.mode != "RGBA":
+            raise ValueError("Layout size or image mode mismatch")
+        gate = candidate_gate(im)
+        return {"image": meta["image"], "sha256": digest(layout),
+                "canvas_size": list(im.size), "source_matte_size": list(src.size),
+                "native_generation_size": (row.get("actual") or {}).get("size"),
+                "resampled_layout": True, "foreground_gate": gate,
+                "approved_for_training": False, "approved_for_game": False}
+
+
 def inspect_results(reference, manifests):
     reference = Path(reference).resolve()
     rows = []
@@ -38,6 +57,11 @@ def inspect_results(reference, manifests):
                     item.update(candidate=meta["image"], source_sha256=digest(candidate),
                                 quality_gate=gate, reference_metrics=compare_reference(reference, im))
                 item["status"] = gate["status"]
+                if row.get("layout"):
+                    try:
+                        item["verified_layout"] = inspect_layout(manifest, row, candidate)
+                    except (KeyError, ValueError, OSError) as exc:
+                        item["layout_error"] = str(exc)
             except (KeyError, ValueError, OSError) as exc:
                 item["reason"] = str(exc)
             rows.append(item)
