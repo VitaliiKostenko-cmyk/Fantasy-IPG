@@ -1,0 +1,211 @@
+{
+  "crop_box": [
+    280,
+    100,
+    420,
+    250
+  ],
+  "identity_box": [
+    448,
+    160,
+    672,
+    400
+  ],
+  "regions": [
+    [
+      318,
+      157,
+      352,
+      185
+    ],
+    [
+      359,
+      157,
+      385,
+      185
+    ]
+  ],
+  "changed_pixels": 1873,
+  "outside_mask_changed_pixels": 0,
+  "alpha_unchanged": true,
+  "nonzero_mask_pixels": 2422,
+  "generation": {
+    "seed": 42,
+    "family": "sdxl",
+    "device": "cpu",
+    "size": [
+      512,
+      576
+    ],
+    "attempts": 1,
+    "mode": "mask",
+    "recovery": null,
+    "steps": 28,
+    "model": "stabilityai/stable-diffusion-xl-base-1.0",
+    "style_profile": null,
+    "scheduler": "dpmpp_2m_karras",
+    "adapter_scales": {
+      "control": null,
+      "identity": 0.7,
+      "lora": null
+    },
+    "single_character": false,
+    "ip_variant": "plus",
+    "timing": {
+      "pipeline_reused": false,
+      "load_seconds": 69.76,
+      "identity_embeddings_reused": null,
+      "identity_embedding_seconds": null,
+      "text_embeddings_reused": null,
+      "text_embedding_seconds": null,
+      "inference_seconds": 206.269,
+      "post_last_callback_seconds": 9.282
+    },
+    "scheduler_class": "DPMSolverMultistepScheduler",
+    "dtype": "bfloat16",
+    "conditioning": {
+      "prompt": "Close-up adult dark elf illustration, two open crimson-red irises, visible pupils and white sclera, precise dark lashes, warm brown skin, silver hair, clean ink contours, two-tone cel shading",
+      "prompt_2": "Close-up adult dark elf illustration, two open crimson-red irises, visible pupils and white sclera, precise dark lashes, warm brown skin, silver hair, clean ink contours, two-tone cel shading",
+      "negative_prompt": "closed eyes, black irises, oversized eyes, asymmetrical eyes, smudged eyelashes, blurry contour, blurry, low quality, extra limbs, malformed hands, cropped head, cropped feet",
+      "negative_prompt_2": "closed eyes, black irises, oversized eyes, asymmetrical eyes, smudged eyelashes, blurry contour, blurry, low quality, extra limbs, malformed hands, cropped head, cropped feet",
+      "guidance_scale": 7.0
+    }
+  },
+  "approved_for_game": false,
+  "approved_for_training": false,
+  "rights_confirmed": false,
+  "source_run": 50526001318,
+  "source_artifact": 17324753026,
+  "source_sha256": "3aedfbe703cf4eb43e759b7311fbaad7ed1510326777a415f263a99742d26297",
+  "reference_sha256": "ab46b9d5c61167f06c86896fc2d4b05f27066a6377d97786350b3cdd7b00d489",
+  "output_sha256": "9e637bb125a0a981bf8baad1668ceebb9d440b7bf4815fe5e5bf75238c7213ef",
+  "plan": {
+    "crop_box": [
+      280,
+      100,
+      420,
+      250
+    ],
+    "identity_box": [
+      448,
+      160,
+      672,
+      400
+    ],
+    "regions": [
+      [
+        318,
+        157,
+        352,
+        185
+      ],
+      [
+        359,
+        157,
+        385,
+        185
+      ]
+    ],
+    "prompt": "Close-up adult dark elf illustration, two open crimson-red irises, visible pupils and white sclera, precise dark lashes, warm brown skin, silver hair, clean ink contours, two-tone cel shading",
+    "negative_detail": "closed eyes, black irises, oversized eyes, asymmetrical eyes, smudged eyelashes, blurry contour",
+    "size": [
+      512,
+      576
+    ],
+    "steps": 28,
+    "strength": 0.65,
+    "seed": 42,
+    "guidance_scale": 7.0,
+    "feather": 2
+  },
+  "quality_gate": {
+    "status": "needs_review",
+    "reasons": [],
+    "large_components": 1,
+    "foreground_fraction": 0.2141,
+    "approved_for_training": false,
+    "approved_for_game": false
+  },
+  "before_reference_metrics": {
+    "silhouette_iou": 0.9141,
+    "foreground_palette_intersection": 0.5193,
+    "registered_vertical_palette_bands": {
+      "upper": 0.5134,
+      "middle": 0.4337,
+      "lower": 0.5565
+    },
+    "technical_reference_fit": 0.8154,
+    "note": "Heuristic: 75% registered silhouette, 25% foreground palette. Not art, identity, or anatomy approval."
+  },
+  "after_reference_metrics": {
+    "silhouette_iou": 0.9141,
+    "foreground_palette_intersection": 0.5193,
+    "registered_vertical_palette_bands": {
+      "upper": 0.5155,
+      "middle": 0.4337,
+      "lower": 0.5565
+    },
+    "technical_reference_fit": 0.8154,
+    "note": "Heuristic: 75% registered silhouette, 25% foreground palette. Not art, identity, or anatomy approval."
+  },
+  "note": "Local generated eye correction; unchanged alpha/outside-mask pixels; not approved art or training data.",
+  "artifact_id": 17325955914,
+  "artifact_sha256": "d683348304514de6baba053c0eb319e02809ad08be8c49c8ad1d2b3c74b79043",
+  "run_id": 50527358330,
+  "local_red_evidence": {
+    "kind": "red",
+    "mask_pixels": 2422,
+    "before_pixels": 11,
+    "after_pixels": 59,
+    "before_fraction": 0.00454,
+    "after_fraction": 0.02436,
+    "note": "Saturated color pixel count only; assess artwork visually."
+  },
+  "visual_review": "Both eyes now open with visible crimson irises. Palette and alpha unchanged outside eye selection; eyebrow/lashes still imperfect, gold headband and earrings less detailed than original.",
+  "source_family": "klyvra_dark_elf_design",
+  "next_accessory_plan": {
+    "crop_box": [
+      260,
+      75,
+      425,
+      245
+    ],
+    "identity_box": [
+      416,
+      120,
+      680,
+      392
+    ],
+    "regions": [
+      [
+        279,
+        99,
+        323,
+        155
+      ],
+      [
+        298,
+        181,
+        325,
+        225
+      ],
+      [
+        369,
+        189,
+        389,
+        225
+      ]
+    ],
+    "prompt": "Adult dark elf illustration, intricately braided golden headband, long elegant gold teardrop earrings, warm bronze highlights, clean fine ink outlines, silver lilac hair, precise cel shading",
+    "negative_detail": "flat gold stripe, tangled hair, noisy jewelry, oversized ornaments, malformed ears",
+    "size": [
+      512,
+      576
+    ],
+    "steps": 28,
+    "strength": 0.63,
+    "seed": 42,
+    "guidance_scale": 7.0,
+    "feather": 2
+  }
+}

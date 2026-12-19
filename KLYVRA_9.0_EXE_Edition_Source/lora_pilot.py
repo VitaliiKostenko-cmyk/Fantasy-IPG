@@ -1,0 +1,71 @@
+"""Prompt-only independent original-art candidate for a future reviewed style LoRA.
+
+No identity/control/reference input is allowed. Generated pixels are not
+automatically a caption match, an independent licensed work, or training-approved.
+"""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+from PIL import Image
+from cpu_preflight import probe
+from graphics_benchmark import run_manifest,candidate_gate
+
+ROOT=Path(__file__).resolve().parent
+
+def pilot_manifest(dtype="bfloat16"):
+    return {"purpose":"art_candidate","profiles":[{"id":"original_style_pilot",
+        "config":{"family":"sdxl","cpu_dtype":dtype,"model_variant":"fp16",
+                  "scheduler":"dpmpp_2m_karras"}}],
+        "cases":[{"id":"human_cartographer","seeds":[137],
+          "prompt":"Adult human woman, short chestnut bob, hazel eyes, teal high-collar cartographer coat, brass buckles, leather gloves, brown belt and map pouch, dark trousers, ankle boots, crisp ink contours, two-tone cel shading",
+          "options":{"size":[512,768],"steps":22,"guidance_scale":6.5,"single_character":True,
+                     "negative_detail":"staff, cape, scenery, map in background, extra character, cropped feet, cropped head"},
+          "matte":True,"layout":True}]}
+
+def sha(path):return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+def review(folder,rows):
+    folder=Path(folder).resolve()
+    records=[]
+    for row in rows:
+        item={"sample_id":f'pilot_{row["case"]}_{row["seed"]}',
+              "role":"pending_generated_original","proposed_source_family":"klyvra_cartographer_design",
+              "requested_prompt":row["prompt"],"caption_pending":True,
+              "rights_confirmed":False,"approved_for_training":False,"approved_for_game":False,
+              "reviewer":None,"status":"rejected"}
+        try:
+            if row.get("asset_sha256")!={} or any(k in row.get("requested_options",{}) for k in ("reference","mask","identity","control")):
+                raise ValueError("Original pilot must have no image conditioning")
+            if row.get("error") or not row.get("matte"):
+                raise ValueError("Generation or matting incomplete")
+            raw=(folder/row["image"]).resolve()
+            matte=(folder/row["matte"]["image"]).resolve()
+            if not raw.is_relative_to(folder) or not matte.is_relative_to(folder):
+                raise ValueError("Artifact path outside folder")
+            if sha(raw)!=row["image_sha256"] or sha(raw)!=row["matte"]["source_sha256"] or sha(matte)!=row["matte"]["candidate_sha256"]:
+                raise ValueError("Artifact hash mismatch")
+            with Image.open(matte) as im:
+                gate=candidate_gate(im)
+                item.update(status=gate["status"],file=matte.name,source_sha256=sha(raw),
+                            prepared_sha256=sha(matte),size=list(im.size),quality_gate=gate,
+                            actual=row.get("actual"))
+        except (KeyError,ValueError,OSError) as exc:
+            item["reason"]=str(exc)
+        records.append(item)
+    return {"candidate_count":len(records),"eligible_training_count":0,"ready_for_training":False,
+            "records":records,"note":"New prompt-only generated art, not reference derivatives; requested prompt is not a verified caption. Human art and rights review required."}
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument("output");a=p.parse_args()
+    out=Path(a.output);preflight=probe()
+    (ROOT/"ci-lora-pilot-preflight.json").write_text(json.dumps(preflight,indent=2))
+    if preflight.get("error") or not preflight.get("native_bf16") or preflight["available_gib"]<9:
+        raise RuntimeError("Original pilot requires native BF16 and 9 GiB available RAM")
+    manifest=ROOT/"ci-lora-pilot-manifest.json";manifest.write_text(json.dumps(pilot_manifest(),indent=2))
+    rows=run_manifest(manifest,out,max_seconds=1500)
+    audit=review(out,rows);(out/"review_queue.json").write_text(json.dumps(audit,indent=2))
+    if not any(r["status"]=="needs_review" for r in audit["records"]):
+        raise RuntimeError("No technically usable pilot candidate; inspect review queue")
+
+if __name__=="__main__":main()

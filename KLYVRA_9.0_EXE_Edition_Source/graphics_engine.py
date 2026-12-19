@@ -21,6 +21,21 @@ class GraphicsEngine:
         with p.open('xb') as f:
             result.save(f, format='PNG')
         return p
+    def refine(self, engine, reference, identity, **options):
+        """Generate a bounded refinement candidate plus its audit. Never install it."""
+        import json
+        from uuid import uuid4
+        from roi_refinement import refine_region
+        result,mask,audit=refine_region(engine,reference,identity,**options)
+        folder=self.root/'candidates';folder.mkdir(parents=True,exist_ok=True)
+        key=uuid4().hex
+        p=folder/(key+'.png')
+        with p.open('xb') as f:
+            result.save(f,format='PNG')
+        mask.save(folder/(key+'.mask.png'))
+        (folder/(key+'.review.json')).write_text(json.dumps(audit,indent=2),encoding='utf-8')
+        return p
+
     def install(self, path):
         # Only the main sprite; never silently reuse obsolete accessory overlays.
         with Image.open(path) as im:
@@ -42,4 +57,5 @@ class GraphicsEngine:
         try: os.replace(tmp,self.game)
         finally: tmp.unlink(missing_ok=True)
         return backup
+
 

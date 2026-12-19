@@ -1,5 +1,4 @@
 """High-resolution local sprite refinement with strictly bounded pixel edits."""
-from pathlib import Path
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 from local_engine import open_image
 
@@ -43,12 +42,22 @@ def make_mask(source, crop_box, regions, feather=2):
 
 def refine_region(engine, source, identity, *, crop_box, identity_box, regions,
                   prompt, negative_detail="", size=(512,576), steps=28,
-                  strength=.65, seed=42, guidance_scale=7.0, feather=2, status=print):
+                  strength=.65, seed=42, guidance_scale=7.0, feather=2, protected_mask=None, status=print):
     src=open_image(source)
     ref=open_image(identity)
     crop_box=checked_box(crop_box,src.size)
     identity_box=checked_box(identity_box,ref.size)
     mask=make_mask(src,crop_box,regions,feather)
+    protected=None
+    if protected_mask is not None:
+        protected=open_image(protected_mask,"L")
+        if protected.size!=src.size:
+            raise ValueError("Protected mask must match source dimensions")
+        protected=protected.point(lambda v:255 if v else 0)
+        protection=protected.crop(crop_box)
+        mask=ImageChops.multiply(mask,ImageChops.invert(protection))
+        if not mask.getbbox():
+            raise ValueError("Selection fully excluded by protected region")
     crop=src.crop(crop_box)
     guide=ref.crop(identity_box)
     result=engine.render(prompt,status,reference=crop,mask=mask,identity=guide,
@@ -67,16 +76,48 @@ def refine_region(engine, source, identity, *, crop_box, identity_box, regions,
     full_mask.paste(mask,crop_box[:2])
     outside_changed=0
     changed=0
-    for before,after,selected in zip(src.getdata(),out.getdata(),full_mask.getdata()):
-        if before!=after:
+    protected_changed=0
+    aa,bb=src.tobytes(),out.tobytes()
+    protected_bytes=protected.tobytes() if protected is not None else None
+    for i,selected in enumerate(full_mask.tobytes()):
+        if aa[4*i:4*i+4]!=bb[4*i:4*i+4]:
             changed+=1
             if not selected: outside_changed+=1
+            if protected_bytes and protected_bytes[i]: protected_changed+=1
     alpha_same=src.getchannel("A").tobytes()==out.getchannel("A").tobytes()
-    if not alpha_same or outside_changed:
+    if not alpha_same or outside_changed or protected_changed:
         raise RuntimeError("Refinement changed pixels outside selection or silhouette")
     return out,full_mask,{"crop_box":list(crop_box),"identity_box":list(identity_box),
                          "regions":[list(r) for r in regions],"changed_pixels":changed,
                          "outside_mask_changed_pixels":outside_changed,"alpha_unchanged":alpha_same,
-                         "nonzero_mask_pixels":sum(v>0 for v in full_mask.getdata()),
+                         "protected_mask_changed_pixels":protected_changed,
+                         "nonzero_mask_pixels":sum(v>0 for v in full_mask.tobytes()),
                          "generation":engine.last_run,"approved_for_game":False,
                          "approved_for_training":False,"rights_confirmed":False}
+
+
+def region_color_evidence(before,after,mask,kind):
+    """Simple saturated color evidence inside a fixed ROI, not anatomy/identity approval."""
+    a,b=open_image(before),open_image(after)
+    mask=open_image(mask,"L")
+    if a.size!=b.size or a.size!=mask.size:
+        raise ValueError("Region evidence needs matching dimensions")
+    if kind not in ("red","gold"):
+        raise ValueError("Unknown color evidence")
+    selection=mask.tobytes()
+    total=sum(v>0 for v in selection)
+    if not total:
+        raise ValueError("Empty color evidence mask")
+    def count(im):
+        values=im.convert("HSV").tobytes()
+        hits=0
+        for i,v in enumerate(selection):
+            if not v: continue
+            h,s,val=values[3*i:3*i+3]
+            hue=(h<=12 or h>=236) if kind=="red" else (15<=h<=45)
+            if hue and s>=128 and val>=70: hits+=1
+        return hits
+    x,y=count(a),count(b)
+    return {"kind":kind,"mask_pixels":total,"before_pixels":x,"after_pixels":y,
+            "before_fraction":round(x/total,5),"after_fraction":round(y/total,5),
+            "note":"Saturated color pixel count only; assess artwork visually."}

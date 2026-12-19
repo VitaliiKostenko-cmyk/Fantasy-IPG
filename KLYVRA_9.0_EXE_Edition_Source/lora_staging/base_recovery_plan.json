@@ -25,6 +25,21 @@
     ],
     "same_model_conditioning_as_quality_manifest": true,
     "paired_seed_only": true,
-    "approval_for_training": false
+    "approval_for_training": false,
+    "run_id": 50528122440,
+    "first_job_id": 155908270615,
+    "first_conclusion": "failure_before_generation",
+    "artifact_id": 17325549344,
+    "artifact_sha256": "661ac318e52bea043b26689e62b25a26dafee6612978f77009e70fd8544cab77",
+    "first_preflight": {
+      "available_gib": 14.18,
+      "native_bf16": false,
+      "torch": "2.6.0+cpu",
+      "threads": 2,
+      "cores": 4,
+      "cuda_available": false,
+      "error": "SDXL CPU smoke needs native BF16 and ~9 GiB available RAM, or ~15 GiB for FP32; use a GPU runner"
+    },
+    "retry_requested": true
   }
 }

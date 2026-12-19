@@ -1,6 +1,10 @@
 import unittest
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from graphics_engine import GraphicsEngine
 from PIL import Image
-from roi_refinement import checked_box, make_mask, refine_region
+from roi_refinement import checked_box, make_mask, refine_region, region_color_evidence
 
 class FakeEngine:
     def __init__(self):
@@ -37,6 +41,31 @@ class RoiRefinementTests(unittest.TestCase):
         mask=make_mask(self.src,(0,0,100,100),[(10,10,40,40)],feather=2)
         self.assertEqual(mask.getpixel((15,15)),0)
         self.assertGreater(mask.getpixel((25,25)),0)
+
+    def test_protected_region_and_workflow_candidate(self):
+        protected=Image.new("L",self.src.size)
+        protected.paste(255,(35,30,45,42))
+        opts=dict(crop_box=(10,10,90,90),identity_box=(20,20,180,180),
+                  regions=[(35,30,50,42),(57,30,70,42)],prompt="gold braid",
+                  feather=2,protected_mask=protected)
+        result,mask,audit=refine_region(FakeEngine(),self.src,self.ref,**opts)
+        self.assertEqual(audit["protected_mask_changed_pixels"],0)
+        self.assertEqual(result.getpixel((40,35)),self.src.getpixel((40,35)))
+        self.assertEqual(mask.getpixel((40,35)),0)
+        with TemporaryDirectory() as tmp:
+            p=GraphicsEngine(tmp).refine(FakeEngine(),self.src,self.ref,**opts)
+            self.assertTrue(p.exists())
+            self.assertTrue(p.with_suffix(".mask.png").exists())
+            self.assertFalse(json.loads(p.with_suffix(".review.json").read_text())["approved_for_game"])
+
+    def test_region_color_evidence(self):
+        a=Image.new("RGB",(8,8),"black")
+        b=Image.new("RGB",(8,8),"red")
+        m=Image.new("L",(8,8),255)
+        r=region_color_evidence(a,b,m,"red")
+        self.assertEqual(r["before_pixels"],0)
+        self.assertEqual(r["after_pixels"],64)
+        self.assertEqual(r["after_fraction"],1.0)
 
     def test_invalid_regions(self):
         with self.assertRaises(ValueError): checked_box((0,0,101,100),self.src.size)
