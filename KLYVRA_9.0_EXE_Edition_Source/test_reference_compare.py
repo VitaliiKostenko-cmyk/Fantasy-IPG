@@ -4,7 +4,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 from PIL import Image
-from reference_compare import compare
+from reference_compare import compare, compare_detail
 from reference_review import inspect_results
 from reference_trial import quality_manifest, plus_manifest
 from local_engine import EngineConfig
@@ -117,6 +117,24 @@ class ReferenceCompareTests(unittest.TestCase):
         self.assertIn("Layout hash",item["layout_error"])
         self.assertNotIn("verified_layout",item)
         self.assertEqual(item["status"],"needs_review")
+
+    def test_prompt_detail_comparison(self):
+        original=self.paths["plus"]
+        folder=self.root/"detail"; folder.mkdir()
+        rows=json.loads(original.read_text())
+        row=rows[1]
+        for file in {row["image"],row["matte"]["image"]}:
+            (folder/file).write_bytes((original.parent/file).read_bytes())
+        row["prompt"]="red eyes"
+        row["requested_options"]["negative_detail"]="closed eyes"
+        row["actual"]["conditioning"]["prompt"]="red eyes"
+        p=folder/"results.json";p.write_text(json.dumps([row]))
+        audit=compare_detail(self.ref,self.control,original,p)
+        self.assertEqual(audit["matched_seed_count"],1)
+        self.assertFalse(audit["pairs"][0]["approved_for_training"])
+        row["actual"]["steps"]=12;p.write_text(json.dumps([row]))
+        with self.assertRaisesRegex(ValueError,"Uncontrolled non-prompt"):
+            compare_detail(self.ref,self.control,original,p)
 
     def test_wrong_variant(self):
         self.modify("plus",lambda r:r[0]["actual"].update(ip_variant="base"))

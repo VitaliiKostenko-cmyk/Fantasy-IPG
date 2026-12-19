@@ -124,12 +124,54 @@ def compare(reference, control, base_manifest, plus_manifest, *, legacy_base_pro
                      "Metrics are not artistic, semantic identity or anatomy approval.")}
 
 
+def compare_detail(reference, control, plus_manifest, detail_manifest):
+    """Controlled Plus description-only trial: identical assets, seed and all other settings."""
+    old=_load(reference,control,plus_manifest,"plus")
+    new=_load(reference,control,detail_manifest,"plus")
+    if not set(new) <= set(old):
+        raise ValueError("Detail seed/case absent in original Plus")
+    pairs=[]
+    for key in sorted(new):
+        a,b=old[key],new[key]
+        def non_prompt(settings):
+            v=dict(settings)
+            v.pop("prompt")
+            v["options"]={k:x for k,x in v["options"].items() if k!="negative_detail"}
+            v["actual"]=dict(v["actual"])
+            cond=v["actual"].pop("conditioning")
+            v["guidance_scale"]=cond.get("guidance_scale")
+            return v
+        if non_prompt(a[0])!=non_prompt(b[0]):
+            raise ValueError(f"Uncontrolled non-prompt settings differ for {key}")
+        if a[0]["actual"]["conditioning"]==b[0]["actual"]["conditioning"]:
+            raise ValueError(f"Actual conditioning unchanged for {key}")
+        ma,mb=a[1]["reference_metrics"],b[1]["reference_metrics"]
+        pairs.append({"case":key[0],"seed":key[1],
+                      "plus_sha256":a[1]["source_sha256"],"detail_sha256":b[1]["source_sha256"],
+                      "plus_reference_metrics":ma,"detail_reference_metrics":mb,
+                      "detail_minus_plus":{k:round(mb[k]-ma[k],4) for k in METRIC_KEYS},
+                      "pairwise_fit":compare_reference(a[2],b[2]),
+                      "plus_conditioning":a[0]["actual"]["conditioning"],
+                      "detail_conditioning":b[0]["actual"]["conditioning"],
+                      "plus_timing":a[3],"detail_timing":b[3],
+                      "approved_for_training":False,"approved_for_game":False})
+    return {"reference_sha256":_digest(reference),"control_sha256":_digest(control),
+            "matched_seed_count":len(pairs),"pairs":pairs,
+            "note":"Matched prompt trial; technical metrics only, separate runner timings are descriptive."}
+
+
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     for name in ("reference", "control", "base_manifest", "plus_manifest", "output"):
         p.add_argument(name)
     p.add_argument("--legacy-base-provenance", help="Explicit checkout asset proof for a legacy Base artifact")
+    p.add_argument("--prompt-detail", action="store_true", help="Compare original Plus and revised Plus manifests instead of Base/Plus")
     a = p.parse_args()
     proof = json.loads(Path(a.legacy_base_provenance).read_text()) if a.legacy_base_provenance else None
-    Path(a.output).write_text(json.dumps(compare(a.reference, a.control, a.base_manifest,
-                                               a.plus_manifest, legacy_base_provenance=proof), indent=2), encoding="utf-8")
+    if a.prompt_detail:
+        if proof is not None:
+            p.error("--prompt-detail does not accept legacy Base provenance")
+        result=compare_detail(a.reference,a.control,a.base_manifest,a.plus_manifest)
+    else:
+        result=compare(a.reference,a.control,a.base_manifest,a.plus_manifest,legacy_base_provenance=proof)
+    Path(a.output).write_text(json.dumps(result,indent=2),encoding="utf-8")
