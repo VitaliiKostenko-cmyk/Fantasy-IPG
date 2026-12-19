@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 from PIL import Image, ImageDraw, ImageOps
 from local_engine import EngineConfig, LocalEngine, open_image, flatten
 from sprite_quality import inspect_sprite, compare_pixels, RUBRIC
+from reference_metrics import compare_reference
 from sprite_matte import save_candidate
 from sprite_layout import save_layout
 
@@ -83,6 +84,9 @@ def run_manifest(manifest_path, output, factory=LocalEngine, status=print):
     if purpose not in ("smoke","art_candidate"):
         raise ValueError("Unknown benchmark purpose")
     profiles, cases = spec["profiles"], spec["cases"]
+    reuse_scales = spec.get("reuse_scales", False)
+    if type(reuse_scales) is not bool:
+        raise ValueError("reuse_scales must be a boolean")
     if not 1 <= len(profiles) <= 12 or not 1 <= len(cases) <= 40:
         raise ValueError("Invalid benchmark size")
     prepared = []
@@ -130,9 +134,13 @@ def run_manifest(manifest_path, output, factory=LocalEngine, status=print):
         tmp.replace(folder/"progress.json")
     checkpoint()
     progress_record("starting")
-    for profile,cfg in configs:
-        engine = factory(cfg)
-        try:
+    engine = None
+    try:
+        for profile,cfg in configs:
+            if engine is None or not reuse_scales or not getattr(engine, "reconfigure_scales", lambda _: False)(cfg):
+                if engine is not None:
+                    engine.close()
+                engine = factory(cfg)
             for case,prompt,seeds,opts,matte,layout in prepared:
                 for seed in seeds:
                     start=perf_counter()
@@ -165,6 +173,8 @@ def run_manifest(manifest_path, output, factory=LocalEngine, status=print):
                                 if opts.get("single_character"):
                                     with Image.open(folder/matte_name) as candidate:
                                         row["quality_gate"]=candidate_gate(candidate)
+                                        if opts.get("identity"):
+                                            row["reference_metrics"] = compare_reference(opts["identity"], candidate)
                             except (ValueError,OSError) as exc:
                                 row["matte_error"]=str(exc)
                                 if opts.get("single_character"):
@@ -183,7 +193,8 @@ def run_manifest(manifest_path, output, factory=LocalEngine, status=print):
                         row["traceback"]=traceback.format_exc(limit=12)
                     results.append(row)
                     checkpoint()
-        finally:
+    finally:
+        if engine is not None:
             engine.close()
     contact_sheet(results,folder)
     progress_record("completed",success=sum("image" in r for r in results),

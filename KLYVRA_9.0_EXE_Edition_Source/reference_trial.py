@@ -5,18 +5,29 @@ from pathlib import Path
 from PIL import Image
 from cpu_preflight import probe
 from graphics_benchmark import run_manifest
+from reference_review import inspect_results
 
 ROOT = Path(__file__).resolve().parent
 PROFILES = ("baseline", "identity", "geometry", "variation")
 
-def preview_manifest(profile):
+def preview_manifest(profile, *, refined=False):
     spec = json.loads((ROOT / "benchmark_reference_profiles.json").read_text(encoding="utf-8"))
-    spec["profiles"] = [p for p in spec["profiles"] if p["id"] == profile]
-    if len(spec["profiles"]) != 1:
+    selected = tuple(profile.split(","))
+    spec["profiles"] = [p for p in spec["profiles"] if p["id"] in selected]
+    if len(spec["profiles"]) != len(selected):
         raise ValueError("Unknown or duplicate profile")
-    spec["profiles"][0]["config"].update(cpu_dtype="bfloat16", model_variant="fp16")
+    for p in spec["profiles"]:
+        p["config"].update(cpu_dtype="bfloat16", model_variant="fp16")
+    spec["reuse_scales"] = len(selected) > 1
     for case in spec["cases"]:
         case["options"].update(size=[512, 768], steps=18)
+        if refined:
+            # Observed omissions in run 50519759209: red eyes, jewelry, long gloves
+            # and the ornamental purple costume. Keep the prompt short for CLIP.
+            case["prompt"] = ("Adult dark elf woman, red eyes, silver ponytail, gold braid and earrings, "
+                              "purple high-collar jacket, gold embroidery, long gloves, split skirt, "
+                              "dark leggings, purple boots, cel shading")
+            case["options"]["steps"] = 18
     return spec
 
 def verify_assets():
@@ -32,7 +43,8 @@ def verify_assets():
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("profile", choices=PROFILES)
+    p.add_argument("profile", choices=(*PROFILES, "baseline,identity", "geometry,variation"))
+    p.add_argument("--refined", action="store_true")
     args = p.parse_args()
     verify_assets()
     report = probe()
@@ -40,16 +52,23 @@ def main():
     print(json.dumps(report), flush=True)
     if report.get("error") or not report.get("native_bf16") or report["available_gib"] < 12:
         raise RuntimeError("Combined SDXL adapters require native BF16 and at least 12 GiB available RAM for this CPU trial")
-    spec = preview_manifest(args.profile)
+    spec = preview_manifest(args.profile, refined=args.refined)
     manifest = ROOT / "ci-reference-manifest.json"
     manifest.write_text(json.dumps(spec, indent=2), encoding="utf-8")
     rows = run_manifest(manifest, ROOT / "ci-reference")
-    if len(rows) != 1 or "error" in rows[0] or "image" not in rows[0]:
+    if len(rows) != len(spec["profiles"]) or any("error" in row or "image" not in row for row in rows):
         raise RuntimeError("Reference inference did not complete; inspect results.json")
-    scales = rows[0]["actual"]["adapter_scales"]
-    cfg = spec["profiles"][0]["config"]
-    if scales["identity"] != cfg["ip_scale"] or scales["control"] != cfg["control_scale"]:
-        raise RuntimeError("Reported conditioning scales do not match the requested profile")
+    configs = {p["id"]: p["config"] for p in spec["profiles"]}
+    for row in rows:
+        scales = row["actual"]["adapter_scales"]
+        cfg = configs[row["profile"]]
+        if scales["identity"] != cfg["ip_scale"] or scales["control"] != cfg["control_scale"]:
+            raise RuntimeError("Reported conditioning scales do not match the requested profile")
+    audit = inspect_results(ROOT / "reference_assets/approved.png", [ROOT / "ci-reference/results.json"])
+    (ROOT / "ci-reference/review_queue.json").write_text(json.dumps(audit, indent=2))
+    if len(rows) > 1 and not rows[1]["actual"]["timing"]["pipeline_reused"]:
+        raise RuntimeError("Compatible second profile unexpectedly reloaded its pipeline")
+
 
 if __name__ == "__main__":
     main()

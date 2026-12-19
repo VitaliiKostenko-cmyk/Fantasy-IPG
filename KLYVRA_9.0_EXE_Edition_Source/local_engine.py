@@ -1,5 +1,5 @@
 """Lazy, single-pipeline local sprite generation (Diffusers 0.32.2)."""
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import gc
 from math import isfinite
 from time import perf_counter
@@ -33,7 +33,7 @@ SPRITE_NEGATIVE = ("photorealism, 3d render, painterly brush texture, heavy airb
                    "long distorted limbs, extra fingers, noisy outlines, videogame HUD, text, watermark")
 
 
-SINGLE_CHARACTER = "one character only, isolated full body, plain solid background, centered, head and boots visible, empty margins"
+SINGLE_CHARACTER = "one character only, full body, centered, plain solid background, empty margins, head and boots visible"
 SINGLE_NEGATIVE = "picture frame, decorative border, tarot card, landscape, scenery, multiple views, multiple characters, duplicate figure, turnaround sheet, cropped feet, cropped head"
 
 
@@ -75,7 +75,10 @@ def bounded_prompts(pipe, prompt, sprite, single_character=False):
             "negative_prompt":fit_prompt(tok,neg)}
     if tok2 is not None:
         # Subject priority in encoder 1, style priority in encoder 2.
-        args["prompt_2"] = fit_prompt(tok2,framing+STYLE,prompt) if sprite else fit_prompt(tok2,framing+prompt)
+        # In single-sprite mode put the specific appearance in both encoders:
+        # otherwise the long generic style prefix can truncate clothing and eyes.
+        args["prompt_2"] = fit_prompt(tok2,framing+prompt,STYLE) if single_character and sprite else (
+            fit_prompt(tok2,STYLE,prompt) if sprite else fit_prompt(tok2,framing+prompt))
         negative_style = (SINGLE_NEGATIVE+", " if single_character else "") + SPRITE_NEGATIVE
         args["negative_prompt_2"] = fit_prompt(tok2,negative_style,NEGATIVE) if sprite else fit_prompt(tok2,neg)
     return args
@@ -327,6 +330,28 @@ class LocalEngine:
             self._key = key
         return self.pipe
 
+    def reconfigure_scales(self, config):
+        """Reuse only scale-compatible weights, offload policy and scheduler.
+        Never silently reuse an adapter after an unsuccessful scale update.
+        """
+        with self.lock:
+            old = self.config
+            if replace(old, ip_scale=config.ip_scale, control_scale=config.control_scale) != config:
+                return False
+            if self._key is not None:
+                mode, controlled, ip, policy, cached_cfg = self._key
+                if cached_cfg != old:
+                    self._clear()
+                elif ip and old.ip_scale != config.ip_scale:
+                    try:
+                        self.pipe.set_ip_adapter_scale(config.ip_scale)
+                    except Exception:
+                        self._clear()
+                if self._key is not None:
+                    self._key = (mode, controlled, ip, policy, config)
+            self.config = config
+            return True
+
     def _initial_policy(self, diag, heavy=False):
         if diag["device"] == "cpu":
             return "cpu"
@@ -442,6 +467,7 @@ class LocalEngine:
                 kwargs["callback_on_step_end"] = progress
                 try:
                     load_start=perf_counter()
+                    cache_hit = self._key == (mode, guide is not None, ident is not None, policy, self.config)
                     pipe = self._pipeline(mode, guide is not None, ident is not None, policy, status)
                     load_seconds=perf_counter()-load_start
                     kwargs.update(bounded_prompts(pipe,prompt,sprite,single_character))
@@ -469,7 +495,7 @@ class LocalEngine:
                                                      "identity": self.config.ip_scale if ident is not None else None,
                                                      "lora": self.config.lora_scale if self.config.lora else None},
                                      single_character=single_character,
-                                     timing={"load_seconds":round(load_seconds,3),
+                                     timing={"pipeline_reused":cache_hit, "load_seconds":round(load_seconds,3),
                                              "inference_seconds":round(inference_seconds,3),
                                              "post_last_callback_seconds":round(max(0,inference_seconds-trace[-1]["elapsed_seconds"]),3) if trace else None},
                                      denoising_trace=trace,

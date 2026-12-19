@@ -27,7 +27,7 @@ jobs:
       - name: Test graphics tools, APIs and actual tiny SDXL denoising
         env:
           KLYVRA_REQUIRE_DIFFUSERS: '1'
-        run: python -m unittest -v test_graphics_generation test_diffusers_contract test_sprite_tools test_real_diffusion test_pose_training test_reference_trial
+        run: python -m unittest -v test_graphics_generation test_diffusers_contract test_sprite_tools test_real_diffusion test_pose_training test_reference_trial test_reference_metrics
   pretrained-smoke:
     if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[pretrained]')
     runs-on: ubuntu-latest
@@ -99,14 +99,14 @@ jobs:
           if-no-files-found: warn
 
   sdxl-reference-comparison:
-    if: contains(github.event.head_commit.message, '[sdxl-reference]')
+    if: contains(github.event.head_commit.message, '[sdxl-reference]') || contains(github.event.head_commit.message, '[sdxl-reference-refined]')
     runs-on: ubuntu-latest
     timeout-minutes: 55
     strategy:
       fail-fast: false
       max-parallel: 2
       matrix:
-        profile: [baseline, identity, geometry, variation]
+        profile: ["baseline,identity", "geometry,variation"]
     defaults:
       run:
         working-directory: KLYVRA_9.0_EXE_Edition_Source
@@ -125,11 +125,17 @@ jobs:
           OMP_NUM_THREADS: '4'
           MKL_NUM_THREADS: '4'
           PROFILE: ${{ matrix.profile }}
-        run: python reference_trial.py "$PROFILE"
+          REFINED: ${{ contains(github.event.head_commit.message, '[sdxl-reference-refined]') }}
+        run: |
+          if [[ "$REFINED" == "true" ]]; then
+            python reference_trial.py "$PROFILE" --refined
+          else
+            python reference_trial.py "$PROFILE"
+          fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: klyvra-reference-${{ matrix.profile }}
+          name: klyvra-reference-pair-${{ strategy.job-index }}
           path: |
             KLYVRA_9.0_EXE_Edition_Source/ci-reference/
             KLYVRA_9.0_EXE_Edition_Source/ci-reference-preflight.json
