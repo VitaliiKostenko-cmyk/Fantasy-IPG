@@ -1,0 +1,91 @@
+"""Convert verified original-art approvals to the existing leakage-resistant LoRA planner.
+
+This is a read-only readiness check; generated candidates, whole model sheets, and
+pending reviews cannot become training examples through this interface.
+"""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+from lora_dataset import RIGHTS, plan_dataset, within
+from PIL import Image
+
+
+def sha(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def readiness(records, root):
+    root=Path(root).resolve()
+    if not isinstance(records,list):
+        raise ValueError("Review records must be a list")
+    approved=[]
+    results=[]
+    seen=set()
+    for record in records:
+        key=record.get("sample_id")
+        if not isinstance(key,str) or not key.strip() or key in seen:
+            raise ValueError("Missing or duplicate sample_id")
+        seen.add(key)
+        reasons=[]
+        if record.get("role")!="original_single_character":
+            reasons.append("not_an_original_single_character")
+        if record.get("rights_confirmed") is not True or record.get("rights") not in RIGHTS or not str(record.get("permission_note") or "").strip():
+            reasons.append("training_rights_not_confirmed")
+        if record.get("approved_for_training") is not True or not str(record.get("reviewer") or "").strip():
+            reasons.append("art_training_review_pending")
+        family=record.get("source_family")
+        if not isinstance(family,str) or not family.strip():
+            reasons.append("source_family_missing")
+        sample=None
+        try:
+            image=within(root,record["file"])
+            caption_path=within(root,record["caption_file"])
+            if sha(image)!=record.get("prepared_sha256") or sha(caption_path)!=record.get("caption_sha256"):
+                raise ValueError("Prepared image or caption changed since review")
+            with Image.open(image) as im:
+                if list(im.size)!=record.get("size") or min(im.size)<128:
+                    raise ValueError("Prepared image dimensions mismatch")
+            caption=caption_path.read_text(encoding="utf-8").strip()
+            if not caption:
+                raise ValueError("Caption empty")
+            sample={"file":record["file"],"caption":caption,"group":family,
+                    "source_family":family,"rights":record.get("rights"),
+                    "permission_note":record.get("permission_note"),"approved_for_training":True,
+                    "source_sha256":record.get("prepared_sha256"),"reviewer":record.get("reviewer"),
+                    "provenance":{"original_source_sha256":record.get("original_source_sha256"),
+                                  "sample_id":key}}
+            source_hash=record.get("original_source_sha256")
+            if not isinstance(source_hash,str) or len(source_hash)!=64 or any(c not in "0123456789abcdef" for c in source_hash):
+                raise ValueError("Original source hash missing or invalid")
+        except (KeyError, OSError, TypeError, ValueError) as exc:
+            reasons.append("invalid_staged_asset: "+str(exc))
+        if not reasons and sample is not None:
+            approved.append(sample)
+        results.append({"sample_id":key,"eligible":not reasons,"blockers":reasons})
+    groups={x["group"] for x in approved}
+    blockers=[]
+    if len(approved)<2:
+        blockers.append("at_least_two_approved_samples_required")
+    if len(groups)<2:
+        blockers.append("at_least_two_independent_source_families_required")
+    # Never emit a trainable manifest if deduplication or split checks fail.
+    if not blockers:
+        try:
+            plan_dataset(approved,root)
+        except ValueError as exc:
+            blockers.append(str(exc))
+    return {"sample_count":len(records),"eligible_sample_count":len(approved),
+            "independent_source_family_count":len(groups),"ready_for_training":not blockers,
+            "blockers":blockers,"reviews":results,
+            "training_manifest":approved if not blockers else [],
+            "note":"Original-art review only; no files uploaded or training performed."}
+
+
+if __name__=="__main__":
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument("records");p.add_argument("output")
+    a=p.parse_args()
+    path=Path(a.records).resolve()
+    report=readiness(json.loads(path.read_text(encoding="utf-8")),path.parent)
+    Path(a.output).write_text(json.dumps(report,indent=2,ensure_ascii=False)+"\n",encoding="utf-8")
