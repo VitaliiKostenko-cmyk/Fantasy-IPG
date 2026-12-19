@@ -54,6 +54,23 @@ def plus_manifest():
     spec["profiles"][0]["config"].update(ip_variant="plus", cache_identity_embeddings=True)
     return spec
 
+def detail_manifest():
+    """One matched Plus seed: isolate revised description from adapter/model changes."""
+    spec = plus_manifest()
+    spec["profiles"][0]["id"] = "geometry_plus_detail"
+    case = spec["cases"][0]
+    case["seeds"] = [42]
+    # Observed in run 50523857254: eyes rendered nearly black, braid and
+    # earrings omitted, angular details in place of floral gold embroidery.
+    # Put these priorities before other features in both CLIP encoders.
+    case["prompt"] = ("Adult elf woman, warm brown skin, open crimson eyes, gold braided headband, "
+                      "gold drop earrings, silver ponytail, closed purple jacket, floral gold embroidery, "
+                      "fingerless gloves, split skirt, dark leggings, violet boots, crisp cel shading")
+    case["options"]["negative_detail"] = ("black irises, closed eyes, pink skin, golden breastplate, "
+                                          "malformed fingers, noisy outlines, trailing ribbons")
+    return spec
+
+
 def cached_manifest(variant):
     if variant not in ("base","plus"):
         raise ValueError("Choose Base or Plus")
@@ -79,9 +96,12 @@ def main():
     p.add_argument("--refined", action="store_true")
     p.add_argument("--quality", action="store_true")
     p.add_argument("--plus", action="store_true")
+    p.add_argument("--detail", action="store_true", help="Matched single-seed Plus detail correction trial")
     p.add_argument("--cache-text", action="store_true", help="Explicit experimental cache for both text and reference")
     p.add_argument("--soft-budget-seconds", type=float, default=None, help="Keep completed candidates before CI timeout")
     args = p.parse_args()
+    if args.detail and (not args.plus or args.cache_text):
+        p.error("--detail requires --plus and excludes --cache-text for controlled comparison")
     if args.cache_text and not (args.quality or args.plus):
         p.error("--cache-text requires --quality or --plus")
     verify_assets()
@@ -93,6 +113,8 @@ def main():
     if (args.quality or args.plus) and args.profile != "geometry":
         raise ValueError("Quality mode uses the reviewed geometry profile")
     spec = plus_manifest() if args.plus else quality_manifest() if args.quality else preview_manifest(args.profile, refined=args.refined)
+    if args.detail:
+        spec = detail_manifest()
     if args.cache_text:
         spec = cached_manifest("plus" if args.plus else "base")
     manifest = ROOT / "ci-reference-manifest.json"
@@ -112,8 +134,11 @@ def main():
         cfg = configs[row["profile"]]
         if scales["identity"] != cfg["ip_scale"] or scales["control"] != cfg["control_scale"]:
             raise RuntimeError("Reported conditioning scales do not match the requested profile")
-    if args.plus and (rows[0]["actual"]["ip_variant"] != "plus" or not rows[1]["actual"]["timing"]["identity_embeddings_reused"]):
-        raise RuntimeError("Plus variant or warm image-embedding cache was not observed")
+    if args.plus:
+        if any(r["actual"]["ip_variant"] != "plus" for r in rows):
+            raise RuntimeError("Plus variant was not observed")
+        if len(rows) > 1 and not rows[1]["actual"]["timing"]["identity_embeddings_reused"]:
+            raise RuntimeError("Warm image-embedding cache was not observed")
     if args.cache_text:
         for name in ("text_embeddings_reused","identity_embeddings_reused"):
             if rows[0]["actual"]["timing"][name] is not False or rows[1]["actual"]["timing"][name] is not True:

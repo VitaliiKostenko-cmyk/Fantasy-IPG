@@ -8,7 +8,7 @@ import unittest
 from PIL import Image
 
 from local_engine import EngineConfig, LocalEngine
-from reference_trial import quality_manifest, plus_manifest, cached_manifest
+from reference_trial import quality_manifest, plus_manifest, cached_manifest, detail_manifest
 from graphics_benchmark import run_manifest
 from unittest.mock import patch
 from reference_stability import report
@@ -80,6 +80,17 @@ class StabilityTests(unittest.TestCase):
         self.assertIsNone(e.last_run["timing"]["text_embeddings_reused"])
         self.assertEqual(len(f.encodes),0)
         self.assertIn("prompt",f.calls[-1])
+
+    def test_detail_trial_is_matched_plus_seed(self):
+        base, detail=plus_manifest(), detail_manifest()
+        self.assertEqual(base["profiles"][0]["config"],detail["profiles"][0]["config"])
+        a,b=base["cases"][0],detail["cases"][0]
+        self.assertEqual(b["seeds"],[42])
+        self.assertEqual({k:v for k,v in a["options"].items() if k!="negative_detail"},
+                         {k:v for k,v in b["options"].items() if k!="negative_detail"})
+        for text in ("open crimson eyes","gold braided headband","gold drop earrings","floral gold embroidery"):
+            self.assertIn(text,b["prompt"])
+        self.assertIn("black irises",b["options"]["negative_detail"])
 
     def test_cached_trial_is_opt_in(self):
         for variant, original in (("base",quality_manifest()),("plus",plus_manifest())):

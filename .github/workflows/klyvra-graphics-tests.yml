@@ -144,7 +144,7 @@ jobs:
           if-no-files-found: warn
 
   sdxl-reference-quality:
-    if: contains(github.event.head_commit.message, '[sdxl-reference-quality]') || contains(github.event.head_commit.message, '[sdxl-reference-plus]')
+    if: contains(github.event.head_commit.message, '[sdxl-reference-quality]') || contains(github.event.head_commit.message, '[sdxl-reference-plus]') || contains(github.event.head_commit.message, '[sdxl-reference-detail]')
     runs-on: ubuntu-latest
     timeout-minutes: 55
     defaults:
@@ -159,10 +159,11 @@ jobs:
         run: |
           python -m pip install --no-cache-dir torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
           python -m pip install --no-cache-dir diffusers==0.32.2 transformers==4.49.0 accelerate==1.4.0 peft==0.14.0 "Pillow>=10,<13" "safetensors>=0.4" psutil
-      - name: Generate two higher-detail seeds on the same SDXL pipeline
+      - name: Generate selected higher-detail SDXL reference trial
         timeout-minutes: 45
         env:
           PLUS: ${{ contains(github.event.head_commit.message, '[sdxl-reference-plus]') }}
+          DETAIL: ${{ contains(github.event.head_commit.message, '[sdxl-reference-detail]') }}
           CACHE_TEXT: ${{ contains(github.event.head_commit.message, '[sdxl-cache-text]') }}
           PYTHONUNBUFFERED: '1'
           OMP_NUM_THREADS: '4'
@@ -170,7 +171,9 @@ jobs:
         run: |
           args=(--soft-budget-seconds 2400)
           if [[ "$CACHE_TEXT" == "true" ]]; then args+=(--cache-text); fi
-          if [[ "$PLUS" == "true" ]]; then
+          if [[ "$DETAIL" == "true" ]]; then
+            python reference_trial.py geometry --plus --detail "${args[@]}"
+          elif [[ "$PLUS" == "true" ]]; then
             python reference_trial.py geometry --plus "${args[@]}"
           else
             python reference_trial.py geometry --quality "${args[@]}"
