@@ -60,7 +60,8 @@ def _load(reference, control, manifest, variant, legacy_proof=None):
         observed = actual.get("ip_variant", "base")
         configured = config.pop("ip_variant", "base")
         cache = config.pop("cache_identity_embeddings", False)
-        if observed != variant or configured != variant or type(cache) is not bool:
+        text_cache = config.pop("cache_text_embeddings", False)
+        if observed != variant or configured != variant or type(cache) is not bool or type(text_cache) is not bool:
             raise ValueError(f"Wrong adapter variant/cache config: {key}")
         if variant == "plus" and not cache:
             raise ValueError("Expected Plus embedding cache")
@@ -85,7 +86,8 @@ def _load(reference, control, manifest, variant, legacy_proof=None):
                     "assets": expected_assets, "purpose": row["purpose"]}
         timing = {k: actual.get("timing", {}).get(k) for k in
                   ("pipeline_reused", "load_seconds", "inference_seconds",
-                   "identity_embeddings_reused", "identity_embedding_seconds")}
+                   "identity_embeddings_reused", "identity_embedding_seconds",
+                   "text_embeddings_reused", "text_embedding_seconds")}
         matches[key] = (settings, candidate, path, timing, asset_evidence)
     if not matches:
         raise ValueError(f"No {variant} candidates")

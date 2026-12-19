@@ -40,6 +40,9 @@ class DiffusersContract(unittest.TestCase):
                             self.assertTrue(callable(getattr(cls, method, None)), method)
                         if family == "sdxl" and mode == "text":
                             self.assertIn("ip_adapter_image_embeds", params)
+                            self.assertTrue({"prompt_embeds","negative_prompt_embeds","pooled_prompt_embeds","negative_pooled_prompt_embeds"} <= set(params))
+                            prompt_params = inspect.signature(cls.encode_prompt).parameters
+                            self.assertTrue({"prompt","prompt_2","negative_prompt","negative_prompt_2","device","num_images_per_prompt","do_classifier_free_guidance"} <= set(prompt_params))
                             embed_params = inspect.signature(cls.prepare_ip_adapter_image_embeds).parameters
                             self.assertTrue({"ip_adapter_image","ip_adapter_image_embeds","device","num_images_per_prompt","do_classifier_free_guidance"} <= set(embed_params))
         for subfolder, weight in IP_WEIGHTS.values():

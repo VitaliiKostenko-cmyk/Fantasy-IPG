@@ -129,9 +129,9 @@ jobs:
           REFINED: ${{ contains(github.event.head_commit.message, '[sdxl-reference-refined]') }}
         run: |
           if [[ "$REFINED" == "true" ]]; then
-            python reference_trial.py "$PROFILE" --refined
+            python reference_trial.py "$PROFILE" --refined --soft-budget-seconds 2400
           else
-            python reference_trial.py "$PROFILE"
+            python reference_trial.py "$PROFILE" --soft-budget-seconds 2400
           fi
       - uses: actions/upload-artifact@v4
         if: always()
@@ -163,14 +163,17 @@ jobs:
         timeout-minutes: 45
         env:
           PLUS: ${{ contains(github.event.head_commit.message, '[sdxl-reference-plus]') }}
+          CACHE_TEXT: ${{ contains(github.event.head_commit.message, '[sdxl-cache-text]') }}
           PYTHONUNBUFFERED: '1'
           OMP_NUM_THREADS: '4'
           MKL_NUM_THREADS: '4'
         run: |
+          args=(--soft-budget-seconds 2400)
+          if [[ "$CACHE_TEXT" == "true" ]]; then args+=(--cache-text); fi
           if [[ "$PLUS" == "true" ]]; then
-            python reference_trial.py geometry --plus
+            python reference_trial.py geometry --plus "${args[@]}"
           else
-            python reference_trial.py geometry --quality
+            python reference_trial.py geometry --quality "${args[@]}"
           fi
       - uses: actions/upload-artifact@v4
         if: always()

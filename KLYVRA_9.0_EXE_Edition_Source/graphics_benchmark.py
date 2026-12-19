@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 import traceback
 from time import perf_counter
+from math import isfinite
 from datetime import datetime, timezone
 from PIL import Image, ImageDraw, ImageOps
 from local_engine import EngineConfig, LocalEngine, open_image, flatten
@@ -77,7 +78,14 @@ def candidate_gate(image):
             "approved_for_training": False, "approved_for_game": False}
 
 
-def run_manifest(manifest_path, output, factory=LocalEngine, status=print):
+class BenchmarkDeadline(TimeoutError):
+    """Soft generation budget exceeded; keep earlier complete candidates."""
+
+
+def run_manifest(manifest_path, output, factory=LocalEngine, status=print, *, max_seconds=None):
+    if max_seconds is not None and (type(max_seconds) not in (int,float) or not isfinite(max_seconds) or max_seconds <= 0):
+        raise ValueError("max_seconds must be a positive finite number")
+    deadline = perf_counter() + max_seconds if max_seconds is not None else None
     path = Path(manifest_path).resolve()
     spec = json.loads(path.read_text(encoding="utf-8"))
     purpose=spec.get("purpose","art_candidate")
@@ -151,9 +159,12 @@ def run_manifest(manifest_path, output, factory=LocalEngine, status=print):
                          "review":{k:None for k in RUBRIC},
                          "requested_postprocess":{"matte":matte,"layout":layout}}
                     def report(message):
+                        if deadline is not None and perf_counter() >= deadline:
+                            raise BenchmarkDeadline("Soft benchmark deadline; earlier candidates retained")
                         progress_record("generating",profile=profile,case=case,seed=seed,
                                         message=str(message),seconds=round(perf_counter()-start,3))
                         status(message)
+                    expired=False
                     try:
                         report("Starting candidate")
                         im=engine.render(prompt,report,seed=seed,**opts)
@@ -190,11 +201,17 @@ def run_manifest(manifest_path, output, factory=LocalEngine, status=print):
                                 except (ValueError,OSError) as exc:
                                     row["layout_error"]=str(exc)
                     except Exception as exc:
+                        expired=isinstance(exc,BenchmarkDeadline)
                         row["seconds"]=round(perf_counter()-start,3)
                         row["error"]=f"{type(exc).__name__}: {exc}"
                         row["traceback"]=traceback.format_exc(limit=12)
                     results.append(row)
                     checkpoint()
+                    if expired:
+                        contact_sheet(results,folder)
+                        progress_record("deadline_exceeded",success=sum("image" in r for r in results),
+                                        errors=sum("error" in r for r in results))
+                        return results
     finally:
         if engine is not None:
             engine.close()

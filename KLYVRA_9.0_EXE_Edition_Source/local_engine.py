@@ -108,12 +108,15 @@ class EngineConfig:
     control_scale: float = 0.75
     ip_variant: str = "base"
     cache_identity_embeddings: bool = False
+    cache_text_embeddings: bool = False
 
     def __post_init__(self):
         if self.ip_variant not in ("base", "plus") or (self.ip_variant == "plus" and self.family != "sdxl"):
             raise ValueError("IP-Adapter Plus is supported only for SDXL")
         if type(self.cache_identity_embeddings) is not bool:
             raise ValueError("cache_identity_embeddings must be boolean")
+        if type(self.cache_text_embeddings) is not bool:
+            raise ValueError("cache_text_embeddings must be boolean")
         if self.scheduler not in ("default","dpmpp_2m_karras"):
             raise ValueError("Unsupported diffusion scheduler")
         if self.model_variant not in ("","fp16"):
@@ -148,6 +151,7 @@ class EngineConfig:
             scheduler=os.environ.get("KLYVRA_GRAPHICS_SCHEDULER","default"),
             ip_variant=os.environ.get("KLYVRA_GRAPHICS_IP_VARIANT","base"),
             cache_identity_embeddings=os.environ.get("KLYVRA_GRAPHICS_CACHE_IDENTITY","0") == "1",
+            cache_text_embeddings=os.environ.get("KLYVRA_GRAPHICS_CACHE_TEXT","0") == "1",
         )
 
 
@@ -247,6 +251,7 @@ class LocalEngine:
         self.pipe = None
         self._key = None
         self._identity_cache = None
+        self._text_cache = None
         self._cuda_disabled = False
         self.vram = 0
         self.lock = RLock()
@@ -282,6 +287,7 @@ class LocalEngine:
         pipe = self.pipe
         self.pipe, self._key = None, None
         self._identity_cache = None
+        self._text_cache = None
         if pipe is not None:
             try:
                 if hasattr(pipe, "remove_all_hooks"):
@@ -396,6 +402,37 @@ class LocalEngine:
             self._identity_cache = (key, embeds)
         del kwargs["ip_adapter_image"]
         kwargs["ip_adapter_image_embeds"] = embeds
+        return reused, round(perf_counter()-start, 3)
+
+    def _cached_text(self, pipe, kwargs, policy, mode):
+        """Cache one complete SDXL conditioning tuple on a resident pipeline.
+
+        The cache key includes the *actual* bounded dual prompts and CFG mode.
+        No tensors are persisted or shared across pipelines/offloaded models.
+        """
+        if (not self.config.cache_text_embeddings or self.config.family != "sdxl" or mode != "text"
+                or policy not in ("cpu", "cuda") or not callable(getattr(pipe, "encode_prompt", None))
+                or getattr(pipe, "tokenizer_2", None) is None):
+            return None, None
+        names = ("prompt", "prompt_2", "negative_prompt", "negative_prompt_2")
+        texts = {k: kwargs.get(k) for k in names}
+        cfg = kwargs["guidance_scale"] > 1 and getattr(getattr(getattr(pipe, "unet", None), "config", None), "time_cond_proj_dim", None) is None
+        key = (policy, cfg, tuple(texts.values()))
+        start = perf_counter()
+        reused = self._text_cache is not None and self._text_cache[0] == key
+        if reused:
+            embeds = self._text_cache[1]
+        else:
+            with self.torch().inference_mode():
+                embeds = pipe.encode_prompt(**texts, device=policy, num_images_per_prompt=1,
+                                            do_classifier_free_guidance=cfg)
+            if not isinstance(embeds, (tuple, list)) or len(embeds) != 4:
+                raise RuntimeError("Unexpected SDXL text encoder result")
+            self._text_cache = (key, embeds)
+        for name in names:
+            kwargs.pop(name, None)
+        kwargs.update(zip(("prompt_embeds", "negative_prompt_embeds", "pooled_prompt_embeds",
+                           "negative_pooled_prompt_embeds"), embeds))
         return reused, round(perf_counter()-start, 3)
 
     def _initial_policy(self, diag, heavy=False):
@@ -520,8 +557,12 @@ class LocalEngine:
                     pipe = self._pipeline(mode, guide is not None, ident is not None, policy, status)
                     load_seconds=perf_counter()-load_start
                     kwargs.update(bounded_prompts(pipe,prompt,sprite,single_character,negative_detail))
+                    # Keep the actual conditioning strings for reproducible audit, even when
+                    # the pipeline is called with embeddings instead of text.
+                    conditioning = {k: kwargs[k] for k in ("prompt","prompt_2","negative_prompt","negative_prompt_2","guidance_scale") if k in kwargs}
                     inference_start=perf_counter()
                     identity_reused, identity_seconds = self._cached_identity(pipe, kwargs, policy, mode)
+                    text_reused, text_seconds = self._cached_text(pipe, kwargs, policy, mode)
                     out = pipe(**kwargs).images[0]
                     inference_seconds=perf_counter()-inference_start
                 except Exception as exc:
@@ -548,12 +589,13 @@ class LocalEngine:
                                      ip_variant=self.config.ip_variant if ident is not None else None,
                                      timing={"pipeline_reused":cache_hit, "load_seconds":round(load_seconds,3),
                                              "identity_embeddings_reused":identity_reused, "identity_embedding_seconds":identity_seconds,
+                                             "text_embeddings_reused":text_reused, "text_embedding_seconds":text_seconds,
                                              "inference_seconds":round(inference_seconds,3),
                                              "post_last_callback_seconds":round(max(0,inference_seconds-trace[-1]["elapsed_seconds"]),3) if trace else None},
                                      denoising_trace=trace,
                                      scheduler_class=type(getattr(pipe,"scheduler",None)).__name__,
                                      dtype=self.config.cpu_dtype if policy == "cpu" else "float16",
-                                     conditioning={k: kwargs[k] for k in ("prompt","prompt_2","negative_prompt","negative_prompt_2","guidance_scale") if k in kwargs})
+                                     conditioning=conditioning)
                 if out.size != size:
                     raise RuntimeError(f"Unexpected pipeline output size: {out.size}, expected {size}")
                 if src is None:

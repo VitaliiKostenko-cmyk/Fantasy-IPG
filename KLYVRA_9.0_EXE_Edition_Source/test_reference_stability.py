@@ -8,7 +8,9 @@ import unittest
 from PIL import Image
 
 from local_engine import EngineConfig, LocalEngine
-from reference_trial import quality_manifest, plus_manifest
+from reference_trial import quality_manifest, plus_manifest, cached_manifest
+from graphics_benchmark import run_manifest
+from unittest.mock import patch
 from reference_stability import report
 from lora_dataset import plan_dataset
 from test_graphics_generation import Factory, FakeCuda, FakeGenerator
@@ -25,7 +27,90 @@ class EmbedFactory(Factory):
         run.prepare_ip_adapter_image_embeds=prepare_ip_adapter_image_embeds
         return run
 
+class TextFactory(Factory):
+    def __init__(self):
+        super().__init__()
+        self.encodes=[]
+    def __call__(self,*args):
+        run=super().__call__(*args)
+        class Tok:
+            model_max_length=77
+            def num_special_tokens_to_add(self,pair=False): return 2
+            def encode(self,text,add_special_tokens=False): return text.split()
+            def decode(self,ids,skip_special_tokens=True): return " ".join(ids)
+        run.tokenizer=run.tokenizer_2=Tok()
+        def encode_prompt(**kwargs):
+            self.encodes.append(kwargs)
+            return tuple(object() for _ in range(4))
+        run.encode_prompt=encode_prompt
+        return run
+
 class StabilityTests(unittest.TestCase):
+    def test_text_cache_and_conditioning(self):
+        f=TextFactory()
+        fake=SimpleNamespace(cuda=FakeCuda(0),Generator=FakeGenerator,inference_mode=nullcontext)
+        e=LocalEngine(EngineConfig(cache_text_embeddings=True),fake,f)
+        opts=dict(size=(64,64),steps=2)
+        e.render("elf",seed=1,**opts)
+        self.assertFalse(e.last_run["timing"]["text_embeddings_reused"])
+        conditioning=e.last_run["conditioning"]
+        e.render("elf",seed=2,**opts)
+        self.assertTrue(e.last_run["timing"]["text_embeddings_reused"])
+        self.assertEqual(conditioning,e.last_run["conditioning"])
+        self.assertIs(f.calls[0]["prompt_embeds"],f.calls[1]["prompt_embeds"])
+        self.assertNotIn("prompt",f.calls[-1])
+        self.assertEqual(len(f.encodes),1)
+        e.render("elf",seed=3,guidance_scale=1,**opts)
+        self.assertEqual(len(f.encodes),2)
+        self.assertFalse(f.encodes[-1]["do_classifier_free_guidance"])
+        e.render("elf",seed=4,guidance_scale=1,negative_detail="brown boots",**opts)
+        self.assertEqual(len(f.encodes),3)
+        e.close()
+        e.render("elf",seed=5,guidance_scale=1,negative_detail="brown boots",**opts)
+        self.assertEqual(len(f.encodes),4)
+        self.assertFalse(e.last_run["timing"]["text_embeddings_reused"])
+        with self.assertRaises(ValueError):
+            EngineConfig(cache_text_embeddings="true")
+
+    def test_text_cache_offload_excluded(self):
+        f=TextFactory()
+        fake=SimpleNamespace(cuda=FakeCuda(8),Generator=FakeGenerator,inference_mode=nullcontext)
+        e=LocalEngine(EngineConfig(cache_text_embeddings=True),fake,f)
+        e.render("elf",size=(64,64),steps=2)
+        self.assertIsNone(e.last_run["timing"]["text_embeddings_reused"])
+        self.assertEqual(len(f.encodes),0)
+        self.assertIn("prompt",f.calls[-1])
+
+    def test_cached_trial_is_opt_in(self):
+        for variant, original in (("base",quality_manifest()),("plus",plus_manifest())):
+            spec=cached_manifest(variant)
+            self.assertEqual(spec["cases"],original["cases"])
+            self.assertTrue(spec["profiles"][0]["config"]["cache_text_embeddings"])
+            self.assertTrue(spec["profiles"][0]["config"]["cache_identity_embeddings"])
+            self.assertNotIn("cache_text_embeddings",original["profiles"][0]["config"])
+
+    def test_soft_deadline_preserves_first_candidate(self):
+        with TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            spec={"profiles":[{"id":"test"}],"cases":[{"id":"elf","prompt":"elf","seeds":[1,2,3],
+                          "options":{"size":[64,64],"steps":2}}]}
+            p=root/"manifest.json"; p.write_text(json.dumps(spec))
+            f=Factory()
+            clock=[0]
+            def tick(): return clock[0]
+            def status(message):
+                if message.startswith("Генерація:"):
+                    clock[0]+=5
+            fake=SimpleNamespace(cuda=FakeCuda(0),Generator=FakeGenerator,inference_mode=nullcontext)
+            with patch("graphics_benchmark.perf_counter",side_effect=tick):
+                rows=run_manifest(p,root/"out",factory=lambda c:LocalEngine(c,fake,f),status=status,max_seconds=5)
+            self.assertEqual(len(rows),2)
+            self.assertIn("image",rows[0])
+            self.assertIn("BenchmarkDeadline",rows[1]["error"])
+            self.assertTrue((root/"out"/rows[0]["image"]).exists())
+            self.assertTrue((root/"out"/"comparison.png").exists())
+            self.assertEqual(json.loads((root/"out"/"progress.json").read_text())["state"],"deadline_exceeded")
+
     def test_plus_is_explicit_and_settings_unchanged(self):
         base, plus = quality_manifest(), plus_manifest()
         self.assertEqual(base["cases"],plus["cases"])

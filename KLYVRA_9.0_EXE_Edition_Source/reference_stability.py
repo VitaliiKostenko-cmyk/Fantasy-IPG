@@ -34,7 +34,8 @@ def _path(root, name):
 def _timing(row):
     t = row["actual"].get("timing", {})
     return {k: t.get(k) for k in ("pipeline_reused","load_seconds","inference_seconds",
-                                  "identity_embeddings_reused","identity_embedding_seconds")}
+                                  "identity_embeddings_reused","identity_embedding_seconds",
+                                  "text_embeddings_reused","text_embedding_seconds")}
 
 def _finite_seconds(x):
     return type(x) in (int, float) and isfinite(x) and x >= 0
@@ -75,7 +76,9 @@ def report(reference, manifest):
             timing.append({"seeds":p["seeds"],"load_seconds_saved":round(a["load_seconds"]-b["load_seconds"],3),
                            "first_inference_seconds":a["inference_seconds"],"second_inference_seconds":b["inference_seconds"],
                            "identity_embeddings_reused":b["identity_embeddings_reused"],
-                           "first_embedding_seconds":a["identity_embedding_seconds"],"second_embedding_seconds":b["identity_embedding_seconds"]})
+                           "first_embedding_seconds":a["identity_embedding_seconds"],"second_embedding_seconds":b["identity_embedding_seconds"],
+                           "text_embeddings_reused":b["text_embeddings_reused"],
+                           "first_text_embedding_seconds":a["text_embedding_seconds"],"second_text_embedding_seconds":b["text_embedding_seconds"]})
     return {"reference_sha256":hashlib.sha256(Path(reference).read_bytes()).hexdigest(),
             "candidate_count":len(rows),"usable_count":len(good),"same_settings_distinct_seed_pairs":len(stable),
             "pairwise_reports":pair_reports,"same_settings_timing":timing,

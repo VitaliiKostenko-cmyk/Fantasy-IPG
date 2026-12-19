@@ -3,6 +3,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+from dataclasses import replace
 import tempfile
 import unittest
 from PIL import Image
@@ -79,6 +80,16 @@ class ActualDiffusion(unittest.TestCase):
                 self.assertTrue(all(x["latent_abs_max"] is not None for x in engine.last_run["denoising_trace"]))
                 again=engine.render("a",sprite=False,size=(64,64),steps=2,seed=42)
                 self.assertEqual(result.tobytes(),again.tobytes())
+                # Cached embeddings must produce exactly the same bytes as uncached
+                # text at a fixed seed on actual (tiny synthetic) SDXL weights.
+                engine.config=replace(engine.config,cache_text_embeddings=True)
+                cached=engine.render("a",sprite=False,size=(64,64),steps=2,seed=42)
+                self.assertFalse(engine.last_run["timing"]["text_embeddings_reused"])
+                self.assertEqual(result.tobytes(),cached.tobytes())
+                warm=engine.render("a",sprite=False,size=(64,64),steps=2,seed=42)
+                self.assertTrue(engine.last_run["timing"]["text_embeddings_reused"])
+                self.assertEqual(cached.tobytes(),warm.tobytes())
+                self.assertEqual(engine.last_run["conditioning"]["prompt"],"a")
                 src=result.convert("RGBA")
                 mask=Image.new("L",src.size);mask.paste(255,(16,16,48,48))
                 edited=engine.render("a",reference=src,mask=mask,seed=1,strength=1.,size=(64,64),steps=2,sprite=False)
@@ -89,3 +100,4 @@ class ActualDiffusion(unittest.TestCase):
 
 
 if __name__=="__main__": unittest.main()
+

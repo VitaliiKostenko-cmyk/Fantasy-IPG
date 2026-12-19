@@ -54,6 +54,14 @@ def plus_manifest():
     spec["profiles"][0]["config"].update(ip_variant="plus", cache_identity_embeddings=True)
     return spec
 
+def cached_manifest(variant):
+    if variant not in ("base","plus"):
+        raise ValueError("Choose Base or Plus")
+    spec = plus_manifest() if variant == "plus" else quality_manifest()
+    spec["profiles"][0]["config"].update(cache_identity_embeddings=True,cache_text_embeddings=True)
+    return spec
+
+
 def verify_assets():
     with Image.open(ROOT / "reference_assets/approved.png") as im:
         if im.mode != "RGBA" or im.size != (1024, 1536):
@@ -71,7 +79,11 @@ def main():
     p.add_argument("--refined", action="store_true")
     p.add_argument("--quality", action="store_true")
     p.add_argument("--plus", action="store_true")
+    p.add_argument("--cache-text", action="store_true", help="Explicit experimental cache for both text and reference")
+    p.add_argument("--soft-budget-seconds", type=float, default=None, help="Keep completed candidates before CI timeout")
     args = p.parse_args()
+    if args.cache_text and not (args.quality or args.plus):
+        p.error("--cache-text requires --quality or --plus")
     verify_assets()
     report = probe()
     (ROOT / "ci-reference-preflight.json").write_text(json.dumps(report, indent=2))
@@ -81,24 +93,31 @@ def main():
     if (args.quality or args.plus) and args.profile != "geometry":
         raise ValueError("Quality mode uses the reviewed geometry profile")
     spec = plus_manifest() if args.plus else quality_manifest() if args.quality else preview_manifest(args.profile, refined=args.refined)
+    if args.cache_text:
+        spec = cached_manifest("plus" if args.plus else "base")
     manifest = ROOT / "ci-reference-manifest.json"
     manifest.write_text(json.dumps(spec, indent=2), encoding="utf-8")
-    rows = run_manifest(manifest, ROOT / "ci-reference")
+    rows = run_manifest(manifest, ROOT / "ci-reference", max_seconds=args.soft_budget_seconds)
     expected = len(spec["profiles"]) * sum(len(case.get("seeds", [42])) for case in spec["cases"])
+    # Publish review and stability evidence even for partial runs, before failing CI.
+    audit = inspect_results(ROOT / "reference_assets/approved.png", [ROOT / "ci-reference/results.json"])
+    (ROOT / "ci-reference/review_queue.json").write_text(json.dumps(audit, indent=2))
+    stability = stability_report(ROOT / "reference_assets/approved.png", ROOT / "ci-reference/results.json")
+    (ROOT / "ci-reference/stability.json").write_text(json.dumps(stability, indent=2))
     if len(rows) != expected or any("error" in row or "image" not in row for row in rows):
-        raise RuntimeError("Reference inference did not complete; inspect results.json")
+        raise RuntimeError("Reference inference did not complete; preserved completed candidates in results.json")
     configs = {p["id"]: p["config"] for p in spec["profiles"]}
     for row in rows:
         scales = row["actual"]["adapter_scales"]
         cfg = configs[row["profile"]]
         if scales["identity"] != cfg["ip_scale"] or scales["control"] != cfg["control_scale"]:
             raise RuntimeError("Reported conditioning scales do not match the requested profile")
-    audit = inspect_results(ROOT / "reference_assets/approved.png", [ROOT / "ci-reference/results.json"])
-    (ROOT / "ci-reference/review_queue.json").write_text(json.dumps(audit, indent=2))
-    stability = stability_report(ROOT / "reference_assets/approved.png", ROOT / "ci-reference/results.json")
-    (ROOT / "ci-reference/stability.json").write_text(json.dumps(stability, indent=2))
     if args.plus and (rows[0]["actual"]["ip_variant"] != "plus" or not rows[1]["actual"]["timing"]["identity_embeddings_reused"]):
         raise RuntimeError("Plus variant or warm image-embedding cache was not observed")
+    if args.cache_text:
+        for name in ("text_embeddings_reused","identity_embeddings_reused"):
+            if rows[0]["actual"]["timing"][name] is not False or rows[1]["actual"]["timing"][name] is not True:
+                raise RuntimeError(f"Expected cold/warm cache observation: {name}")
     if len(rows) > 1 and not all(row["actual"]["timing"]["pipeline_reused"] for row in rows[1:]):
         raise RuntimeError("Compatible second profile unexpectedly reloaded its pipeline")
 
