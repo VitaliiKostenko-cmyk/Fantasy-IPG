@@ -19,7 +19,8 @@ def inspect_results(reference, manifests):
             item = {"profile": row["profile"], "case": row["case"], "seed": row["seed"],
                     "reference_sha256": digest(reference), "generation": row.get("actual"),
                     "status": "rejected", "approved_for_training": False,
-                    "approved_for_game": False, "rights_confirmed": False, "review": row.get("review")}
+                    "approved_for_game": False, "rights_confirmed": False, "review": row.get("review"),
+                    "source_family": "reference:" + digest(reference)}
             try:
                 if row.get("purpose") != "art_candidate" or not row.get("matte") or row.get("error"):
                     raise ValueError("No usable art candidate")
@@ -42,6 +43,7 @@ def inspect_results(reference, manifests):
     eligible.sort(key=lambda r: r["reference_metrics"]["technical_reference_fit"], reverse=True)
     return {"reference_sha256": digest(reference), "candidates": rows,
             "technical_leader": eligible[0]["profile"] if eligible else None,
+            "technical_leader_seed": eligible[0]["seed"] if eligible else None,
             "ready_for_training": False, "training_count": 0,
             "note": "Technical leader only. All candidates require explicit art review and rights confirmation; no training."}
 

@@ -30,6 +30,21 @@ def preview_manifest(profile, *, refined=False):
             case["options"]["steps"] = 18
     return spec
 
+def quality_manifest():
+    """One selected profile, two distinct seeds, identical model/settings.
+    This is a bounded intermediate-resolution trial, not the final 1024x1536 output.
+    """
+    spec = preview_manifest("geometry", refined=True)
+    spec["profiles"][0]["config"].update(ip_scale=.90, control_scale=.95)
+    case = spec["cases"][0]
+    case["seeds"] = [137, 42]
+    case["prompt"] = ("Adult dark brown skinned elf, red eyes, detailed silver ponytail, gold braid, earrings, "
+                      "closed dark purple high collar jacket, small gold embroidery, purple gloves, "
+                      "split purple skirt, dark leggings, purple boots, two tone cel shading")
+    case["options"].update(size=[640,960], steps=24,
+        negative_detail="pink skin, magenta skin, golden breastplate, yellow boots, white chest panel, long trailing ribbons")
+    return spec
+
 def verify_assets():
     with Image.open(ROOT / "reference_assets/approved.png") as im:
         if im.mode != "RGBA" or im.size != (1024, 1536):
@@ -45,6 +60,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("profile", choices=(*PROFILES, "baseline,identity", "geometry,variation"))
     p.add_argument("--refined", action="store_true")
+    p.add_argument("--quality", action="store_true")
     args = p.parse_args()
     verify_assets()
     report = probe()
@@ -52,11 +68,14 @@ def main():
     print(json.dumps(report), flush=True)
     if report.get("error") or not report.get("native_bf16") or report["available_gib"] < 12:
         raise RuntimeError("Combined SDXL adapters require native BF16 and at least 12 GiB available RAM for this CPU trial")
-    spec = preview_manifest(args.profile, refined=args.refined)
+    if args.quality and args.profile != "geometry":
+        raise ValueError("Quality mode uses the reviewed geometry profile")
+    spec = quality_manifest() if args.quality else preview_manifest(args.profile, refined=args.refined)
     manifest = ROOT / "ci-reference-manifest.json"
     manifest.write_text(json.dumps(spec, indent=2), encoding="utf-8")
     rows = run_manifest(manifest, ROOT / "ci-reference")
-    if len(rows) != len(spec["profiles"]) or any("error" in row or "image" not in row for row in rows):
+    expected = len(spec["profiles"]) * sum(len(case.get("seeds", [42])) for case in spec["cases"])
+    if len(rows) != expected or any("error" in row or "image" not in row for row in rows):
         raise RuntimeError("Reference inference did not complete; inspect results.json")
     configs = {p["id"]: p["config"] for p in spec["profiles"]}
     for row in rows:
@@ -66,7 +85,7 @@ def main():
             raise RuntimeError("Reported conditioning scales do not match the requested profile")
     audit = inspect_results(ROOT / "reference_assets/approved.png", [ROOT / "ci-reference/results.json"])
     (ROOT / "ci-reference/review_queue.json").write_text(json.dumps(audit, indent=2))
-    if len(rows) > 1 and not rows[1]["actual"]["timing"]["pipeline_reused"]:
+    if len(rows) > 1 and not all(row["actual"]["timing"]["pipeline_reused"] for row in rows[1:]):
         raise RuntimeError("Compatible second profile unexpectedly reloaded its pipeline")
 
 

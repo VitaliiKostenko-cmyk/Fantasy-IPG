@@ -64,11 +64,13 @@ def fit_prompt(tokenizer, primary, secondary=""):
     return ""
 
 
-def bounded_prompts(pipe, prompt, sprite, single_character=False):
+def bounded_prompts(pipe, prompt, sprite, single_character=False, negative_detail=""):
     tok = getattr(pipe,"tokenizer",None)
     tok2 = getattr(pipe,"tokenizer_2",None)
     neg = NEGATIVE + (", " + SPRITE_NEGATIVE if sprite else "")
     framing = SINGLE_CHARACTER + ", " if single_character else ""
+    if negative_detail:
+        neg = negative_detail + ", " + neg
     if single_character:
         neg = SINGLE_NEGATIVE + ", " + neg
     args = {"prompt":fit_prompt(tok,framing+prompt,STYLE if sprite else ""),
@@ -79,7 +81,7 @@ def bounded_prompts(pipe, prompt, sprite, single_character=False):
         # otherwise the long generic style prefix can truncate clothing and eyes.
         args["prompt_2"] = fit_prompt(tok2,framing+prompt,STYLE) if single_character and sprite else (
             fit_prompt(tok2,STYLE,prompt) if sprite else fit_prompt(tok2,framing+prompt))
-        negative_style = (SINGLE_NEGATIVE+", " if single_character else "") + SPRITE_NEGATIVE
+        negative_style = (SINGLE_NEGATIVE+", " if single_character else "") + (negative_detail+", " if negative_detail else "") + SPRITE_NEGATIVE
         args["negative_prompt_2"] = fit_prompt(tok2,negative_style,NEGATIVE) if sprite else fit_prompt(tok2,neg)
     return args
 
@@ -372,7 +374,8 @@ class LocalEngine:
 
     def render(self, prompt, status=lambda s: None, *, reference=None, mask=None,
                control=None, identity=None, strength=.35, seed=None, sprite=True,
-               preserve_alpha=True, size=None, steps=None, guidance_scale=None, single_character=False):
+               preserve_alpha=True, size=None, steps=None, guidance_scale=None, single_character=False,
+               negative_detail=""):
         requested_size = tuple(size) if size is not None else None
         if requested_size is not None and (len(requested_size) != 2 or any(
                 type(n) is not int or not 64 <= n <= 1536 or n % 64 for n in requested_size)):
@@ -381,6 +384,8 @@ class LocalEngine:
             raise ValueError("Steps must be an integer between 1 and 100")
         if type(single_character) is not bool:
             raise ValueError("single_character must be a boolean")
+        if not isinstance(negative_detail, str) or len(negative_detail) > 500:
+            raise ValueError("negative_detail must be a string of up to 500 characters")
         if guidance_scale is not None and (type(guidance_scale) not in (int,float) or not 1 <= guidance_scale <= 15):
             raise ValueError("Guidance scale must be between 1 and 15")
         if not prompt.strip():
@@ -470,7 +475,7 @@ class LocalEngine:
                     cache_hit = self._key == (mode, guide is not None, ident is not None, policy, self.config)
                     pipe = self._pipeline(mode, guide is not None, ident is not None, policy, status)
                     load_seconds=perf_counter()-load_start
-                    kwargs.update(bounded_prompts(pipe,prompt,sprite,single_character))
+                    kwargs.update(bounded_prompts(pipe,prompt,sprite,single_character,negative_detail))
                     inference_start=perf_counter()
                     out = pipe(**kwargs).images[0]
                     inference_seconds=perf_counter()-inference_start

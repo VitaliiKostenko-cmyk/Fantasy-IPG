@@ -22,13 +22,21 @@ def plan_dataset(manifest, root, validation_fraction=.2, seed=42):
         raise ValueError("Validation fraction must be between 0 and 1")
     if not isinstance(manifest, list) or len(manifest) < 2:
         raise ValueError("At least two authorized samples required")
-    rows, hashes = [], set()
+    rows, hashes, lineage_groups = [], set(), {}
     for entry in manifest:
         if entry.get("rights") not in RIGHTS or not str(entry.get("permission_note", "")).strip():
             raise ValueError("Explicit rights and permission note required for each sample")
         group, caption = entry.get("group"), entry.get("caption")
         if not isinstance(group, str) or not group.strip() or not isinstance(caption, str) or not caption.strip():
             raise ValueError("Caption and group required")
+        lineage = entry.get("source_family")
+        if lineage is not None:
+            if not isinstance(lineage, str) or not lineage.strip():
+                raise ValueError("source_family must be a nonempty string")
+            # Alternate poses/crops and variants of one source must never leak across splits.
+            if lineage in lineage_groups and lineage_groups[lineage] != group:
+                raise ValueError("Related source_family must use one dataset group")
+            lineage_groups[lineage] = group
         p = within(root, entry["file"])
         if p.suffix.lower() not in {".png", ".jpg", ".jpeg", ".webp"}:
             raise ValueError("Only static image files allowed")
@@ -76,6 +84,7 @@ def prepare(manifest_path, output, validation_fraction=.2, seed=42, resolution=1
             metadata.append({"file_name": name, "text": entry["caption"]})
             audit.append({"file": name, "split": split, "group": entry["group"],
                           "rights": entry["rights"], "permission_note": entry["permission_note"],
+                          "source_family": entry.get("source_family"),
                           "pixel_sha256": digest,
                           "caption_sha256": hashlib.sha256(entry["caption"].encode("utf-8")).hexdigest(),
                           "review": {k: entry[k] for k in ("source_sha256","style_profile","reviewer","scores","art_scores","generation","provenance") if k in entry},
@@ -96,3 +105,4 @@ if __name__ == "__main__":
     p.add_argument("--validation-fraction",type=float,default=.2)
     a=p.parse_args()
     print(json.dumps(prepare(a.manifest,a.output,a.validation_fraction,a.seed,a.resolution)["counts"]))
+

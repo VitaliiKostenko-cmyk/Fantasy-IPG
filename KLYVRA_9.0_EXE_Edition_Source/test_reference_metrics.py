@@ -9,7 +9,8 @@ from local_engine import EngineConfig
 from reference_metrics import compare_reference
 from reference_review import inspect_results
 from graphics_benchmark import run_manifest
-from reference_trial import preview_manifest
+from reference_trial import preview_manifest, quality_manifest
+from lora_dataset import plan_dataset
 from test_graphics_generation import Factory, engine
 
 def sprite(color, box=(20, 10, 44, 86)):
@@ -77,6 +78,42 @@ class ReferenceMetricsTests(unittest.TestCase):
         self.assertTrue(spec["reuse_scales"])
         self.assertIn("gold braid", spec["cases"][0]["prompt"])
         self.assertEqual(spec["cases"][0]["options"]["steps"],18)
+    def test_quality_manifest_and_negative_conditioning(self):
+        spec = quality_manifest()
+        case = spec["cases"][0]
+        self.assertEqual(case["options"]["size"], [640,960])
+        self.assertEqual(case["options"]["steps"], 24)
+        self.assertEqual(case["seeds"], [137,42])
+        self.assertEqual(spec["profiles"][0]["config"]["control_scale"], .95)
+        f=ScaleFactory(); e=engine(f)
+        e.render("elf", size=(64,64), steps=2, single_character=True,
+                 negative_detail=case["options"]["negative_detail"])
+        neg=f.calls[-1]["negative_prompt"]
+        self.assertIn("golden breastplate", neg)
+        self.assertIn("pink skin", neg)
+        self.assertIn("multiple characters", neg)
+        self.assertLess(neg.index("golden breastplate"), neg.index("blurry"))
+        with self.assertRaises(ValueError):
+            e.render("elf", negative_detail=7)
+    def test_registered_bands_localize_palette_change(self):
+        a=sprite("purple"); b=a.copy()
+        b.paste("yellow", (20,61,44,86))
+        r=compare_reference(a,b)["registered_vertical_palette_bands"]
+        self.assertEqual(r["upper"], 1)
+        self.assertEqual(r["middle"], 1)
+        self.assertLess(r["lower"], .1)
+    def test_lora_related_source_family_cannot_split(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            for name,color in (("a","purple"),("b","red")):
+                Image.new("RGB",(128,192),color).save(root/(name+".png"))
+            rows=[{"file":n+".png","group":n,"source_family":"same_source","caption":"adult elf",
+                   "rights":"owned","permission_note":"example test"} for n in ("a","b")]
+            with self.assertRaisesRegex(ValueError,"one dataset group"):
+                plan_dataset(rows,root)
+            rows[1]["source_family"]="different_source"
+            self.assertEqual(len(plan_dataset(rows,root)),2)
+
     def test_review_queue_hash_gate_and_no_approval(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp); img=root/"a.png"; sprite("purple").save(img)
