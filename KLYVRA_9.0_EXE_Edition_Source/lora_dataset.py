@@ -24,6 +24,8 @@ def plan_dataset(manifest, root, validation_fraction=.2, seed=42):
         raise ValueError("At least two authorized samples required")
     rows, hashes, lineage_groups = [], set(), {}
     for entry in manifest:
+        if "approved_for_training" in entry and entry["approved_for_training"] is not True:
+            raise ValueError("Pending or rejected candidate is not authorized for training")
         if entry.get("rights") not in RIGHTS or not str(entry.get("permission_note", "")).strip():
             raise ValueError("Explicit rights and permission note required for each sample")
         group, caption = entry.get("group"), entry.get("caption")

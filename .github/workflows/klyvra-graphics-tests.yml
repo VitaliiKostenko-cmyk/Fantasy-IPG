@@ -27,7 +27,7 @@ jobs:
       - name: Test graphics tools, APIs and actual tiny SDXL denoising
         env:
           KLYVRA_REQUIRE_DIFFUSERS: '1'
-        run: python -m unittest -v test_graphics_generation test_diffusers_contract test_sprite_tools test_real_diffusion test_pose_training test_reference_trial test_reference_metrics
+        run: python -m unittest -v test_graphics_generation test_diffusers_contract test_sprite_tools test_real_diffusion test_pose_training test_reference_trial test_reference_metrics test_reference_stability
   pretrained-smoke:
     if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[pretrained]')
     runs-on: ubuntu-latest
@@ -120,6 +120,7 @@ jobs:
           python -m pip install --no-cache-dir torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
           python -m pip install --no-cache-dir diffusers==0.32.2 transformers==4.49.0 accelerate==1.4.0 peft==0.14.0 "Pillow>=10,<13" "safetensors>=0.4" psutil
       - name: Run real SDXL reference profile
+        timeout-minutes: 45
         env:
           PYTHONUNBUFFERED: '1'
           OMP_NUM_THREADS: '4'
@@ -143,7 +144,7 @@ jobs:
           if-no-files-found: warn
 
   sdxl-reference-quality:
-    if: contains(github.event.head_commit.message, '[sdxl-reference-quality]')
+    if: contains(github.event.head_commit.message, '[sdxl-reference-quality]') || contains(github.event.head_commit.message, '[sdxl-reference-plus]')
     runs-on: ubuntu-latest
     timeout-minutes: 55
     defaults:
@@ -159,11 +160,18 @@ jobs:
           python -m pip install --no-cache-dir torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
           python -m pip install --no-cache-dir diffusers==0.32.2 transformers==4.49.0 accelerate==1.4.0 peft==0.14.0 "Pillow>=10,<13" "safetensors>=0.4" psutil
       - name: Generate two higher-detail seeds on the same SDXL pipeline
+        timeout-minutes: 45
         env:
+          PLUS: ${{ contains(github.event.head_commit.message, '[sdxl-reference-plus]') }}
           PYTHONUNBUFFERED: '1'
           OMP_NUM_THREADS: '4'
           MKL_NUM_THREADS: '4'
-        run: python reference_trial.py geometry --quality
+        run: |
+          if [[ "$PLUS" == "true" ]]; then
+            python reference_trial.py geometry --plus
+          else
+            python reference_trial.py geometry --quality
+          fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:

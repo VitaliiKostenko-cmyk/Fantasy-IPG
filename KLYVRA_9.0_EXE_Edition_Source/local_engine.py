@@ -1,6 +1,7 @@
 """Lazy, single-pipeline local sprite generation (Diffusers 0.32.2)."""
 from dataclasses import dataclass, replace
 import gc
+import hashlib
 from math import isfinite
 from time import perf_counter
 import os
@@ -15,6 +16,8 @@ MODELS = {
     "sdxl": "stabilityai/stable-diffusion-xl-base-1.0",
     "sd15": "stable-diffusion-v1-5/stable-diffusion-v1-5",
 }
+IP_PLUS_WEIGHT = "ip-adapter-plus_sdxl_vit-h.safetensors"
+IP_PLUS_ENCODER = "models/image_encoder"
 CONTROL_MODELS = {
     "sdxl": "diffusers/controlnet-canny-sdxl-1.0",
     "sd15": "lllyasviel/control_v11p_sd15_canny",
@@ -103,8 +106,14 @@ class EngineConfig:
     model_variant: str = ""
     scheduler: str = "default"
     control_scale: float = 0.75
+    ip_variant: str = "base"
+    cache_identity_embeddings: bool = False
 
     def __post_init__(self):
+        if self.ip_variant not in ("base", "plus") or (self.ip_variant == "plus" and self.family != "sdxl"):
+            raise ValueError("IP-Adapter Plus is supported only for SDXL")
+        if type(self.cache_identity_embeddings) is not bool:
+            raise ValueError("cache_identity_embeddings must be boolean")
         if self.scheduler not in ("default","dpmpp_2m_karras"):
             raise ValueError("Unsupported diffusion scheduler")
         if self.model_variant not in ("","fp16"):
@@ -137,6 +146,8 @@ class EngineConfig:
             cpu_dtype=os.environ.get("KLYVRA_GRAPHICS_CPU_DTYPE","float32"),
             model_variant=os.environ.get("KLYVRA_GRAPHICS_VARIANT",""),
             scheduler=os.environ.get("KLYVRA_GRAPHICS_SCHEDULER","default"),
+            ip_variant=os.environ.get("KLYVRA_GRAPHICS_IP_VARIANT","base"),
+            cache_identity_embeddings=os.environ.get("KLYVRA_GRAPHICS_CACHE_IDENTITY","0") == "1",
         )
 
 
@@ -235,6 +246,7 @@ class LocalEngine:
         self._factory = pipeline_factory or self._build
         self.pipe = None
         self._key = None
+        self._identity_cache = None
         self._cuda_disabled = False
         self.vram = 0
         self.lock = RLock()
@@ -269,6 +281,7 @@ class LocalEngine:
     def _clear(self):
         pipe = self.pipe
         self.pipe, self._key = None, None
+        self._identity_cache = None
         if pipe is not None:
             try:
                 if hasattr(pipe, "remove_all_hooks"):
@@ -296,6 +309,12 @@ class LocalEngine:
         if controlled:
             kw["controlnet"] = d.ControlNetModel.from_pretrained(
                 cfg.control_model or CONTROL_MODELS[cfg.family], **kw)
+        if ip and cfg.ip_variant == "plus":
+            # Plus SDXL weights require ViT-H, not the base IP-Adapter's encoder.
+            from transformers import CLIPVisionModelWithProjection
+            kw["image_encoder"] = CLIPVisionModelWithProjection.from_pretrained(
+                "h94/IP-Adapter", subfolder=IP_PLUS_ENCODER,
+                torch_dtype=dtype, local_files_only=cfg.offline)
         if cfg.model_variant:
             kw["variant"] = cfg.model_variant
         elif cfg.family == "sdxl" and not cfg.model and (policy != "cpu" or cfg.cpu_dtype == "bfloat16"):
@@ -309,6 +328,8 @@ class LocalEngine:
             pipe.set_adapters(["sprite"], adapter_weights=[cfg.lora_scale])
         if ip:
             subfolder, weight = IP_WEIGHTS[cfg.family]
+            if cfg.ip_variant == "plus":
+                weight = IP_PLUS_WEIGHT
             pipe.load_ip_adapter("h94/IP-Adapter", subfolder=subfolder, weight_name=weight,
                                  local_files_only=cfg.offline)
             pipe.set_ip_adapter_scale(cfg.ip_scale)
@@ -353,6 +374,29 @@ class LocalEngine:
                     self._key = (mode, controlled, ip, policy, config)
             self.config = config
             return True
+
+    def _cached_identity(self, pipe, kwargs, policy, mode):
+        """One in-memory reference embedding; never persists tensors or caches offloaded pipelines."""
+        if (not self.config.cache_identity_embeddings or self.config.family != "sdxl" or mode != "text"
+                or policy not in ("cpu", "cuda") or "ip_adapter_image" not in kwargs
+                or not callable(getattr(pipe, "prepare_ip_adapter_image_embeds", None))):
+            return None, None
+        im = kwargs["ip_adapter_image"]
+        cfg = kwargs["guidance_scale"] > 1 and getattr(getattr(getattr(pipe, "unet", None), "config", None), "time_cond_proj_dim", None) is None
+        key = (policy, cfg, im.size, hashlib.sha256(im.tobytes()).hexdigest())
+        start = perf_counter()
+        reused = self._identity_cache is not None and self._identity_cache[0] == key
+        if reused:
+            embeds = self._identity_cache[1]
+        else:
+            with self.torch().inference_mode():
+                embeds = pipe.prepare_ip_adapter_image_embeds(
+                    ip_adapter_image=im, ip_adapter_image_embeds=None, device=policy,
+                    num_images_per_prompt=1, do_classifier_free_guidance=cfg)
+            self._identity_cache = (key, embeds)
+        del kwargs["ip_adapter_image"]
+        kwargs["ip_adapter_image_embeds"] = embeds
+        return reused, round(perf_counter()-start, 3)
 
     def _initial_policy(self, diag, heavy=False):
         if diag["device"] == "cpu":
@@ -477,6 +521,7 @@ class LocalEngine:
                     load_seconds=perf_counter()-load_start
                     kwargs.update(bounded_prompts(pipe,prompt,sprite,single_character,negative_detail))
                     inference_start=perf_counter()
+                    identity_reused, identity_seconds = self._cached_identity(pipe, kwargs, policy, mode)
                     out = pipe(**kwargs).images[0]
                     inference_seconds=perf_counter()-inference_start
                 except Exception as exc:
@@ -500,7 +545,9 @@ class LocalEngine:
                                                      "identity": self.config.ip_scale if ident is not None else None,
                                                      "lora": self.config.lora_scale if self.config.lora else None},
                                      single_character=single_character,
+                                     ip_variant=self.config.ip_variant if ident is not None else None,
                                      timing={"pipeline_reused":cache_hit, "load_seconds":round(load_seconds,3),
+                                             "identity_embeddings_reused":identity_reused, "identity_embedding_seconds":identity_seconds,
                                              "inference_seconds":round(inference_seconds,3),
                                              "post_last_callback_seconds":round(max(0,inference_seconds-trace[-1]["elapsed_seconds"]),3) if trace else None},
                                      denoising_trace=trace,

@@ -24,6 +24,8 @@ def inspect_results(reference, manifests):
             try:
                 if row.get("purpose") != "art_candidate" or not row.get("matte") or row.get("error"):
                     raise ValueError("No usable art candidate")
+                if row.get("asset_sha256", {}).get("identity") not in (None, item["reference_sha256"]):
+                    raise ValueError("Identity asset hash does not match the reviewed reference")
                 meta = row["matte"]
                 candidate = (manifest.parent / meta["image"]).resolve()
                 raw = (manifest.parent / row["image"]).resolve()

@@ -38,9 +38,14 @@ class DiffusersContract(unittest.TestCase):
                                        "enable_model_cpu_offload","enable_sequential_cpu_offload",
                                        "enable_vae_slicing","enable_vae_tiling"):
                             self.assertTrue(callable(getattr(cls, method, None)), method)
+                        if family == "sdxl" and mode == "text":
+                            self.assertIn("ip_adapter_image_embeds", params)
+                            embed_params = inspect.signature(cls.prepare_ip_adapter_image_embeds).parameters
+                            self.assertTrue({"ip_adapter_image","ip_adapter_image_embeds","device","num_images_per_prompt","do_classifier_free_guidance"} <= set(embed_params))
         for subfolder, weight in IP_WEIGHTS.values():
             self.assertTrue(subfolder and weight.endswith(".safetensors"))
 
 
 if __name__ == "__main__":
     unittest.main()
+

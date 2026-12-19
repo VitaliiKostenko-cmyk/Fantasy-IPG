@@ -112,7 +112,8 @@ def run_manifest(manifest_path, output, factory=LocalEngine, status=print):
         layout=case.get("layout",False)
         if type(layout) is not bool or (layout and not matte):
             raise ValueError("layout must be a boolean and requires matte")
-        prepared.append((name,case["prompt"],seeds,options,matte,layout))
+        asset_hashes = {key: hashlib.sha256(Path(options[key]).read_bytes()).hexdigest() for key in ASSET_KEYS if key in options}
+        prepared.append((name,case["prompt"],seeds,options,matte,layout,asset_hashes))
     configs = []
     seen = set()
     for profile in profiles:
@@ -141,11 +142,12 @@ def run_manifest(manifest_path, output, factory=LocalEngine, status=print):
                 if engine is not None:
                     engine.close()
                 engine = factory(cfg)
-            for case,prompt,seeds,opts,matte,layout in prepared:
+            for case,prompt,seeds,opts,matte,layout,asset_hashes in prepared:
                 for seed in seeds:
                     start=perf_counter()
                     row={"profile":profile,"case":case,"seed":seed,"purpose":purpose,"prompt":prompt,"config":asdict(cfg),
                          "requested_options":{k:Path(v).name if k in ASSET_KEYS else v for k,v in opts.items()},
+                         "asset_sha256":asset_hashes,
                          "review":{k:None for k in RUBRIC},
                          "requested_postprocess":{"matte":matte,"layout":layout}}
                     def report(message):

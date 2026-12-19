@@ -6,6 +6,7 @@ from PIL import Image
 from cpu_preflight import probe
 from graphics_benchmark import run_manifest
 from reference_review import inspect_results
+from reference_stability import report as stability_report
 
 ROOT = Path(__file__).resolve().parent
 PROFILES = ("baseline", "identity", "geometry", "variation")
@@ -45,6 +46,14 @@ def quality_manifest():
         negative_detail="pink skin, magenta skin, golden breastplate, yellow boots, white chest panel, long trailing ribbons")
     return spec
 
+def plus_manifest():
+    # Keep resolution, seeds, prompts and scales identical to quality_manifest.
+    # Only the IP-Adapter variant and its embedding cache change.
+    spec = quality_manifest()
+    spec["profiles"][0]["id"] = "geometry_plus"
+    spec["profiles"][0]["config"].update(ip_variant="plus", cache_identity_embeddings=True)
+    return spec
+
 def verify_assets():
     with Image.open(ROOT / "reference_assets/approved.png") as im:
         if im.mode != "RGBA" or im.size != (1024, 1536):
@@ -61,6 +70,7 @@ def main():
     p.add_argument("profile", choices=(*PROFILES, "baseline,identity", "geometry,variation"))
     p.add_argument("--refined", action="store_true")
     p.add_argument("--quality", action="store_true")
+    p.add_argument("--plus", action="store_true")
     args = p.parse_args()
     verify_assets()
     report = probe()
@@ -68,9 +78,9 @@ def main():
     print(json.dumps(report), flush=True)
     if report.get("error") or not report.get("native_bf16") or report["available_gib"] < 12:
         raise RuntimeError("Combined SDXL adapters require native BF16 and at least 12 GiB available RAM for this CPU trial")
-    if args.quality and args.profile != "geometry":
+    if (args.quality or args.plus) and args.profile != "geometry":
         raise ValueError("Quality mode uses the reviewed geometry profile")
-    spec = quality_manifest() if args.quality else preview_manifest(args.profile, refined=args.refined)
+    spec = plus_manifest() if args.plus else quality_manifest() if args.quality else preview_manifest(args.profile, refined=args.refined)
     manifest = ROOT / "ci-reference-manifest.json"
     manifest.write_text(json.dumps(spec, indent=2), encoding="utf-8")
     rows = run_manifest(manifest, ROOT / "ci-reference")
@@ -85,6 +95,10 @@ def main():
             raise RuntimeError("Reported conditioning scales do not match the requested profile")
     audit = inspect_results(ROOT / "reference_assets/approved.png", [ROOT / "ci-reference/results.json"])
     (ROOT / "ci-reference/review_queue.json").write_text(json.dumps(audit, indent=2))
+    stability = stability_report(ROOT / "reference_assets/approved.png", ROOT / "ci-reference/results.json")
+    (ROOT / "ci-reference/stability.json").write_text(json.dumps(stability, indent=2))
+    if args.plus and (rows[0]["actual"]["ip_variant"] != "plus" or not rows[1]["actual"]["timing"]["identity_embeddings_reused"]):
+        raise RuntimeError("Plus variant or warm image-embedding cache was not observed")
     if len(rows) > 1 and not all(row["actual"]["timing"]["pipeline_reused"] for row in rows[1:]):
         raise RuntimeError("Compatible second profile unexpectedly reloaded its pipeline")
 
