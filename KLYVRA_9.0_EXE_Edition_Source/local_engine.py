@@ -26,14 +26,14 @@ IP_WEIGHTS = {
 # Generic original game-art direction, not a reproduction of a named game asset.
 STYLE_ID = "original_cel_rpg_v1"
 STYLE = ("hand-drawn 2D RPG sprite, dark ink contours, flat colors, two-tone cel shading, "
-         "graphic highlights, expressive eyes, simplified hair shapes, stylized adult proportions")
+         "graphic highlights, expressive eyes, defined hair strands, stylized adult proportions")
 NEGATIVE = "blurry, low quality, extra limbs, malformed hands, cropped head, cropped feet"
 SPRITE_NEGATIVE = ("photorealism, 3d render, painterly brush texture, heavy airbrushing, "
-                   "overdetailed costume, excessive ornaments, extreme proportions, "
+                   "cluttered costume, incoherent ornaments, extreme proportions, "
                    "long distorted limbs, extra fingers, noisy outlines, videogame HUD, text, watermark")
 
 
-SINGLE_CHARACTER = "one character only, isolated full body, plain solid background, centered"
+SINGLE_CHARACTER = "one character only, isolated full body, plain solid background, centered, head and boots visible, empty margins"
 SINGLE_NEGATIVE = "picture frame, decorative border, tarot card, landscape, scenery, multiple views, multiple characters, duplicate figure, turnaround sheet, cropped feet, cropped head"
 
 
@@ -209,11 +209,18 @@ def fit_box(size, canvas):
     return x, y, x + w, y + h
 
 
-def fit(im, canvas, box, mask=False):
-    out = Image.new("L" if mask else "RGB", canvas, 0 if mask else "white")
+def fit(im, canvas, box, mask=False, background="white"):
+    out = Image.new("L" if mask else "RGB", canvas, 0 if mask else background)
     out.paste(im.resize((box[2]-box[0], box[3]-box[1]),
                         Image.Resampling.NEAREST if mask else Image.Resampling.LANCZOS), box[:2])
     return out
+
+
+def identity_canvas(im):
+    """Square-pad a portrait so the vision encoder cannot center-crop its limbs."""
+    rgb = flatten(im)
+    side = max(rgb.size)
+    return fit(rgb, (side, side), fit_box(rgb.size, (side, side)))
 
 
 class LocalEngine:
@@ -420,10 +427,10 @@ class LocalEngine:
                     kwargs["mask_image"] = fit(masking, size, box, True)
                 if guide is not None:
                     control_box = box or fit_box(guide.size, size)
-                    kwargs["control_image" if src is not None else "image"] = fit(flatten(guide), size, control_box)
+                    kwargs["control_image" if src is not None else "image"] = fit(flatten(guide), size, control_box, background="black")
                     kwargs["controlnet_conditioning_scale"] = self.config.control_scale
                 if ident is not None:
-                    kwargs["ip_adapter_image"] = flatten(ident)
+                    kwargs["ip_adapter_image"] = identity_canvas(ident)
                 trace=[]
                 inference_start=None
                 def progress(pipe, step, timestep, values):
@@ -489,3 +496,4 @@ class LocalEngine:
         with path.open("xb") as f:
             image.save(f, format="PNG")
         return path
+

@@ -67,7 +67,8 @@ def candidate_gate(image):
     if significant != 1:
         reasons.append("multiple_or_missing_large_components")
     bounds = mask.getbbox()
-    if bounds and (bounds[0] <= 1 or bounds[1] <= 1 or bounds[2] >= w-1 or bounds[3] >= h-1):
+    exact_bounds = alpha.point(lambda v: 255 if v >= 128 else 0).getbbox()
+    if exact_bounds and (exact_bounds[0] == 0 or exact_bounds[1] == 0 or exact_bounds[2] == image.width or exact_bounds[3] == image.height) or (bounds and (bounds[0] <= 1 or bounds[1] <= 1 or bounds[2] >= w-1 or bounds[3] >= h-1)):
         reasons.append("foreground_touches_border")
     return {"status": "rejected" if reasons else "needs_review",
             "reasons": reasons, "large_components": significant,
@@ -166,6 +167,9 @@ def run_manifest(manifest_path, output, factory=LocalEngine, status=print):
                                         row["quality_gate"]=candidate_gate(candidate)
                             except (ValueError,OSError) as exc:
                                 row["matte_error"]=str(exc)
+                                if opts.get("single_character"):
+                                    row["quality_gate"]={"status":"rejected","reasons":["matte_failed"],
+                                                         "approved_for_training":False,"approved_for_game":False}
                             if layout and "matte" in row and row.get("quality_gate", {}).get("status") != "rejected":
                                 try:
                                     layout_name=Path(name).stem+"_layout.png"
@@ -194,3 +198,4 @@ if __name__=="__main__":
     rows=run_manifest(a.manifest,a.output)
     print(json.dumps({"success":sum("image" in r for r in rows),"errors":sum("error" in r for r in rows)}))
     raise SystemExit(any("error" in r for r in rows))
+

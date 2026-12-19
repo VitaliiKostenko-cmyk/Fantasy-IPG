@@ -27,7 +27,7 @@ jobs:
       - name: Test graphics tools, APIs and actual tiny SDXL denoising
         env:
           KLYVRA_REQUIRE_DIFFUSERS: '1'
-        run: python -m unittest -v test_graphics_generation test_diffusers_contract test_sprite_tools test_real_diffusion test_pose_training
+        run: python -m unittest -v test_graphics_generation test_diffusers_contract test_sprite_tools test_real_diffusion test_pose_training test_reference_trial
   pretrained-smoke:
     if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[pretrained]')
     runs-on: ubuntu-latest
@@ -96,4 +96,42 @@ jobs:
             KLYVRA_9.0_EXE_Edition_Source/ci-sdxl/
             KLYVRA_9.0_EXE_Edition_Source/ci-sdxl-preflight.json
             KLYVRA_9.0_EXE_Edition_Source/ci-sdxl-manifest.json
+          if-no-files-found: warn
+
+  sdxl-reference-comparison:
+    if: contains(github.event.head_commit.message, '[sdxl-reference]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        profile: [baseline, identity, geometry, variation]
+    defaults:
+      run:
+        working-directory: KLYVRA_9.0_EXE_Edition_Source
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install CPU inference runtime
+        run: |
+          python -m pip install --no-cache-dir torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install --no-cache-dir diffusers==0.32.2 transformers==4.49.0 accelerate==1.4.0 peft==0.14.0 "Pillow>=10,<13" "safetensors>=0.4" psutil
+      - name: Run real SDXL reference profile
+        env:
+          PYTHONUNBUFFERED: '1'
+          OMP_NUM_THREADS: '4'
+          MKL_NUM_THREADS: '4'
+          PROFILE: ${{ matrix.profile }}
+        run: python reference_trial.py "$PROFILE"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: klyvra-reference-${{ matrix.profile }}
+          path: |
+            KLYVRA_9.0_EXE_Edition_Source/ci-reference/
+            KLYVRA_9.0_EXE_Edition_Source/ci-reference-preflight.json
+            KLYVRA_9.0_EXE_Edition_Source/ci-reference-manifest.json
           if-no-files-found: warn
