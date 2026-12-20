@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "file": "approved.png",
+  "sha256": "ab46b9d5c61167f06c86896fc2d4b05f27066a6377d97786350b3cdd7b00d489",
+  "source_family": "klyvra_dark_elf_design",
+  "original_source_sha256": "9e747229b49d04ab3bca37f0981dd16b4f6719daaad54d0e3bf2c7809f70edc7",
+  "rights": "licensed_for_ml",
+  "permission_note": "User explicitly confirmed rights and permission for local training on this approved reference on 2026-12-20.",
+  "reviewer": "Owner/authorized project operator (user)",
+  "approved_for_training": true,
+  "caption": "klyvraelf, adult dark elf woman, warm brown skin, pointed ears, open crimson eyes, silver-lilac high ponytail, braided gold headband, gold drop earrings, closed dark purple high-collar jacket, golden floral embroidery, long fingerless gloves, brown belt and pouch, split purple skirt, dark leggings, violet ankle boots, three-quarter full-body standing pose, clean dark contours, two-tone cel shading, white background",
+  "role": "original_single_character",
+  "scope": "This exact reference only. No rights or approval inferred for any other image."
+}

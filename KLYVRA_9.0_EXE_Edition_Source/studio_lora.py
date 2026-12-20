@@ -1,0 +1,83 @@
+"""Local LoRA preparation: approved reference, explicit per-image rights, split audit."""
+import json
+from pathlib import Path
+from uuid import uuid4
+from studio_assets import atomic_json,digest,stamp
+from local_engine import open_image
+from lora_dataset import RIGHTS,prepare
+from lora_readiness import readiness
+from studio_sprite_qc import inspect_sprite
+from sprite_matte import looks_like_filled_panel
+
+class TrainingStudio:
+    def __init__(self,root,reference_root=None):
+        self.root=Path(root).resolve();self.root.mkdir(parents=True,exist_ok=True)
+        self.state=self.root/'reviews.json'
+        self.reference_root=Path(reference_root).resolve() if reference_root else None
+    def load(self):
+        if not self.state.exists():return []
+        rows=json.loads(self.state.read_text(encoding='utf-8'))
+        if not isinstance(rows,list) or any(not isinstance(r,dict) for r in rows):raise ValueError('Пошкоджений журнал LoRA.')
+        return rows
+    def save(self,rows):atomic_json(self.state,rows)
+    def stage(self,source,group,caption,*,seed_record=None):
+        group=group.strip();caption=caption.strip()
+        if not group or len(group)>100 or not caption or len(caption)>2000:raise ValueError('Потрібні назва сімейства дизайну та опис зображення.')
+        source=Path(source).resolve();sha=digest(source)
+        if seed_record and sha!=seed_record.get('sha256'):raise ValueError('Затверджений референс змінився.')
+        rows=self.load()
+        for r in rows:
+            if r.get('import_sha256')==sha:return r
+        im=open_image(source)
+        qc=inspect_sprite(im)
+        if not qc['passed'] or looks_like_filled_panel(im.getchannel('A')):raise ValueError('Потрібен окремий прозорий спрайт без технічного браку.')
+        import hashlib
+        pixels=hashlib.sha256(str(im.size).encode()+im.tobytes()).hexdigest()
+        if any(r.get('pixel_sha256')==pixels for r in rows):raise ValueError('Ті самі пікселі вже у наборі; дублікати не допускаються.')
+        if digest(source)!=sha:raise ValueError('Джерело змінилося під час читання.')
+        sid=uuid4().hex; png=self.root/(sid+'.png'); txt=self.root/(sid+'.txt')
+        try:
+            with png.open('xb') as f:im.save(f,format='PNG')
+            with txt.open('x',encoding='utf-8') as f:f.write(caption)
+            row={'sample_id':sid,'file':png.name,'caption_file':txt.name,
+                 'prepared_sha256':digest(png),'caption_sha256':digest(txt),'size':list(im.size),
+                 'import_sha256':sha,'pixel_sha256':pixels,'original_source_sha256':sha,
+                 'source_family':group,'role':'original_single_character','rights_confirmed':False,
+                 'rights':None,'permission_note':'','approved_for_training':False,'reviewer':'',
+                 'staged_at':stamp(),'technical':qc}
+            if seed_record:
+                if seed_record.get('approved_for_training') is not True or seed_record.get('rights') not in RIGHTS or not seed_record.get('permission_note') or not seed_record.get('reviewer'):
+                    raise ValueError('Немає явного дозволу для референсу.')
+                row.update(original_source_sha256=seed_record['original_source_sha256'],rights_confirmed=True,
+                           rights=seed_record['rights'],permission_note=seed_record['permission_note'],
+                           approved_for_training=True,reviewer=seed_record['reviewer'])
+            rows.append(row);self.save(rows);return row
+        except Exception:
+            png.unlink(missing_ok=True);txt.unlink(missing_ok=True);raise
+    def seed(self):
+        if not self.reference_root:return None
+        rec=json.loads((self.reference_root/'approved_training.json').read_text(encoding='utf-8'))
+        if rec.get('schema')!=1 or rec.get('file')!='approved.png':raise ValueError('Некоректний запис дозволу.')
+        return self.stage(self.reference_root/'approved.png',rec['source_family'],rec['caption'],seed_record=rec)
+    def review(self,selector,rights,note):
+        if rights not in RIGHTS or not note.strip():raise ValueError('Потрібні тип прав та явне підтвердження дозволу на навчання.')
+        rows=self.load(); matches=[r for r in rows if r['sample_id'].startswith(selector)]
+        if len(selector)<6 or len(matches)!=1:raise ValueError('Укажіть однозначний ID LoRA (6+ символів).')
+        row=matches[0]
+        # Exact bytes (picture and caption) bind the user's review.
+        for name,sha in (('file','prepared_sha256'),('caption_file','caption_sha256')):
+            p=(self.root/row[name]).resolve()
+            if p.parent!=self.root or not p.is_file() or digest(p)!=row[sha]:raise ValueError('Роботу або опис змінено після додавання.')
+        row.update(rights=rights,rights_confirmed=True,permission_note=note.strip()[:2000],
+                   approved_for_training=True,reviewer='Локальний користувач: явне затвердження художньої якості та прав',reviewed_at=stamp())
+        self.save(rows);return row
+    def status(self):
+        return readiness(self.load(),self.root)
+    def prepare(self,resolution=768):
+        report=self.status()
+        if not report['ready_for_training']:raise ValueError('LoRA не готова: '+', '.join(report['blockers']))
+        manifest=self.root/('manifest-'+uuid4().hex+'.json')
+        atomic_json(manifest,report['training_manifest'])
+        folder=self.root/('dataset-'+uuid4().hex)
+        audit=prepare(manifest,folder,resolution=resolution)
+        return folder,audit

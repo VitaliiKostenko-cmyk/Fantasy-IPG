@@ -11,7 +11,7 @@ Get-ChildItem *.py | Where-Object { $_.Name -notlike "test_*" } | Copy-Item -Des
 Copy-Item requirements.txt,START_WINDOWS.ps1,README_FINAL_UA.txt,GRAPHICS_CONFIG.md,GRAPHICS_DEV.md,ART_DIRECTION.md payload/
 Copy-Item game payload/ -Recurse -Force
 New-Item -ItemType Directory -Force payload/reference_assets | Out-Null
-Copy-Item reference_assets/approved.png payload/reference_assets/
+Copy-Item reference_assets/approved.png,reference_assets/approved_edges.png,reference_assets/approved_training.json payload/reference_assets/
 # Pending/rejected research candidates and training staging are not bundled.
 python -m compileall -q payload
 Check $LASTEXITCODE
@@ -23,7 +23,7 @@ Check $p.ExitCode
 $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6/ISCC.exe'
 & $iscc packaging/KLYVRA.iss
 Check $LASTEXITCODE
-$setup = (Resolve-Path release/KLYVRA_10.2_Setup_x64.exe).Path
+$setup = (Resolve-Path release/KLYVRA_10.3_Setup_x64.exe).Path
 if ($env:RUNNER_TEMP) {
     $smoke = Join-Path $env:RUNNER_TEMP 'KLYVRA-install-smoke'
     $p = Start-Process -FilePath $setup -ArgumentList ('/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR="' + $smoke + '"') -Wait -PassThru

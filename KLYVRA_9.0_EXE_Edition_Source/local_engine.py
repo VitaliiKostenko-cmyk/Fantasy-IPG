@@ -36,6 +36,8 @@ SPRITE_NEGATIVE = ("photorealism, 3d render, painterly brush texture, heavy airb
                    "long distorted limbs, extra fingers, noisy outlines, videogame HUD, text, watermark")
 
 
+STYLE_ANCHOR = "clean dark ink, flat colors, two-tone cel shading, hand-drawn 2D RPG"
+
 SINGLE_CHARACTER = "one character only, full body, centered, plain solid background, empty margins, head and boots visible"
 SINGLE_NEGATIVE = "picture frame, decorative border, tarot card, landscape, scenery, multiple views, multiple characters, duplicate figure, turnaround sheet, cropped feet, cropped head"
 
@@ -80,9 +82,9 @@ def bounded_prompts(pipe, prompt, sprite, single_character=False, negative_detai
             "negative_prompt":fit_prompt(tok,neg)}
     if tok2 is not None:
         # Subject priority in encoder 1, style priority in encoder 2.
-        # In single-sprite mode put the specific appearance in both encoders:
-        # otherwise the long generic style prefix can truncate clothing and eyes.
-        args["prompt_2"] = fit_prompt(tok2,framing+prompt,STYLE) if single_character and sprite else (
+        # Single-sprite encoder 2 gets a compact style anchor before details.
+        # Encoder 1 still prioritizes framing and the requested appearance.
+        args["prompt_2"] = fit_prompt(tok2,STYLE_ANCHOR + ", " + prompt, framing.rstrip(", ")) if single_character and sprite else (
             fit_prompt(tok2,STYLE,prompt) if sprite else fit_prompt(tok2,framing+prompt))
         negative_style = (SINGLE_NEGATIVE+", " if single_character else "") + (negative_detail+", " if negative_detail else "") + SPRITE_NEGATIVE
         args["negative_prompt_2"] = fit_prompt(tok2,negative_style,NEGATIVE) if sprite else fit_prompt(tok2,neg)
@@ -300,6 +302,7 @@ class LocalEngine:
         self.last_run = None
         self.output = Path(output) if output else None
         self._matte_session = None
+        self._auto_profile = None  # successful auto-size budget/recovery level for resident pipeline
 
     def torch(self):
         if self._torch is None:
@@ -332,6 +335,7 @@ class LocalEngine:
         self.pipe, self._key = None, None
         self._identity_cache = None
         self._text_cache = None
+        self._auto_profile = None
         if pipe is not None:
             try:
                 if hasattr(pipe, "remove_all_hooks"):
@@ -346,6 +350,20 @@ class LocalEngine:
                     self.torch().cuda.empty_cache()
             except Exception:
                 pass
+
+    def _vram_measure(self, policy, reset=False):
+        """Best-effort CUDA allocator telemetry. No invented measurements on CPU."""
+        if policy=="cpu" or self._cuda_disabled: return None
+        try:
+            cuda=self.torch().cuda
+            if reset: cuda.reset_peak_memory_stats()
+            free,total=cuda.mem_get_info()
+            return {"free_mib":round(free/2**20,2),"total_mib":round(total/2**20,2),
+                    "allocated_mib":round(cuda.memory_allocated()/2**20,2),
+                    "reserved_mib":round(cuda.memory_reserved()/2**20,2),
+                    "peak_allocated_mib":round(cuda.max_memory_allocated()/2**20,2),
+                    "peak_reserved_mib":round(cuda.max_memory_reserved()/2**20,2)}
+        except Exception: return None
 
     def _build(self, mode, controlled, ip, policy):
         import diffusers as d
@@ -548,11 +566,17 @@ class LocalEngine:
             if diag["error"] and not self.config.cpu_fallback:
                 raise RuntimeError(diag["error"])
             first = self._initial_policy(diag, guide is not None or ident is not None)
-            # Reuse the resident pipeline despite its own memory allocation.
+            # Cold sizing uses available rather than total VRAM. Reusing a resident
+            # pipeline keeps its last safe auto-size, including OOM recovery.
+            budget=diag["free_gib"]
+            recovery_level=0
             if self._key is not None:
                 cached_mode, cached_control, cached_ip, cached_policy, cached_cfg = self._key
                 if (cached_mode, cached_control, cached_ip, cached_cfg) == (mode, guide is not None, ident is not None, self.config) and not self._cuda_disabled:
                     first = cached_policy
+                    if self._auto_profile is not None:
+                        prev_budget,recovery_level=self._auto_profile
+                        budget=prev_budget if first=="cuda" else min(budget,prev_budget)
             policies = {"cuda": ["cuda", "offload", "sequential"],
                         "offload": ["offload", "sequential"],
                         "sequential": ["sequential"], "cpu": ["cpu"]}[first]
@@ -562,8 +586,12 @@ class LocalEngine:
             for i, policy in enumerate(policies):
                 if self._cuda_disabled and policy != "cpu":
                     continue
-                settings = generation_settings(diag["total_gib"], orientation or (prompt + (" sprite" if sprite else "")),
-                                               self.config.family, constrained=(i > 0 or policy == "cpu"))
+                level=max(recovery_level+i,1 if policy=="cpu" else 0)
+                settings = generation_settings(budget, orientation or (prompt + (" sprite" if sprite else "")),
+                                               self.config.family, constrained=(level>0))
+                if level>=2 and policy!="cpu" and self.config.family=="sdxl":
+                    w,h=settings["width"],settings["height"]
+                    settings["width"],settings["height"] = (384,576) if h>w else (576,384) if w>h else (384,384)
                 if requested_size is not None:
                     # An explicit benchmark size is never silently changed. Retry offloading
                     # or report failure; auto-size requests can still shrink on OOM.
@@ -603,6 +631,7 @@ class LocalEngine:
                     return values
                 kwargs["callback_on_step_end"] = progress
                 try:
+                    memory_before=self._vram_measure(policy,reset=True)
                     load_start=perf_counter()
                     cache_hit = self._key == (mode, guide is not None, ident is not None, policy, self.config)
                     pipe = self._pipeline(mode, guide is not None, ident is not None, policy, status)
@@ -616,6 +645,7 @@ class LocalEngine:
                     text_reused, text_seconds = self._cached_text(pipe, kwargs, policy, mode)
                     out = pipe(**kwargs).images[0]
                     inference_seconds=perf_counter()-inference_start
+                    memory_after=self._vram_measure(policy)
                 except Exception as exc:
                     kind = cuda_failure(exc)
                     if policy == "cpu" or kind is None:
@@ -623,6 +653,11 @@ class LocalEngine:
                         raise
                     last_error = str(exc)
                     pipe = None
+                    # The exception traceback and cached embeddings can keep failed CUDA
+                    # allocations alive while trying the next policy.
+                    exc.__traceback__=None
+                    for key in ("prompt_embeds","negative_prompt_embeds","pooled_prompt_embeds","negative_pooled_prompt_embeds","ip_adapter_image_embeds"):
+                        kwargs.pop(key,None)
                     if kind == "cuda":
                         self._cuda_disabled = True
                     status(f"GPU {kind}: {last_error}; спроба відновлення")
@@ -631,8 +666,11 @@ class LocalEngine:
                 if stop():
                     self._clear()
                     raise GenerationCancelled("Генерацію зупинено.")
+                if requested_size is None:self._auto_profile=(budget,level)
                 self.last_run = dict(seed=seed, family=self.config.family, device=policy, size=size,
                                      attempts=i+1, mode=mode, recovery=last_error, steps=settings["num_inference_steps"],
+                                     vram={"before":memory_before,"after":memory_after,"auto_budget_gib":round(budget,2),
+                                           "auto_recovery_level":level,"explicit_size":requested_size is not None},
                                      model=self.config.model or MODELS[self.config.family],
                                      style_profile=STYLE_ID if sprite else None,
                                      scheduler=self.config.scheduler,

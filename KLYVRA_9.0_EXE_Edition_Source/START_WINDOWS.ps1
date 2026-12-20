@@ -37,7 +37,7 @@ try {
             $candidate = [IO.Path]::GetFullPath($candidate)
             if ([IO.Path]::GetPathRoot($candidate) -ne 'D:\' -or $candidate -eq 'D:\') { return $null }
             New-Item -ItemType Directory -Force -Path $candidate | Out-Null
-            foreach ($sub in @('', 'Temp','Models','PipCache','HFCache','Browsers','TorchCache','U2Net','Ollama')) {
+            foreach ($sub in @('', 'Temp','Models','PipCache','HFCache','Browsers','TorchCache','U2Net','Ollama','LoRA','Diagnostics')) {
                 $dir = if ($sub) { Join-Path $candidate $sub } else { $candidate }
                 New-Item -ItemType Directory -Force -Path $dir | Out-Null
                 $probe = Join-Path $dir ('.klyvra-probe-' + [guid]::NewGuid())
@@ -90,13 +90,15 @@ try {
     if ($fresh -and $drive.Free -lt 40GB) { throw 'Drive D: needs at least 40 GB free for initial setup.' }
     if ($drive.Free -lt 2GB) { throw 'Drive D: needs at least 2 GB free.' }
     New-Item -ItemType Directory -Force -Path $root | Out-Null
-    foreach ($name in @('Temp','Models','PipCache','HFCache','Browsers','TorchCache','U2Net','Ollama')) {
+    foreach ($name in @('Temp','Models','PipCache','HFCache','Browsers','TorchCache','U2Net','Ollama','LoRA','Diagnostics')) {
         New-Item -ItemType Directory -Force -Path (Join-Path $root $name) | Out-Null
     }
     Start-Transcript -Path (Join-Path $root 'install.log') -Append | Out-Null
     $env:TEMP = $env:TMP = Join-Path $root 'Temp'
     $env:PIP_CACHE_DIR = Join-Path $root 'PipCache'
     $env:HF_HOME = Join-Path $root 'HFCache'
+    $env:KLYVRA_TRAINING_DIR = Join-Path $root 'LoRA'
+    $env:KLYVRA_DIAGNOSTICS_DIR = Join-Path $root 'Diagnostics'
     $env:TORCH_HOME = Join-Path $root 'TorchCache'
     $env:U2NET_HOME = Join-Path $root 'U2Net'
     $env:PLAYWRIGHT_BROWSERS_PATH = Join-Path $root 'Browsers'
@@ -185,7 +187,7 @@ try {
         $link.TargetPath = Join-Path $PSScriptRoot 'KLYVRA.exe'
         if (!(Test-Path $link.TargetPath)) { $link.TargetPath = Join-Path $PSScriptRoot 'KLYVRA.bat' }
         $link.WorkingDirectory = $PSScriptRoot
-        $link.Description = 'KLYVRA 10.2 - local game development agent'
+        $link.Description = 'KLYVRA 10.3 - local game development agent'
         $link.IconLocation = (Join-Path $venv 'Scripts\pythonw.exe') + ',0'
         $link.Save()
     } catch { Write-Warning "Desktop shortcut could not be created: $_" }

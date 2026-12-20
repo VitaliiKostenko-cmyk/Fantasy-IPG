@@ -14,6 +14,8 @@ from studio_controller import execute
 from studio_dialog import parse, HELP, approved_reference, translate_prompt
 from studio_assets import SpriteLibrary
 from studio_refine import refine_candidate, retry_mask
+from studio_lora import TrainingStudio
+from studio_gpu import gpu_smoke
 
 ROOT=Path(__file__).resolve().parent
 DATA=Path.home()/'KLYVRA-data'
@@ -45,11 +47,11 @@ class SimpleApp:
         self.refs=[];self.busy=False;self.q=queue.Queue();self.stop=threading.Event()
         self.previews=[];self.current=None;self.active_prompt=None;self.phase='Готово';self.started=0
         bg='#14201b'; panel='#24352c'; ink='#e9eee5'; muted='#a3b5a7'; accent='#b7d39c'
-        win.title('KLYVRA • Local Studio 10.2'); win.geometry('960x760'); win.minsize(480,480);win.configure(bg=bg)
+        win.title('KLYVRA • Local Studio 10.3'); win.geometry('960x760'); win.minsize(480,480);win.configure(bg=bg)
         win.protocol('WM_DELETE_WINDOW',self.close)
         header=tk.Frame(win,bg=bg);header.pack(fill='x',padx=26,pady=(18,8))
         tk.Label(header,text='✦  K L Y V R A',bg=bg,fg=accent,font=('Segoe UI',16,'bold')).pack(side='left')
-        tk.Label(header,text='LOCAL / 10.2',bg=bg,fg=muted,font=('Segoe UI',10)).pack(side='right')
+        tk.Label(header,text='LOCAL / 10.3',bg=bg,fg=muted,font=('Segoe UI',10)).pack(side='right')
         footer=tk.Frame(win,bg=bg);footer.pack(side='bottom',fill='x',padx=26,pady=(8,18))
         self.status=tk.Label(footer,text='Готово • напишіть «Допомога»',bg=bg,fg=muted,font=('Segoe UI',10),wraplength=720)
         self.status.pack(fill='x',pady=(0,6))
@@ -194,6 +196,10 @@ class SimpleApp:
             return 'Локальна правка відхилена: '+', '.join(report['issues'])+'. ID: '+row['id'][:12],path
         return ('Новий спрайт '+row['id'][:12]+'. Змінено пікселів: '+str(report['refinement']['changed_pixels'])+
                 '. Поза маскою — 0 змін, альфа-канал збережено. Перевірте результат і затвердіть його повідомленням.'),path
+    def training_studio(self):
+        root=Path(os.getenv('KLYVRA_TRAINING_DIR',str(DATA/'LoRA')))
+        studio=TrainingStudio(root,ROOT/'reference_assets');studio.seed()
+        return studio
     def perform(self,action,args,refs,status):
         if action=='help':return HELP,None
         if action=='assets':return self.library.list_text(),None
@@ -242,9 +248,35 @@ class SimpleApp:
             from autonomous import Autonomous
             agent=Autonomous(self.dev,lambda ctx:{})
             return json.dumps(agent.data['tasks'],ensure_ascii=False,indent=2) if agent.data['tasks'] else 'Черга розробки порожня.',None
-        if action=='lora':
+        if action in ('lora','lora_stage','lora_review','lora_prepare'):
+            studio=self.training_studio()
+            if action=='lora_stage':
+                if len(refs)!=1:raise ValueError('Прикріпіть рівно одну оригінальну роботу.')
+                row=studio.stage(refs[0],args[0],args[1])
+                self.q.put(('refs_used',None))
+                return 'Додано LoRA '+row['sample_id'][:12]+'. Перевірте права та якість; затвердження окремою командою.',studio.root/row['file']
+            if action=='lora_review':
+                row=studio.review(args[0],args[1].lower(),args[2])
+                return 'Явне затвердження LoRA '+row['sample_id'][:12]+' та прав збережено.',None
+            if action=='lora_prepare':
+                folder,audit=studio.prepare()
+                return 'Датасет підготовлено: '+str(folder)+'; '+json.dumps(audit['counts'])+'. Навчання ще не виконано.',None
+            report=studio.status()
+            rows=studio.load(); eligible={r['sample_id'] for r in report['reviews'] if r['eligible']}
+            lines=[r['sample_id'][:12]+' — '+r['source_family']+' — '+('дозволено' if r['sample_id'] in eligible else 'очікує перевірки') for r in rows]
             weights=self.get_engine().config.lora
-            return ('Підключено локальні ваги LoRA: '+weights if weights else 'Власну художню LoRA ще не підключено. Потрібні затверджені оригінальні роботи з дозволом на навчання, незалежні групи для валідації та перевірені ваги. Затвердження спрайта в грі не є дозволом на навчання.'),None
+            return ('Робіт: '+str(report['sample_count'])+'; дозволено: '+str(report['eligible_sample_count'])+
+                    '; незалежних сімейств: '+str(report['independent_source_family_count'])+
+                    '\n'+ '\n'.join(lines)+'\nГотовність структури: '+str(report['ready_for_training'])+
+                    '\nОбмеження: '+', '.join(report['blockers'])+
+                    '\n'+('Підключені ваги: '+weights if weights else 'Художні ваги не навчені й не підключені.')),None
+        if action=='gpu_smoke':
+            folder=Path(os.getenv('KLYVRA_DIAGNOSTICS_DIR',str(DATA/'diagnostics')))
+            identity=approved_reference(ROOT) if args[0] else None
+            control=ROOT/'reference_assets'/'approved_edges.png' if identity else None
+            path,report=gpu_smoke(self.get_engine(),folder,status,self.stop.is_set,identity=identity,control=control)
+            return ('GPU тест: '+('пройдено' if report['passed'] else 'не пройдено: '+str(report.get('error'))) +
+                    '. Звіт: '+str(path)+'. Це технічний тест, не художнє затвердження.'),None
         self.release()
         return execute(self.dev,action,args[0] if args else '',status),None
     def poll(self):
