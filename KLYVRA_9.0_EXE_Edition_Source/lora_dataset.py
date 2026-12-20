@@ -10,6 +10,7 @@ RIGHTS = {"owned", "licensed_for_ml", "public_domain"}
 
 
 def within(root, value):
+    root = Path(root).resolve()
     path = (root / value).resolve()
     if not path.is_relative_to(root) or not path.is_file():
         raise ValueError("Source path must be a regular file inside the source folder")

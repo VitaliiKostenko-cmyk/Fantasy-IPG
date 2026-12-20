@@ -202,7 +202,7 @@ class PoseTrainingTests(unittest.TestCase):
             trainer=base/"train_text_to_image_lora_sdxl.py";trainer.write_text("# fixture, not executed")
             plan=make_plan(dataset,trainer,base/"out",rank=8,steps=20)
             self.assertIn("--rank",plan["args"])
-            self.assertIn(str(dataset/"train"),plan["args"])
+            self.assertIn(str((dataset/"train").resolve()),plan["args"])
             self.assertNotIn("--push_to_hub",plan["args"])
             with self.assertRaises(ValueError): make_plan(dataset,trainer,dataset/"out")
             audit=dataset/"dataset_audit.json";a=json.loads(audit.read_text())
