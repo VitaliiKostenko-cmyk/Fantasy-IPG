@@ -1,4 +1,4 @@
-# KLYVRA 10.0 — integrated SDXL graphics
+# KLYVRA 10.2 — integrated SDXL graphics
 
 The full tested graphics implementation from klyvra-graphics-sdxl is integrated into the
 Studio. Default family SDXL. The dialog generates up to two single-character candidates.
@@ -20,3 +20,5 @@ LoRA intake, permission review, SHA-256 provenance, group-separated train/valida
 and trainer launch plan are documented in GRAPHICS_DEV.md. Use original_lora_intake.py and
 lora_review.py to obtain explicit authorized human reviews before preparing datasets. No
 trained artistic LoRA is bundled; rejected and pending candidates must not train it.
+
+Studio 10.2: mask and coordinate-based local corrections preserve exact alpha and pixels outside selection; rejected no-op edits are logged. QC retry adapts negative prompts from technical issues. CPU load checks available RAM conservatively; no automatic model-family downgrade.

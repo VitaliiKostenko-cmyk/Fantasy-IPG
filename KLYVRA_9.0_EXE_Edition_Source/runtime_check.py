@@ -21,6 +21,13 @@ def diagnose():
         result['browser']='ok'
     except Exception as e: result['browser']=str(e)
     result['modules']={m:importlib.util.find_spec(m) is not None for m in ('torch','diffusers','cv2','rembg','tkinter')}
+    try:
+        from local_engine import LocalEngine,EngineConfig,cpu_memory_budget
+        cfg=EngineConfig.from_env()
+        result['diffusion']={'family':cfg.family,'gpu':LocalEngine(cfg).diagnostics(),
+                             'cpu_ram_estimate_gib':cpu_memory_budget(cfg),
+                             'note':'Estimates only; no model weights loaded.'}
+    except Exception as e:result['diffusion']={'error':str(e)}
     return result
 
 if __name__=='__main__':

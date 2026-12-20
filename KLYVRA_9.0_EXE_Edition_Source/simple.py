@@ -13,6 +13,7 @@ from graphics_engine import GraphicsEngine
 from studio_controller import execute
 from studio_dialog import parse, HELP, approved_reference, translate_prompt
 from studio_assets import SpriteLibrary
+from studio_refine import refine_candidate, retry_mask
 
 ROOT=Path(__file__).resolve().parent
 DATA=Path.home()/'KLYVRA-data'
@@ -44,11 +45,11 @@ class SimpleApp:
         self.refs=[];self.busy=False;self.q=queue.Queue();self.stop=threading.Event()
         self.previews=[];self.current=None;self.active_prompt=None;self.phase='Готово';self.started=0
         bg='#14201b'; panel='#24352c'; ink='#e9eee5'; muted='#a3b5a7'; accent='#b7d39c'
-        win.title('KLYVRA • Local Studio 10.1'); win.geometry('960x760'); win.minsize(480,480);win.configure(bg=bg)
+        win.title('KLYVRA • Local Studio 10.2'); win.geometry('960x760'); win.minsize(480,480);win.configure(bg=bg)
         win.protocol('WM_DELETE_WINDOW',self.close)
         header=tk.Frame(win,bg=bg);header.pack(fill='x',padx=26,pady=(18,8))
         tk.Label(header,text='✦  K L Y V R A',bg=bg,fg=accent,font=('Segoe UI',16,'bold')).pack(side='left')
-        tk.Label(header,text='LOCAL / 10.1',bg=bg,fg=muted,font=('Segoe UI',10)).pack(side='right')
+        tk.Label(header,text='LOCAL / 10.2',bg=bg,fg=muted,font=('Segoe UI',10)).pack(side='right')
         footer=tk.Frame(win,bg=bg);footer.pack(side='bottom',fill='x',padx=26,pady=(8,18))
         self.status=tk.Label(footer,text='Готово • напишіть «Допомога»',bg=bg,fg=muted,font=('Segoe UI',10),wraplength=720)
         self.status.pack(fill='x',pady=(0,6))
@@ -184,16 +185,33 @@ class SimpleApp:
         result=vision(images,'Review this original adult fantasy RPG sprite: anatomy, hands, feet, face, eyes, hair, costume, contour, transparency and cel-shaded style. Compare to reference if supplied. Report concrete defects and uncertainty in Ukrainian. Return JSON with observations and recommended changes; do not approve.')
         self.library.store_vision(row['id'],result,row['sha256'])
         return result
+    def refine_local(self,selector,prompt,status,*,mask=None,region=None):
+        english=translate_prompt(prompt,status,self.stop.is_set)
+        row,path,report=refine_candidate(self.library,self.get_engine(),selector,prompt,
+            english=english,mask=mask,region=region,status=status,stop=self.stop.is_set)
+        self.q.put(('refs_used',None))
+        if not report['passed']:
+            return 'Локальна правка відхилена: '+', '.join(report['issues'])+'. ID: '+row['id'][:12],path
+        return ('Новий спрайт '+row['id'][:12]+'. Змінено пікселів: '+str(report['refinement']['changed_pixels'])+
+                '. Поза маскою — 0 змін, альфа-канал збережено. Перевірте результат і затвердіть його повідомленням.'),path
     def perform(self,action,args,refs,status):
         if action=='help':return HELP,None
         if action=='assets':return self.library.list_text(),None
         if action=='generate':return self.generate(args[0],refs,status,style=args[1])
+        if action=='mask_refine':
+            if len(refs)!=1:raise ValueError('Прикріпіть рівно одну маску (біле = редагувати).')
+            return self.refine_local(args[0],args[1],status,mask=refs[0])
+        if action=='region_refine':
+            if refs:raise ValueError('Для координатної області не потрібні вкладення.')
+            return self.refine_local(args[0],args[-1],status,region=tuple(map(int,args[1:5])))
         if action=='refine':
             row,path,_=self.library.get(args[0])
             return self.generate(args[1],[],status,parent=row['id'],reference=path,identity=path)
         if action=='retry':
             row,_,_=self.library.get('')
             options=row.get('conditioning',{})
+            if options.get('mode')=='masked_refine':
+                return self.refine_local(row['parent'],row['prompt'],status,mask=retry_mask(self.library,row))
             for name in ('reference','control','identity'):
                 if options.get(name) and not Path(options[name]).is_file():raise ValueError('Попередній референс недоступний. Прикріпіть його повторно.')
             return self.generate(row['prompt'],row.get('references',[]),status,parent=row['id'],style=bool(options.get('style')),
@@ -204,7 +222,7 @@ class SimpleApp:
                 self.release();status('Візуальний аналіз; перше завантаження моделі може тривати.')
                 result=self.analyze(row,path)
                 return 'Орієнтовна оцінка локального ШІ (без автоматичного затвердження):\n'+json.dumps(result,ensure_ascii=False,indent=2),path
-            return f"Спрайт {row['id'][:12]}, стан: {row['status']}.\nПромпт: {row['prompt']}\nТехнічні зауваження: {', '.join(report.get('issues',[])) or 'немає'}",path
+            return f"Спрайт {row['id'][:12]}, стан: {row['status']}, розмір: {report['size'][0]}×{report['size'][1]} px.\nПромпт: {row['prompt']}\nТехнічні зауваження: {', '.join(report.get('issues',[])) or 'немає'}",path
         if action in ('approve_sprite','reject_sprite'):
             row=self.library.review(args[0],action=='approve_sprite',args[1] if len(args)>1 else '')
             msg='Затверджено для гри; ще не встановлено. Напишіть «Встанови спрайт '+row['id'][:12]+'».' if action=='approve_sprite' else 'Відхилено. Напишіть «Доопрацюй спрайт '+row['id'][:12]+': ...».'

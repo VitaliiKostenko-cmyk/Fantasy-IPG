@@ -195,6 +195,43 @@ def generation_settings(vram_gib, prompt, family="sd15", constrained=False):
                 guidance_scale=6.0 if family == "sdxl" else 7.0)
 
 
+def cpu_memory_budget(config, controlled=False, ip=False):
+    """Conservative available-RAM estimates; not a guarantee of successful loading."""
+    if config.family == "sdxl":
+        return (9 if config.cpu_dtype=="bfloat16" else 15) + (3 if controlled else 0) + (2 if ip else 0)
+    return (4 if config.cpu_dtype=="bfloat16" else 6) + (2 if controlled else 0) + (1 if ip else 0)
+
+
+def check_cpu_memory(config, controlled=False, ip=False, available=None):
+    if available is None:
+        try:
+            from cpu_preflight import available_ram
+            available=available_ram()
+        except (ImportError,OSError):
+            return None
+    needed=cpu_memory_budget(config,controlled,ip)
+    if available < needed:
+        raise RuntimeError(f"Недостатньо доступної RAM для {config.family.upper()} на CPU: "
+                           f"{available:.1f} ГБ, орієнтовно потрібно {needed} ГБ. "
+                           "Закрийте інші програми або використайте CUDA GPU. "
+                           "Модель не замінено автоматично.")
+    return {"available_gib":round(available,2),"estimated_needed_gib":needed}
+
+
+def qc_retry_negative(issues):
+    hints={
+      "insufficient_transparency":"detailed background, busy scenery, patterned backdrop",
+      "foreground_coverage":"extreme zoom, tiny distant figure, oversized character",
+      "empty_foreground":"empty scene, absence of character",
+      "clipped_or_no_margin":"close-up, cropped head, cropped boots, cut-off limbs",
+      "subject_too_small":"distant subject, tiny figure, wide shot",
+      "flat_foreground":"flat silhouette, monochrome shape, featureless face",
+      "multiple_large_regions":"multiple people, detached objects, duplicated limbs",
+      "possible_framed_scene":"rectangular illustration, poster frame, character card",
+    }
+    return ", ".join(dict.fromkeys(hints[k] for k in issues if k in hints))[:500]
+
+
 def cuda_failure(exc):
     msg = str(exc).lower()
     if "out of memory" in msg or type(exc).__name__ == "OutOfMemoryError":
@@ -317,6 +354,8 @@ class LocalEngine:
         prefix = "StableDiffusionXL" if cfg.family == "sdxl" else "StableDiffusion"
         suffix = {"text": "Pipeline", "edit": "Img2ImgPipeline", "mask": "InpaintPipeline"}[mode]
         cls = getattr(d, prefix + ("ControlNet" if controlled else "") + suffix)
+        if policy == "cpu":
+            check_cpu_memory(cfg,controlled,ip)
         dtype = getattr(t, cfg.cpu_dtype) if policy == "cpu" else t.float16
         kw = dict(torch_dtype=dtype, use_safetensors=True, local_files_only=cfg.offline)
         if controlled:
@@ -654,12 +693,13 @@ class LocalEngine:
         root.mkdir(parents=True,exist_ok=True)
         with self.lock:
             last=None
+            feedback=""
             for idx in range(candidates):
                 current_seed=randbits(63) if seed is None else (seed+idx)%2**63
                 status(f"Кандидат {idx+1}/{candidates}; seed {current_seed}")
                 image=self.render(prompt,status,reference=reference,control=control,identity=identity,
                                   strength=strength,seed=current_seed,sprite=True,single_character=True,
-                                  preserve_alpha=reference is not None,stop=stop,
+                                  preserve_alpha=reference is not None,stop=stop,negative_detail=feedback,
                                   steps=24 if self.config.family=="sdxl" else None,
                                   guidance_scale=6.5 if self.config.family=="sdxl" else None)
                 if stop(): raise GenerationCancelled("Генерацію зупинено.")
@@ -687,11 +727,14 @@ class LocalEngine:
                 image.save(path,format="PNG")
                 report=dict(qc,seed=current_seed,matte_method=matte_method,generation=self.last_run,
                             source_sha256=hashlib.sha256(raw.read_bytes()).hexdigest(),
-                            candidate_sha256=hashlib.sha256(path.read_bytes()).hexdigest())
+                            candidate_sha256=hashlib.sha256(path.read_bytes()).hexdigest(),retry_negative_detail=feedback)
                 path.with_suffix(".json").write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf-8")
                 if qc["passed"]:
                     status("Технічні перевірки пройдено; потрібне ручне затвердження анатомії та стилю.")
                     return path
                 last=path
+                # A different seed alone cannot fix recurring framing/background failures.
+                feedback=qc_retry_negative(qc["issues"])
+                if idx+1<candidates and feedback:status("Коригую негативний опис для наступного кандидата.")
                 status("Кандидат відхилено: "+", ".join(qc["issues"]))
             raise QualityRejected(f"Жоден кандидат не пройшов технічну перевірку. Останній: {last}",last)

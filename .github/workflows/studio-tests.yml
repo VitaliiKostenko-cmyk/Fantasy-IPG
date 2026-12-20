@@ -33,3 +33,7 @@ jobs:
         env:
           KLYVRA_BROWSER_SMOKE: '1'
         run: python -m unittest -v test_studio_browser
+      - name: Real Windows desktop message and preview smoke test
+        env:
+          KLYVRA_DESKTOP_SMOKE: '1'
+        run: python -m unittest -v test_studio_desktop
