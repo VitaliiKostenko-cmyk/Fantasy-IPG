@@ -9,7 +9,8 @@ import sys
 def main():
     root = Path(sys.executable if getattr(sys, 'frozen', False) else __file__).resolve().parent
     if '--self-test' in sys.argv:
-        return 0 if (root / 'START_WINDOWS.ps1').is_file() else 2
+        required = ('START_WINDOWS.ps1','simple.py','local_engine.py','sprite_quality.py','lora_dataset.py','requirements.txt','game/Fantasy_IPG_2_Alpha_004.html','node.exe')
+        return 0 if all((root / name).is_file() for name in required) else 2
     script = root / 'START_WINDOWS.ps1'
     try:
         powershell = Path(os.environ['SystemRoot']) / 'System32/WindowsPowerShell/v1.0/powershell.exe'

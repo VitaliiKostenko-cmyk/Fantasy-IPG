@@ -38,9 +38,8 @@ def improve(tools,d,ask=None,edit=None,stop=lambda:False):
     if type(n) is not int or not 1<=n<=3: raise ValueError('Invalid candidate count')
     if edit is None:
         from graphics_engine import GraphicsEngine
-        from local_engine import LocalEngine
-        engine=LocalEngine(); graphics=GraphicsEngine(tools.root)
-        def edit(p,s): return load(graphics.edit(engine,src,p,strength=s))
+        engine=tools.engine(); graphics=GraphicsEngine(tools.root)
+        def edit(p,s): return load(graphics.edit(engine,src,p,strength=s,stop=stop))
     results=[]; feedback=''
     for i in range(n):
         if stop(): break
@@ -49,6 +48,7 @@ def improve(tools,d,ask=None,edit=None,stop=lambda:False):
         path=tools.save(candidate)
         paths=[src,tools.path(path)]
         if d.get('reference'): paths.append(tools.path(d['reference']))
+        tools.release_engine()
         review=ask(paths,'Compare original, candidate and optional reference. Preserve identity, costume colors and design outside requested change. Return JSON score 0..100, acceptable boolean, issues string. Task: '+prompt)
         rank=score(review); results.append({'candidate':path,'score':rank,'review':review}); feedback=str(review.get('issues',''))[:300]
         if rank>=90: break

@@ -3,13 +3,13 @@ from pathlib import Path
 from PIL import Image, ImageOps, ImageChops
 from layers import SIZE, ITEMS, load, cut
 import numpy as np
-import cv2
 
 def normalize(im):
     return ImageOps.pad(im.convert('RGBA'), SIZE, color=(0,0,0,0))
 
 def segment(im, box):
     """GrabCut with a user-provided bounding rectangle in canvas pixels."""
+    import cv2
     x,y,w,h=map(int,box)
     if x<1 or y<1 or w<2 or h<2 or x+w>=im.width or y+h>=im.height: raise ValueError('Прямокутник має бути всередині полотна')
     rgb=np.array(im.convert('RGB')); labels=np.zeros(rgb.shape[:2],np.uint8)
@@ -27,6 +27,7 @@ def align_layer(im, x, y, width, height):
 def restore(im,mask):
     """Classical inpainting for small gaps; not anatomical reconstruction."""
     if im.size!=mask.size: raise ValueError('Розміри не збігаються')
+    import cv2
     m=np.array(mask.convert('L')); rgb=np.array(im.convert('RGB')); result=cv2.inpaint(rgb,m,3,cv2.INPAINT_TELEA)
     out=Image.fromarray(result).convert('RGBA'); out.putalpha(im.getchannel('A')); return Image.composite(out,im,mask.convert('L'))
 

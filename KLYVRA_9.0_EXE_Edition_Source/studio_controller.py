@@ -18,7 +18,10 @@ class ProjectMemory:
         self.path=Path(path or Path.home()/'KLYVRA-data'/'project.json')
     def load(self):
         if not self.path.exists(): return []
-        return json.loads(self.path.read_text(encoding='utf-8'))
+        rows=json.loads(self.path.read_text(encoding='utf-8'))
+        if not isinstance(rows,list) or any(not isinstance(r,dict) or not isinstance(r.get('kind'),str) or not isinstance(r.get('text'),str) for r in rows):
+            raise ValueError('Пошкоджена пам’ять проєкту. Файл залишено без змін.')
+        return rows
     def add(self,kind,text):
         rows=self.load()
         rows.append({'kind':kind,'text':text})
@@ -28,6 +31,12 @@ class ProjectMemory:
             tmp.write_text(json.dumps(rows,ensure_ascii=False),encoding='utf-8')
             tmp.replace(self.path)
         finally: tmp.unlink(missing_ok=True)
+
+def context_memory(rows):
+    # Keep explicit requirements in context even after many operational results.
+    requirements=[r for r in rows if r['kind']=='requirement']
+    results=[r for r in rows if r['kind']!='requirement'][-10:]
+    return [{'kind':r['kind'],'text':r['text'][:3000]} for r in requirements[-50:]+results]
 
 def approve_task(agent):
     pending=[t for t in agent.data['tasks'] if t['status']=='review']
@@ -52,7 +61,7 @@ def execute(dev,action,text,status,memory=None):
     else:
         if action=='develop': agent.enqueue(text)
         choose=model_selector(status)
-        agent.choose=lambda ctx:choose(dict(ctx,project_memory=memory.load()[-20:]))
+        agent.choose=lambda ctx:choose(dict(ctx,project_memory=context_memory(memory.load())))
         result=agent.run(status,max_steps=12,max_seconds=900)
     memory.add('result',str(result))
     return str(result)

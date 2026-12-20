@@ -45,11 +45,11 @@ def run(tools,d,ask=vision,editor=None):
         if not isinstance(prompt,str) or not 0<len(prompt)<=1000 or not .1<=strength<=.6: raise ValueError('Invalid edit settings')
         if editor is None:
             from graphics_engine import GraphicsEngine
-            from local_engine import LocalEngine
             def editor(_):
-                p=GraphicsEngine(tools.root).edit(LocalEngine(),src,prompt,strength=strength)
+                p=GraphicsEngine(tools.root).edit(tools.engine(),src,prompt,strength=strength)
                 return load(p)
         candidate=local_edit(im,mask,editor); path=tools.save(candidate)
+        tools.release_engine()
         review=ask([src,tools.path(path)],'Compare original and edited clothing. Report defects, identity and design changes, uncertainty. JSON only.')
         return json.dumps({'candidate':path,'review':review,'requires_human_review':True},ensure_ascii=False)
     raise ValueError('Unknown vision tool')

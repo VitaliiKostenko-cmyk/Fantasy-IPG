@@ -54,6 +54,7 @@ class Autonomous:
                 try:
                     names=self.dev.files(); name=next(n for n in names if n.endswith('.html')); target=self.dev.path(name)
                     status('Автономний крок '+str(t['attempts']))
+                    self.tools.release_engine()
                     decision=self.choose({'goal':GOAL,'task':t['goal'],'feedback':t['feedback'],'memory':self.data['memory'][-10:],'files':names,'source':self.dev.read(name)})
                     action=decision['tool']
                     if self.dev.stop.is_set(): t['status']='pending'; t['attempts']-=1; self.save(); return
@@ -74,13 +75,13 @@ class Autonomous:
                             backup=self.dev.root/'.history'/('auto-'+uuid.uuid4().hex)/name
                             backup.parent.mkdir(parents=True); shutil.copy2(target,backup)
                             t['rollback']={'name':name,'backup':str(backup)}; self.save()
-                        result=self.tools.run(decision,target)
+                        result=self.tools.run(decision,target,stop=self.dev.stop.is_set)
                         if action=='integrate': self.dev.validate(target,target.read_text(encoding='utf-8')); self.check(target)
                     elif action=='improve_sprite':
                         from quality_agent import improve
                         result=improve(self.tools,decision,stop=self.dev.stop.is_set)
                     elif action=='generate_asset':
-                        result=self.tools.run(decision,target)
+                        result=self.tools.run(decision,target,stop=self.dev.stop.is_set)
                     elif action=='hardware':
                         from quality_agent import hardware,profile
                         info=hardware(); result=json.dumps({'hardware':info,'profile':profile(info)})
@@ -88,8 +89,11 @@ class Autonomous:
                         result='PNG resources: '+', '.join(str(p.relative_to(self.dev.root)) for p in self.dev.root.rglob('*.png') if '.history' not in p.parts)
                     elif action=='blocked': t['status']='blocked'; t['feedback']=str(decision.get('reason','Requires manual work')); self.save(); break
                     else: raise ValueError('Unknown tool')
+                    if self.dev.stop.is_set():
+                        if backup and target: shutil.copy2(backup,target)
+                        t.pop('rollback',None); t['status']='pending'; t['attempts']=max(0,t['attempts']-1); self.save(); break
                     t.pop('rollback',None); t['feedback']=result; self.data['memory'].append({'task':t['goal'],'tool':action,'result':result})
-                    if action in ('edit','integrate') or (action=='inspect' and decision.get('done') is True): t['status']='review'; self.save(); break
+                    if action in ('edit','integrate','generate_asset','improve_sprite') or (action=='inspect' and decision.get('done') is True): t['status']='review'; self.save(); break
                 except Exception as e:
                     if backup and target: shutil.copy2(backup,target)
                     t.pop('rollback',None)

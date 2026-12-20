@@ -128,8 +128,13 @@ try {
         & $python -m venv $venv
         if ($LASTEXITCODE -ne 0) { throw 'Environment creation failed.' }
     }
-    & $vp -c 'import torch, diffusers, transformers, accelerate, PIL, tkinter, cv2, rembg, playwright'
-    if ($LASTEXITCODE -ne 0) {
+    $req = Join-Path $PSScriptRoot 'requirements.txt'
+    $reqHash = (Get-FileHash $req -Algorithm SHA256).Hash
+    $depStamp = Join-Path $root 'requirements.sha256'
+    $oldHash = if (Test-Path $depStamp) { (Get-Content $depStamp -Raw).Trim() } else { '' }
+    & $vp -c 'import torch, diffusers, transformers, accelerate, peft, PIL, tkinter, cv2, rembg, playwright'
+    $importsOk = ($LASTEXITCODE -eq 0)
+    if (!$importsOk -or $oldHash -ne $reqHash) {
         Write-Host 'Installing local AI dependencies (several GB)...'
         $gpu = Get-Command nvidia-smi -ErrorAction SilentlyContinue
         $index = 'https://download.pytorch.org/whl/cpu'
@@ -138,6 +143,9 @@ try {
         if ($LASTEXITCODE -ne 0) { throw 'PyTorch installation failed.' }
         & $vp -m pip install --retries 5 --timeout 120 -r (Join-Path $PSScriptRoot 'requirements.txt')
         if ($LASTEXITCODE -ne 0) { throw 'Dependency installation failed.' }
+        & $vp -m pip check
+        if ($LASTEXITCODE -ne 0) { throw 'Dependency compatibility check failed.' }
+        Set-Content -LiteralPath $depStamp -Value $reqHash -Encoding ASCII
     }
     & $vp -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); b=p.chromium.launch(); b.close(); p.stop()'
     if ($LASTEXITCODE -ne 0) {
@@ -175,7 +183,7 @@ try {
         $link.TargetPath = Join-Path $PSScriptRoot 'KLYVRA.exe'
         if (!(Test-Path $link.TargetPath)) { $link.TargetPath = Join-Path $PSScriptRoot 'KLYVRA.bat' }
         $link.WorkingDirectory = $PSScriptRoot
-        $link.Description = 'KLYVRA 9.0 - local game development agent'
+        $link.Description = 'KLYVRA 10.0 - local game development agent'
         $link.IconLocation = (Join-Path $venv 'Scripts\pythonw.exe') + ',0'
         $link.Save()
     } catch { Write-Warning "Desktop shortcut could not be created: $_" }

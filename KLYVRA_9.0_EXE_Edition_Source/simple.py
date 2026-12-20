@@ -108,7 +108,7 @@ class SimpleApp:
         if not self.refs:self.attach_file()
         if not self.refs:return
         prompt=self.entry.get('1.0','end').strip()
-        if not prompt:return messagebox.showinfo('KLYVRA','Опишіть потрібні зміни (англійською для SD 1.5).')
+        if not prompt:return messagebox.showinfo('KLYVRA','Опишіть потрібні зміни (англійською для SDXL).')
         strength=simpledialog.askfloat('Редагування','Сила зміни (0.1–0.85)',initialvalue=.35,minvalue=.1,maxvalue=.85)
         if strength is None:return
         ref=self.refs[0]; self.last_prompt=prompt; self.busy=True; self.started=time.monotonic(); self.phase='Редагування'; self.send.configure(state='disabled')
@@ -186,7 +186,7 @@ class SimpleApp:
             self.stop_request()
             return
         if action != 'chat':
-            if self.busy:
+            if self.busy or self.chat_busy:
                 self.append('\nДочекайтеся завершення поточної операції.\n')
                 return
             self.entry.delete('1.0','end')
@@ -197,14 +197,15 @@ class SimpleApp:
             self.dev.stop.clear()
             def studio_worker():
                 try:
+                    self.engine.release()
                     result=execute(self.dev,action,task,lambda s:self.q.put((None,s)))
                     self.q.put(('studio_done',result))
                 except Exception as e:
                     self.q.put(('studio_done','Помилка: '+str(e)))
             threading.Thread(target=studio_worker,daemon=True).start()
             return
-        if route(prompt):
-            if self.busy:
+        if route(prompt) or (self.refs and is_edit(prompt)):
+            if self.busy or self.chat_busy:
                 self.append('\nГрафічна операція вже виконується.\n')
                 return
             self.entry.delete('1.0','end')
@@ -213,21 +214,25 @@ class SimpleApp:
             self.started=time.monotonic()
             self.phase='Графіка'
             refs=list(self.refs)
+            self.dev.stop.clear()
             def graphic():
                 try:
                     status=lambda s:self.q.put((None,s))
-                    result=self.graphics.edit(self.engine,refs[0],prompt,status,.35) if refs else self.engine.generate(prompt,status)
+                    if len(refs)>2: raise ValueError('Прикріпіть один референс і (за потреби) одну карту ControlNet.')
+                    result=self.engine.generate(prompt,status,reference=refs[0] if refs else None,
+                        control_image=refs[1] if len(refs)==2 else None,stop=self.dev.stop.is_set)
                     self.q.put(('graphic_done',result))
                 except Exception as e:self.q.put(('graphic_error',str(e)))
             threading.Thread(target=graphic,daemon=True).start()
             return
-        if self.chat_busy:return
+        if self.chat_busy or self.busy:return
         self.entry.delete('1.0','end')
         self.append('\nВи: '+prompt+'\nKLYVRA: ')
         self.chat_busy=True
         self.chat_stop.clear()
         def worker():
             try:
+                self.engine.release()
                 self.chat.chat(prompt,lambda s:self.q.put(('chat_status',s)),lambda t:self.q.put(('token',t)),self.chat_stop)
                 self.q.put(('chat_done',''))
             except Exception as e:self.q.put(('chat_done','\nПомилка: '+str(e)))
@@ -251,12 +256,13 @@ class SimpleApp:
                     self.busy=False
                     if ok=='graphic_done':
                         self.current=value
+                        self.refs=[]
                         with Image.open(value) as im:
                             im.thumbnail((640,480))
                             photo=ImageTk.PhotoImage(im.copy())
                         if not hasattr(self,'previews'):self.previews=[]
                         self.previews.append(photo)
-                        self.append('\nЗбережено: '+str(value)+'\n')
+                        self.append('\nКандидат: '+str(value)+'\nТехнічний звіт поруч (.json). Стиль і анатомію потрібно затвердити вручну.\n')
                         self.dialog.configure(state='normal')
                         self.dialog.image_create('end',image=photo)
                         self.dialog.configure(state='disabled')
