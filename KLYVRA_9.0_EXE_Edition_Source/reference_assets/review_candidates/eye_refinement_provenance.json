@@ -1,0 +1,10 @@
+{
+  "source_run": 50527358330,
+  "source_artifact": 17325955914,
+  "artifact_sha256": "d683348304514de6baba053c0eb319e02809ad08be8c49c8ad1d2b3c74b79043",
+  "source_sha256": "9e637bb125a0a981bf8baad1668ceebb9d440b7bf4815fe5e5bf75238c7213ef",
+  "eye_mask_sha256": "ef1bfae45a02081bf7ab5436895e928ebaa3728633f6790e5889d1ff8e768a5c",
+  "original_detail_sha256": "3aedfbe703cf4eb43e759b7311fbaad7ed1510326777a415f263a99742d26297",
+  "approved_for_training": false,
+  "approved_for_game": false
+}

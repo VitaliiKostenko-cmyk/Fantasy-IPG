@@ -1,0 +1,47 @@
+import hashlib
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+from PIL import Image
+from lora_readiness import readiness
+
+class ReadinessTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp=TemporaryDirectory();self.addCleanup(self.tmp.cleanup)
+        self.root=Path(self.tmp.name)
+        self.records=[]
+        for i,color in enumerate(("purple","red")):
+            image=self.root/f"{i}.png"; Image.new("RGB",(128,192),color).save(image)
+            caption=self.root/f"{i}.txt"; caption.write_text("original character")
+            h=lambda p:hashlib.sha256(p.read_bytes()).hexdigest()
+            self.records.append({"sample_id":str(i),"file":image.name,"caption_file":caption.name,
+              "prepared_sha256":h(image),"caption_sha256":h(caption),"size":[128,192],
+              "original_source_sha256":h(image),"source_family":f"family{i}",
+              "role":"original_single_character","rights_confirmed":True,"rights":"owned",
+              "permission_note":"Test authorization","approved_for_training":True,"reviewer":"Test reviewer"})
+
+    def test_all_requirements_met(self):
+        r=readiness(self.records,self.root)
+        self.assertTrue(r["ready_for_training"])
+        self.assertEqual(len(r["training_manifest"]),2)
+
+    def test_pending_and_same_lineage_blocked(self):
+        self.records[1]["rights_confirmed"]=False
+        r=readiness(self.records,self.root)
+        self.assertFalse(r["ready_for_training"])
+        self.assertEqual(r["eligible_sample_count"],1)
+        self.assertEqual(r["training_manifest"],[])
+        self.records[1]["rights_confirmed"]=True
+        self.records[1]["source_family"]=self.records[0]["source_family"]
+        r=readiness(self.records,self.root)
+        self.assertFalse(r["ready_for_training"])
+        self.assertIn("at_least_two_independent_source_families_required",r["blockers"])
+
+    def test_modified_caption_or_generated_art_blocked(self):
+        self.records[1]["role"]="generated_derivative"
+        (self.root/"0.txt").write_text("changed")
+        r=readiness(self.records,self.root)
+        self.assertEqual(r["eligible_sample_count"],0)
+        self.assertEqual(r["training_manifest"],[])
+
+if __name__=="__main__": unittest.main()

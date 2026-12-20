@@ -1,0 +1,61 @@
+{
+  "reference_sha256": "ab46b9d5c61167f06c86896fc2d4b05f27066a6377d97786350b3cdd7b00d489",
+  "candidate_count": 2,
+  "usable_count": 2,
+  "same_settings_distinct_seed_pairs": 0,
+  "pairwise_reports": [
+    {
+      "kind": "different_settings_same_seed",
+      "profiles": [
+        "geometry",
+        "variation"
+      ],
+      "seeds": [
+        137,
+        137
+      ],
+      "evidence": "legacy_same_artifact_no_asset_hashes",
+      "pairwise_reference_fit": {
+        "silhouette_iou": 0.8231,
+        "foreground_palette_intersection": 0.6958,
+        "registered_vertical_palette_bands": {
+          "upper": 0.7524,
+          "middle": 0.6426,
+          "lower": 0.5491
+        },
+        "technical_reference_fit": 0.7913,
+        "note": "Heuristic: 75% registered silhouette, 25% foreground palette. Not art, identity, or anatomy approval."
+      },
+      "reference_metric_delta": {
+        "silhouette_iou": 0.151,
+        "foreground_palette_intersection": 0.0401,
+        "technical_reference_fit": 0.1033
+      },
+      "identical_candidate_bytes": false,
+      "timing": [
+        {
+          "pipeline_reused": false,
+          "load_seconds": 137.526,
+          "inference_seconds": 142.13,
+          "identity_embeddings_reused": null,
+          "identity_embedding_seconds": null
+        },
+        {
+          "pipeline_reused": true,
+          "load_seconds": 0.0,
+          "inference_seconds": 120.647,
+          "identity_embeddings_reused": null,
+          "identity_embedding_seconds": null
+        }
+      ],
+      "same_seed": true,
+      "art_approval": false
+    }
+  ],
+  "same_settings_timing": [],
+  "mean_pairwise_technical_fit": null,
+  "note": "Color and silhouette metrics are technical proxies, not semantic style or anatomy scores. Timing does not prove seed-independent speedup.",
+  "github_run_id": 50521202068,
+  "artifact_id": 17322938574,
+  "commit_sha": "5e8ab0cd56314750a115cba1f434031b862d7c63"
+}

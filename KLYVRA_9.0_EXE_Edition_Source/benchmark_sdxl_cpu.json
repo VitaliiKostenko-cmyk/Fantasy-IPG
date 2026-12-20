@@ -1,0 +1,29 @@
+{
+  "profiles": [
+    {
+      "id": "sdxl_cpu_smoke",
+      "config": {
+        "family": "sdxl",
+        "cpu_dtype": "bfloat16",
+        "model_variant": "fp16"
+      }
+    }
+  ],
+  "cases": [
+    {
+      "id": "original_dark_elf",
+      "prompt": "Full-body original adult dark elf scout, relaxed standing, both hands visible, silver-lavender ponytail, plum brown skin, red eyes, opaque purple tunic, gold trim, trousers, boots, plain background",
+      "seeds": [
+        42
+      ],
+      "options": {
+        "size": [
+          256,
+          384
+        ],
+        "steps": 4
+      }
+    }
+  ],
+  "purpose": "smoke"
+}

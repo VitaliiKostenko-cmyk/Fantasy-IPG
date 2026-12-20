@@ -1,56 +1,22 @@
-# KLYVRA 10.0 — SDXL graphics
+# KLYVRA 10.0 — integrated SDXL graphics
 
-Default configuration uses SDXL base, no optional adapters, two bounded sprite candidates,
-CPU-based background matting and a technical QA report. On GPUs with limited memory the
-pipeline uses CPU offload; on a recoverable CUDA error it retries once at lower resolution.
-CPU-only rendering is supported but can take a long time. First generation downloads models.
-No game file is changed by generation.
+The full tested graphics implementation from klyvra-graphics-sdxl is integrated into the
+Studio. Default family SDXL. The dialog generates up to two single-character candidates.
+An attached reference enables img2img and IP-Adapter; the second attached image is an aligned,
+precomputed ControlNet map (default Canny). The source alpha is retained during editing.
+For new opaque images, border-connected matting is attempted first, with CPU ISNet fallback.
+Technical checks reject insufficient transparency, clipped/too-small subjects, large
+disconnected regions and probable filled panels. Results are candidates, not art approvals.
+The JSON report binds raw and processed images by SHA-256 and includes seeds, actual inference
+configuration and timing. No automatic writing into the game or training approval.
 
-A user can create `%USERPROFILE%/KLYVRA-data/graphics.json`, or specify its path in
-`KLYVRA_GRAPHICS_CONFIG` before launching. Restart KLYVRA after changing the configuration.
-Only use compatible and authorized SDXL model weights. Example (replace placeholders):
+Configure using the environment variables described in GRAPHICS_DEV.md.
+Use KLYVRA_GRAPHICS_IP_VARIANT=plus for SDXL IP-Adapter Plus; configure a compatible control
+model via KLYVRA_GRAPHICS_CONTROL and a local approved LoRA via KLYVRA_GRAPHICS_LORA.
+The optional adapters download on first use; a CUDA GPU is recommended for quality trials.
+Read ART_DIRECTION.md for the approved original art direction. The style prompt is not trained weights.
 
-```json
-{
-  "model": "stabilityai/stable-diffusion-xl-base-1.0",
-  "ip_adapter": {
-    "model": "h94/IP-Adapter",
-    "subfolder": "sdxl_models",
-    "weight_name": "ip-adapter-plus_sdxl_vit-h.safetensors",
-    "image_encoder_folder": "models/image_encoder",
-    "scale": 0.55
-  },
-  "controlnet": "<compatible SDXL ControlNet repository or local directory>",
-  "controlnet_scale": 0.65,
-  "lora": "D:/KLYVRA_Runtime/Models/approved_original.safetensors",
-  "lora_scale": 0.8
-}
-```
-
-Omit optional keys not yet configured. The IP-Adapter is used only with a reference image.
-ControlNet expects an already prepared conditioning image matched to the selected ControlNet
-(e.g. a pose or edge map); the app does not infer a pose map from a photo. A second attached image
-is consent to use it as a control map. Optional adapter integration is not claimed GPU-verified.
-The local LoRA must be a compatible safetensors file. No LoRA is bundled.
-
-## Original training dataset
-
-Create a local approval manifest next to your permitted source images, with entries such as:
-
-```json
-[
-  {
-    "path": "original/elf.png",
-    "sha256": "<SHA-256 of approved image>",
-    "approved": true,
-    "rights": "own_original",
-    "caption": "full body adult elf, original approved costume, cel shaded"
-  }
-]
-```
-
-Use `python lora_dataset.py approval.json training_dataset`. The tool checks paths,
-file hashes, required affirmative approval, training rights, uniqueness, dimensions and captions.
-It prepares PNGs and metadata.jsonl for an SDXL training tool. It does not train any weights,
-does not use scraped art and does not accept generated candidates automatically. Ten unique
-approved images are a minimum input check, not a claim of sufficient training quality.
+LoRA intake, permission review, SHA-256 provenance, group-separated train/validation dataset
+and trainer launch plan are documented in GRAPHICS_DEV.md. Use original_lora_intake.py and
+lora_review.py to obtain explicit authorized human reviews before preparing datasets. No
+trained artistic LoRA is bundled; rejected and pending candidates must not train it.

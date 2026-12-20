@@ -1,0 +1,16 @@
+{
+  "source_sha256": "9e747229b49d04ab3bca37f0981dd16b4f6719daaad54d0e3bf2c7809f70edc7",
+  "source_size": [
+    1024,
+    1536
+  ],
+  "source_bounds": [
+    224,
+    9,
+    761,
+    1524
+  ],
+  "unique_images": 1,
+  "ready_for_training": false,
+  "reason": "One reference only; require rights confirmation and diverse reviewed originals"
+}

@@ -1,0 +1,86 @@
+{
+  "verified_files": 5,
+  "exact_existing_reference_sources": 1,
+  "pending_single_character_originals": 1,
+  "excluded_full_sheets": 3,
+  "ready_for_training": false,
+  "training_count": 0,
+  "entries": [
+    {
+      "name": "Аркуш дизайну ельфійки на пергаменті.png",
+      "sha256": "2e0e32b01ad1dccb71b4c2f383c1d42f03af0a638fbc63d7bc801ffef3b82a9f",
+      "size": [
+        1199,
+        1312
+      ],
+      "mode": "RGB",
+      "model_generated": true,
+      "source_family": "klyvra_dark_elf_design",
+      "role": "pending_multiview_design_sheet",
+      "note": "Multiple figures, face panels, poses and decorative frame. Excluded as a whole from single-character training; any approved crop must retain the same source family.",
+      "rights_confirmed": false,
+      "approved_for_training": false
+    },
+    {
+      "name": "Ельфійка з білим волоссям у фіолетовому вбранні.png",
+      "sha256": "7fcf0e730e8929a6db46114ebedf7d0ac2cf9457ddff3a89fe3fe2047bf03300",
+      "size": [
+        1024,
+        1536
+      ],
+      "mode": "RGBA",
+      "model_generated": true,
+      "source_family": "klyvra_dark_elf_design",
+      "role": "pending_single_character_original",
+      "note": "Visually reviewed: a distinct full-body pose in the same illustration style, alternate clothing and opaque/graded backdrop; requires explicit approval and matte review.",
+      "rights_confirmed": false,
+      "approved_for_training": false
+    },
+    {
+      "name": "Темна ельфійка у фіолетово-золотому вбранні.png",
+      "sha256": "9e747229b49d04ab3bca37f0981dd16b4f6719daaad54d0e3bf2c7809f70edc7",
+      "size": [
+        1024,
+        1536
+      ],
+      "mode": "RGBA",
+      "model_generated": true,
+      "source_family": "klyvra_dark_elf_design",
+      "role": "existing_approved_reference_source",
+      "note": "Exact SHA-256 match with the already staged source; do not add as a new independent sample.",
+      "rights_confirmed": false,
+      "approved_for_training": false
+    },
+    {
+      "name": "Темноельфійка: аркуш образів і емоцій.png",
+      "sha256": "7b7bca6d9ef0087ea0da3832fd976abc700253771929155112abc92e15303a88",
+      "size": [
+        1199,
+        1312
+      ],
+      "mode": "RGBA",
+      "model_generated": true,
+      "source_family": "klyvra_dark_elf_design",
+      "role": "pending_multiview_design_sheet",
+      "note": "Multiple figures, face panels, poses and decorative frame. Excluded as a whole from single-character training; any approved crop must retain the same source family.",
+      "rights_confirmed": false,
+      "approved_for_training": false
+    },
+    {
+      "name": "Темноельфійка: аркуш персонажа.png",
+      "sha256": "137a2b23607cbd60c59360a2cacd0b029adba09e9277e5291aa8e97938a86e1f",
+      "size": [
+        1199,
+        1312
+      ],
+      "mode": "RGBA",
+      "model_generated": true,
+      "source_family": "klyvra_dark_elf_design",
+      "role": "pending_multiview_design_sheet",
+      "note": "Multiple figures, face panels, poses and decorative frame. Excluded as a whole from single-character training; any approved crop must retain the same source family.",
+      "rights_confirmed": false,
+      "approved_for_training": false
+    }
+  ],
+  "note": "Files verified in user's saved art. Only metadata recorded; no new private source image was uploaded, and no rights or training approval inferred."
+}

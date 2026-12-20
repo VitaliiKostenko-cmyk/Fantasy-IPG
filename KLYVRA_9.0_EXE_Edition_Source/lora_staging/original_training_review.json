@@ -1,0 +1,22 @@
+[
+  {
+    "sample_id": "original_reference_001",
+    "file": "reference_001.png",
+    "caption_file": "reference_001.txt",
+    "prepared_sha256": "7eca6a9a3f5043f5b2772a6451cf8e55b3c11778af1e37900800e7b6c7c82218",
+    "caption_sha256": "c5e7ba4383f940a2e080a43b3b8e1f3de42fcb9948f9a40fee994f8c7f45e9d5",
+    "size": [
+      1024,
+      1536
+    ],
+    "original_source_sha256": "9e747229b49d04ab3bca37f0981dd16b4f6719daaad54d0e3bf2c7809f70edc7",
+    "source_family": "klyvra_dark_elf_design",
+    "role": "original_single_character",
+    "rights_confirmed": false,
+    "rights": null,
+    "permission_note": null,
+    "approved_for_training": false,
+    "reviewer": null,
+    "note": "Original staged reference already supplied. Caption verified visually; training rights and approval pending."
+  }
+]

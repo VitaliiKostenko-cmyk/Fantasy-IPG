@@ -219,8 +219,9 @@ class SimpleApp:
                 try:
                     status=lambda s:self.q.put((None,s))
                     if len(refs)>2: raise ValueError('Прикріпіть один референс і (за потреби) одну карту ControlNet.')
-                    result=self.engine.generate(prompt,status,reference=refs[0] if refs else None,
-                        control_image=refs[1] if len(refs)==2 else None,stop=self.dev.stop.is_set)
+                    result=self.engine.generate_checked(prompt,status,reference=refs[0] if refs else None,
+                        identity=refs[0] if refs else None,control=refs[1] if len(refs)==2 else None,
+                        stop=self.dev.stop.is_set)
                     self.q.put(('graphic_done',result))
                 except Exception as e:self.q.put(('graphic_error',str(e)))
             threading.Thread(target=graphic,daemon=True).start()

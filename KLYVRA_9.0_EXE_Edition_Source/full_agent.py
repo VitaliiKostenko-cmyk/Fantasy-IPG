@@ -32,7 +32,7 @@ class Tools:
         if a=='generate_asset':
             prompt=d['prompt']
             if not isinstance(prompt,str) or not 0<len(prompt)<=1000: raise ValueError('Invalid prompt')
-            path=self.engine().generate(prompt,stop=stop)
+            path=self.engine().generate_checked(prompt,stop=stop)
             return str(path.relative_to(self.root))
         if a=='extract':
             s=game.read_text(encoding='utf-8'); m=re.search(r'<svg id="nairis"[^>]*>\s*<image href="data:image/[^;]+;base64,([^\"]+)"',s)

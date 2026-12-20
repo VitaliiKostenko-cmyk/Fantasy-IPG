@@ -1,0 +1,26 @@
+{
+  "profiles": [
+    {"id": "sd15", "config": {"family": "sd15"}},
+    {"id": "sdxl", "config": {"family": "sdxl"}}
+  ],
+  "cases": [
+    {
+      "id": "dark_elf_neutral",
+      "prompt": "Original adult dark elf woman scout, compact adult build, plum brown skin, red eyes, silver-lavender high ponytail, opaque purple tunic with simple gold piping, dark trousers, gloves, practical boots, standing three-quarter view, relaxed hands, full-body framing",
+      "seeds": [42, 314],
+      "options": {"size": [512, 768], "steps": 30}
+    },
+    {
+      "id": "dark_elf_action",
+      "prompt": "Original adult dark elf woman scout, compact adult build, plum brown skin, red eyes, silver-lavender high ponytail, opaque purple tunic with simple gold piping, dark trousers, gloves, practical boots, alert action stance, both hands visible, full-body framing",
+      "seeds": [42, 314],
+      "options": {"size": [512, 768], "steps": 30}
+    },
+    {
+      "id": "human_courier",
+      "prompt": "Original adult human male courier, broad shoulders, warm brown skin, short wavy black hair, teal travel jacket, opaque brown trousers, messenger satchel, sturdy boots, relaxed standing pose, full-body framing",
+      "seeds": [42, 314],
+      "options": {"size": [512, 768], "steps": 30}
+    }
+  ]
+}

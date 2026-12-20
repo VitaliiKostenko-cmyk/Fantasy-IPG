@@ -1,0 +1,27 @@
+{
+  "profiles": [
+    {
+      "id": "sd15_cpu",
+      "config": {
+        "family": "sd15"
+      }
+    }
+  ],
+  "cases": [
+    {
+      "id": "original_elf",
+      "prompt": "Full-body original adult elf ranger, mature face, silver hair, plum skin, opaque green travel coat, trousers and boots, both hands visible, front standing pose, simple flat colors",
+      "seeds": [
+        42
+      ],
+      "options": {
+        "size": [
+          384,
+          576
+        ],
+        "steps": 12
+      }
+    }
+  ],
+  "purpose": "smoke"
+}

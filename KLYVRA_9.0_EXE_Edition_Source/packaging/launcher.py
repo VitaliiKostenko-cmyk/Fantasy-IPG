@@ -9,7 +9,7 @@ import sys
 def main():
     root = Path(sys.executable if getattr(sys, 'frozen', False) else __file__).resolve().parent
     if '--self-test' in sys.argv:
-        required = ('START_WINDOWS.ps1','simple.py','local_engine.py','sprite_quality.py','lora_dataset.py','requirements.txt','game/Fantasy_IPG_2_Alpha_004.html','node.exe')
+        required = ('START_WINDOWS.ps1','simple.py','local_engine.py','sprite_quality.py','studio_sprite_qc.py','lora_dataset.py','requirements.txt','game/Fantasy_IPG_2_Alpha_004.html','node.exe')
         return 0 if all((root / name).is_file() for name in required) else 2
     script = root / 'START_WINDOWS.ps1'
     try:

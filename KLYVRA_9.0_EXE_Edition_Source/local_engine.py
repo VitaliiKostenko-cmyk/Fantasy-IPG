@@ -1,211 +1,693 @@
-"""Reusable SDXL generation with bounded VRAM recovery and review-only sprites."""
+"""Lazy, single-pipeline local sprite generation (Diffusers 0.32.2)."""
+from dataclasses import dataclass, replace
 import gc
-import json
+import hashlib
+from math import isfinite
+from time import perf_counter
 import os
-import secrets
 from pathlib import Path
-from uuid import uuid4
+from secrets import randbits
 from threading import RLock
-from PIL import Image, ImageOps
-from sprite_quality import inspect_sprite
+from uuid import uuid4
 
-SDXL = 'stabilityai/stable-diffusion-xl-base-1.0'
-STYLE = 'original_cel_rpg_v1'
-STYLE_PROMPT = ('original fantasy RPG character, polished hand-painted cel shading, clean confident silhouette, '
-                'detailed tailored costume, controlled highlights and shadows, single adult character, '
-                'full body from head to boots, centered with generous margins, plain neutral background')
-NEGATIVE = ('multiple characters, character sheet, extra limbs, duplicated face, malformed hands, '
-            'cropped head, cropped feet, text, watermark, blurry, low detail, busy scenery')
+from PIL import Image, ImageOps
+
+MODELS = {
+    "sdxl": "stabilityai/stable-diffusion-xl-base-1.0",
+    "sd15": "stable-diffusion-v1-5/stable-diffusion-v1-5",
+}
+IP_PLUS_WEIGHT = "ip-adapter-plus_sdxl_vit-h.safetensors"
+IP_PLUS_ENCODER = "models/image_encoder"
+CONTROL_MODELS = {
+    "sdxl": "diffusers/controlnet-canny-sdxl-1.0",
+    "sd15": "lllyasviel/control_v11p_sd15_canny",
+}
+IP_WEIGHTS = {
+    "sdxl": ("sdxl_models", "ip-adapter_sdxl.safetensors"),
+    "sd15": ("models", "ip-adapter_sd15.safetensors"),
+}
+# Generic original game-art direction, not a reproduction of a named game asset.
+STYLE_ID = "original_cel_rpg_v1"
+STYLE = ("hand-drawn 2D RPG sprite, dark ink contours, flat colors, two-tone cel shading, "
+         "graphic highlights, expressive eyes, defined hair strands, stylized adult proportions")
+NEGATIVE = "blurry, low quality, extra limbs, malformed hands, cropped head, cropped feet"
+SPRITE_NEGATIVE = ("photorealism, 3d render, painterly brush texture, heavy airbrushing, "
+                   "cluttered costume, incoherent ornaments, extreme proportions, "
+                   "long distorted limbs, extra fingers, noisy outlines, videogame HUD, text, watermark")
+
+
+SINGLE_CHARACTER = "one character only, full body, centered, plain solid background, empty margins, head and boots visible"
+SINGLE_NEGATIVE = "picture frame, decorative border, tarot card, landscape, scenery, multiple views, multiple characters, duplicate figure, turnaround sheet, cropped feet, cropped head"
+
+
+def art_prompt(prompt, sprite=True):
+    if sprite:
+        return f"{prompt}, {STYLE}", f"{NEGATIVE}, {SPRITE_NEGATIVE}"
+    return prompt, NEGATIVE
+
+
+def fit_prompt(tokenizer, primary, secondary=""):
+    """Bound the actual tokenizer's sequence, not an approximate word count."""
+    if tokenizer is None:
+        return ", ".join(x for x in (primary,secondary) if x)
+    limit = tokenizer.model_max_length - tokenizer.num_special_tokens_to_add(pair=False)
+    if limit <= 0:
+        raise ValueError("Invalid tokenizer token limit")
+    text = ", ".join(x for x in (primary,secondary) if x)
+    ids = tokenizer.encode(text, add_special_tokens=False)
+    if len(ids) <= limit:
+        return text
+    # Decode the bounded prefix, then recheck in case BPE boundary changes.
+    while ids:
+        ids = ids[:limit]
+        bounded = tokenizer.decode(ids, skip_special_tokens=True)
+        if len(tokenizer.encode(bounded, add_special_tokens=False)) <= limit:
+            return bounded
+        ids.pop()
+    return ""
+
+
+def bounded_prompts(pipe, prompt, sprite, single_character=False, negative_detail=""):
+    tok = getattr(pipe,"tokenizer",None)
+    tok2 = getattr(pipe,"tokenizer_2",None)
+    neg = NEGATIVE + (", " + SPRITE_NEGATIVE if sprite else "")
+    framing = SINGLE_CHARACTER + ", " if single_character else ""
+    if negative_detail:
+        neg = negative_detail + ", " + neg
+    if single_character:
+        neg = SINGLE_NEGATIVE + ", " + neg
+    args = {"prompt":fit_prompt(tok,framing+prompt,STYLE if sprite else ""),
+            "negative_prompt":fit_prompt(tok,neg)}
+    if tok2 is not None:
+        # Subject priority in encoder 1, style priority in encoder 2.
+        # In single-sprite mode put the specific appearance in both encoders:
+        # otherwise the long generic style prefix can truncate clothing and eyes.
+        args["prompt_2"] = fit_prompt(tok2,framing+prompt,STYLE) if single_character and sprite else (
+            fit_prompt(tok2,STYLE,prompt) if sprite else fit_prompt(tok2,framing+prompt))
+        negative_style = (SINGLE_NEGATIVE+", " if single_character else "") + (negative_detail+", " if negative_detail else "") + SPRITE_NEGATIVE
+        args["negative_prompt_2"] = fit_prompt(tok2,negative_style,NEGATIVE) if sprite else fit_prompt(tok2,neg)
+    return args
+
+
+MAX_PIXELS = 16_000_000
+
+
+@dataclass(frozen=True)
+class EngineConfig:
+    family: str = "sdxl"
+    model: str = ""
+    lora: str = ""
+    lora_scale: float = 0.8
+    control_model: str = ""
+    ip_scale: float = 0.55
+    offline: bool = False
+    cpu_fallback: bool = True
+    cpu_dtype: str = "float32"
+    model_variant: str = ""
+    scheduler: str = "default"
+    control_scale: float = 0.75
+    ip_variant: str = "base"
+    cache_identity_embeddings: bool = False
+    cache_text_embeddings: bool = False
+
+    def __post_init__(self):
+        if self.ip_variant not in ("base", "plus") or (self.ip_variant == "plus" and self.family != "sdxl"):
+            raise ValueError("IP-Adapter Plus is supported only for SDXL")
+        if type(self.cache_identity_embeddings) is not bool:
+            raise ValueError("cache_identity_embeddings must be boolean")
+        if type(self.cache_text_embeddings) is not bool:
+            raise ValueError("cache_text_embeddings must be boolean")
+        if self.scheduler not in ("default","dpmpp_2m_karras"):
+            raise ValueError("Unsupported diffusion scheduler")
+        if self.model_variant not in ("","fp16"):
+            raise ValueError("Unsupported model weight variant")
+        if self.cpu_dtype not in ("float32","bfloat16"):
+            raise ValueError("CPU dtype must be float32 or bfloat16")
+        if self.family not in MODELS:
+            raise ValueError("family must be sdxl or sd15")
+        if not 0 <= self.lora_scale <= 2 or not 0 <= self.ip_scale <= 1:
+            raise ValueError("Adapter scale out of range")
+        if not 0 <= self.control_scale <= 2:
+            raise ValueError("ControlNet scale out of range")
+        if self.lora:
+            p = Path(self.lora)
+            if p.suffix.lower() != ".safetensors" or not p.is_file():
+                raise ValueError("LoRA must be an existing local .safetensors file")
+
+    @classmethod
+    def from_env(cls):
+        return cls(
+            family=os.environ.get("KLYVRA_GRAPHICS_FAMILY", "sdxl"),
+            model=os.environ.get("KLYVRA_GRAPHICS_MODEL", ""),
+            lora=os.environ.get("KLYVRA_GRAPHICS_LORA", ""),
+            control_model=os.environ.get("KLYVRA_GRAPHICS_CONTROL", ""),
+            control_scale=float(os.environ.get("KLYVRA_GRAPHICS_CONTROL_SCALE", "0.75")),
+            ip_scale=float(os.environ.get("KLYVRA_GRAPHICS_IP_SCALE", "0.55")),
+            lora_scale=float(os.environ.get("KLYVRA_GRAPHICS_LORA_SCALE", "0.8")),
+            offline=os.environ.get("HF_HUB_OFFLINE") == "1",
+            cpu_fallback=os.environ.get("KLYVRA_GRAPHICS_CPU_FALLBACK", "1") == "1",
+            cpu_dtype=os.environ.get("KLYVRA_GRAPHICS_CPU_DTYPE","float32"),
+            model_variant=os.environ.get("KLYVRA_GRAPHICS_VARIANT",""),
+            scheduler=os.environ.get("KLYVRA_GRAPHICS_SCHEDULER","default"),
+            ip_variant=os.environ.get("KLYVRA_GRAPHICS_IP_VARIANT","base"),
+            cache_identity_embeddings=os.environ.get("KLYVRA_GRAPHICS_CACHE_IDENTITY","0") == "1",
+            cache_text_embeddings=os.environ.get("KLYVRA_GRAPHICS_CACHE_TEXT","0") == "1",
+        )
+
+
+def latent_health(latents):
+    """Read one scalar per denoising step; report numeric health, never art quality."""
+    if latents is None:
+        return None
+    peak=float(latents.detach().abs().amax().item())
+    if not isfinite(peak):
+        raise FloatingPointError("Non-finite diffusion latent; invalid image rejected")
+    return peak
+
+
+def configure_scheduler(pipe, name):
+    """Switch from checkpoint defaults only when a caller explicitly requests it."""
+    if name == "default":
+        return
+    if name != "dpmpp_2m_karras":
+        raise ValueError("Unsupported diffusion scheduler")
+    from diffusers import DPMSolverMultistepScheduler
+    pipe.scheduler = DPMSolverMultistepScheduler.from_config(
+        pipe.scheduler.config, algorithm_type="dpmsolver++",
+        solver_order=2, use_karras_sigmas=True)
+
+
+def generation_settings(vram_gib, prompt, family="sd15", constrained=False):
+    """Heuristic, not a guarantee of fitting particular hardware."""
+    if family not in MODELS:
+        raise ValueError("Unknown model family")
+    portrait = any(x in prompt.casefold() for x in
+                   ("portrait", "портрет", "sprite", "спрайт", "персонаж", "character"))
+    landscape = any(x in prompt.casefold() for x in ("landscape", "панорама", "пейзаж"))
+    if family == "sdxl":
+        short, long = (768, 1152) if vram_gib >= 10 else (640, 960) if vram_gib >= 6 else (512, 768)
+    else:
+        short, long = (512, 768) if vram_gib >= 6 else (512, 512)
+    if constrained:
+        short, long = (384, 576) if family == "sd15" else (512, 768)
+    size = (long, short) if landscape else (short, long) if portrait else (short, short)
+    return dict(width=size[0], height=size[1], num_inference_steps=28 if family == "sdxl" else 25,
+                guidance_scale=6.0 if family == "sdxl" else 7.0)
+
+
+def cuda_failure(exc):
+    msg = str(exc).lower()
+    if "out of memory" in msg or type(exc).__name__ == "OutOfMemoryError":
+        return "oom"
+    if any(x in msg for x in ("cuda", "cublas", "cudnn", "device-side assert")):
+        return "cuda"
+    return None
+
+
+def open_image(value, mode="RGBA"):
+    if isinstance(value, Image.Image):
+        if value.width * value.height > MAX_PIXELS:
+            raise ValueError("Image too large")
+        return ImageOps.exif_transpose(value).convert(mode)
+    with Image.open(value) as im:
+        if im.width * im.height > MAX_PIXELS:
+            raise ValueError("Image too large")
+        return ImageOps.exif_transpose(im).convert(mode)
+
+
+def flatten(im):
+    rgba = im.convert("RGBA")
+    bg = Image.new("RGBA", rgba.size, "white")
+    bg.alpha_composite(rgba)
+    return bg.convert("RGB")
+
+
+def fit_box(size, canvas):
+    scale = min(canvas[0] / size[0], canvas[1] / size[1])
+    w, h = (max(1, round(n * scale)) for n in size)
+    x, y = (canvas[0] - w) // 2, (canvas[1] - h) // 2
+    return x, y, x + w, y + h
+
+
+def fit(im, canvas, box, mask=False, background="white"):
+    out = Image.new("L" if mask else "RGB", canvas, 0 if mask else background)
+    out.paste(im.resize((box[2]-box[0], box[3]-box[1]),
+                        Image.Resampling.NEAREST if mask else Image.Resampling.LANCZOS), box[:2])
+    return out
+
+
+def identity_canvas(im):
+    """Square-pad a portrait so the vision encoder cannot center-crop its limbs."""
+    rgb = flatten(im)
+    side = max(rgb.size)
+    return fit(rgb, (side, side), fit_box(rgb.size, (side, side)))
+
 
 class GenerationCancelled(RuntimeError): pass
 class QualityRejected(RuntimeError): pass
 
-def generation_settings(vram_gib, prompt, sprite=False):
-    # Keep legacy sizing for plain assets; use SDXL portrait framing for character sprites.
-    if sprite:
-        size = (832, 1216) if vram_gib >= 12 else (640, 960) if vram_gib >= 6 else (512, 768)
-    else:
-        size = (512, 512)
-        if vram_gib >= 6:
-            if any(x in prompt.lower() for x in ('landscape', 'панорама', 'пейзаж')):
-                size = (768, 512)
-            elif any(x in prompt.lower() for x in ('portrait', 'портрет')):
-                size = (512, 768)
-    return dict(width=size[0], height=size[1], num_inference_steps=30 if vram_gib >= 6 else 25, guidance_scale=6.0)
-
-def read_config():
-    p = Path(os.getenv('KLYVRA_GRAPHICS_CONFIG', str(Path.home()/'KLYVRA-data'/'graphics.json')))
-    if not p.exists(): return {}
-    config = json.loads(p.read_text(encoding='utf-8'))
-    if not isinstance(config, dict): raise ValueError('graphics.json must contain an object')
-    return config
-
-def prepare_image(path, size):
-    with Image.open(path) as src:
-        if src.width*src.height > 16000000: raise ValueError('Reference is too large')
-        im = ImageOps.exif_transpose(src).convert('RGBA')
-        bg = Image.new('RGBA',im.size,'white'); bg.alpha_composite(im)
-        return ImageOps.pad(bg.convert('RGB'), size, color='white')
-
 class LocalEngine:
-    def __init__(self, config=None, output=None):
-        self.config = read_config() if config is None else dict(config)
-        self.output = Path(output or Path.home()/'Documents'/'KLYVRA'/'LOCAL')
-        self.pipe = self.edit_pipe = None
-        self.key = None
-        self.device = None
+    def __init__(self, config=None, torch_module=None, pipeline_factory=None, *, output=None):
+        self.config = config or EngineConfig.from_env()
+        self._torch = torch_module
+        self._factory = pipeline_factory or self._build
+        self.pipe = None
+        self._key = None
+        self._identity_cache = None
+        self._text_cache = None
+        self._cuda_disabled = False
         self.vram = 0
         self.lock = RLock()
+        self.last_run = None
+        self.output = Path(output) if output else None
         self._matte_session = None
 
+    def torch(self):
+        if self._torch is None:
+            import torch
+            self._torch = torch
+        return self._torch
+
+    def diagnostics(self):
+        t = self.torch()
+        result = dict(device="cpu", free_gib=0., total_gib=0., name="CPU", error=None)
+        if self._cuda_disabled:
+            result["error"] = "CUDA disabled after a previous driver error; restart to retry GPU"
+            return result
+        try:
+            if t.cuda.is_available():
+                free, total = t.cuda.mem_get_info()
+                result.update(device="cuda", name=t.cuda.get_device_name(0),
+                              free_gib=free / 2**30, total_gib=total / 2**30)
+                self.vram = result["total_gib"]
+        except Exception as exc:
+            self._cuda_disabled = True
+            result["error"] = str(exc)
+        return result
+
     def available_vram(self):
-        import torch
-        if not torch.cuda.is_available(): return 0
-        free, _ = torch.cuda.mem_get_info()
-        return max(0,(free + torch.cuda.memory_reserved() - torch.cuda.memory_allocated()) / 2**30)
+        return self.diagnostics()["free_gib"]
+
+    def _clear(self):
+        pipe = self.pipe
+        self.pipe, self._key = None, None
+        self._identity_cache = None
+        self._text_cache = None
+        if pipe is not None:
+            try:
+                if hasattr(pipe, "remove_all_hooks"):
+                    pipe.remove_all_hooks()
+            except Exception:
+                pass
+        del pipe
+        gc.collect()
+        if not self._cuda_disabled:
+            try:
+                if self.torch().cuda.is_available():
+                    self.torch().cuda.empty_cache()
+            except Exception:
+                pass
+
+    def _build(self, mode, controlled, ip, policy):
+        import diffusers as d
+        t = self.torch()
+        cfg = self.config
+        prefix = "StableDiffusionXL" if cfg.family == "sdxl" else "StableDiffusion"
+        suffix = {"text": "Pipeline", "edit": "Img2ImgPipeline", "mask": "InpaintPipeline"}[mode]
+        cls = getattr(d, prefix + ("ControlNet" if controlled else "") + suffix)
+        dtype = getattr(t, cfg.cpu_dtype) if policy == "cpu" else t.float16
+        kw = dict(torch_dtype=dtype, use_safetensors=True, local_files_only=cfg.offline)
+        if controlled:
+            kw["controlnet"] = d.ControlNetModel.from_pretrained(
+                cfg.control_model or CONTROL_MODELS[cfg.family], **kw)
+        if ip and cfg.ip_variant == "plus":
+            # Plus SDXL weights require ViT-H, not the base IP-Adapter's encoder.
+            from transformers import CLIPVisionModelWithProjection
+            kw["image_encoder"] = CLIPVisionModelWithProjection.from_pretrained(
+                "h94/IP-Adapter", subfolder=IP_PLUS_ENCODER,
+                torch_dtype=dtype, local_files_only=cfg.offline)
+        if cfg.model_variant:
+            kw["variant"] = cfg.model_variant
+        elif cfg.family == "sdxl" and not cfg.model and (policy != "cpu" or cfg.cpu_dtype == "bfloat16"):
+            kw["variant"] = "fp16"
+        pipe = cls.from_pretrained(cfg.model or MODELS[cfg.family], **kw)
+        configure_scheduler(pipe, cfg.scheduler)
+        if cfg.lora:
+            p = Path(cfg.lora)
+            pipe.load_lora_weights(str(p.parent), weight_name=p.name, adapter_name="sprite",
+                                   use_safetensors=True, local_files_only=True)
+            pipe.set_adapters(["sprite"], adapter_weights=[cfg.lora_scale])
+        if ip:
+            subfolder, weight = IP_WEIGHTS[cfg.family]
+            if cfg.ip_variant == "plus":
+                weight = IP_PLUS_WEIGHT
+            pipe.load_ip_adapter("h94/IP-Adapter", subfolder=subfolder, weight_name=weight,
+                                 local_files_only=cfg.offline)
+            pipe.set_ip_adapter_scale(cfg.ip_scale)
+        pipe.enable_vae_slicing()
+        pipe.enable_vae_tiling()
+        # PyTorch 2.x SDPA: do not stack attention slicing on top of it.
+        if policy == "offload":
+            pipe.enable_model_cpu_offload()
+        elif policy == "sequential":
+            pipe.enable_sequential_cpu_offload()
+        else:
+            pipe.to(device=policy, dtype=dtype)
+        return pipe
+
+    def _pipeline(self, mode, controlled, ip, policy, status):
+        key = (mode, controlled, ip, policy, self.config)
+        if key != self._key:
+            self._clear()
+            status(f"Завантаження {self.config.family.upper()}: {policy}, {mode}")
+            self.pipe = self._factory(mode, controlled, ip, policy)
+            self._key = key
+        return self.pipe
+
+    def reconfigure_scales(self, config):
+        """Reuse only scale-compatible weights, offload policy and scheduler.
+        Never silently reuse an adapter after an unsuccessful scale update.
+        """
+        with self.lock:
+            old = self.config
+            if replace(old, ip_scale=config.ip_scale, control_scale=config.control_scale) != config:
+                return False
+            if self._key is not None:
+                mode, controlled, ip, policy, cached_cfg = self._key
+                if cached_cfg != old:
+                    self._clear()
+                elif ip and old.ip_scale != config.ip_scale:
+                    try:
+                        self.pipe.set_ip_adapter_scale(config.ip_scale)
+                    except Exception:
+                        self._clear()
+                if self._key is not None:
+                    self._key = (mode, controlled, ip, policy, config)
+            self.config = config
+            return True
+
+    def _cached_identity(self, pipe, kwargs, policy, mode):
+        """One in-memory reference embedding; never persists tensors or caches offloaded pipelines."""
+        if (not self.config.cache_identity_embeddings or self.config.family != "sdxl" or mode != "text"
+                or policy not in ("cpu", "cuda") or "ip_adapter_image" not in kwargs
+                or not callable(getattr(pipe, "prepare_ip_adapter_image_embeds", None))):
+            return None, None
+        im = kwargs["ip_adapter_image"]
+        cfg = kwargs["guidance_scale"] > 1 and getattr(getattr(getattr(pipe, "unet", None), "config", None), "time_cond_proj_dim", None) is None
+        key = (policy, cfg, im.size, hashlib.sha256(im.tobytes()).hexdigest())
+        start = perf_counter()
+        reused = self._identity_cache is not None and self._identity_cache[0] == key
+        if reused:
+            embeds = self._identity_cache[1]
+        else:
+            with self.torch().inference_mode():
+                embeds = pipe.prepare_ip_adapter_image_embeds(
+                    ip_adapter_image=im, ip_adapter_image_embeds=None, device=policy,
+                    num_images_per_prompt=1, do_classifier_free_guidance=cfg)
+            self._identity_cache = (key, embeds)
+        del kwargs["ip_adapter_image"]
+        kwargs["ip_adapter_image_embeds"] = embeds
+        return reused, round(perf_counter()-start, 3)
+
+    def _cached_text(self, pipe, kwargs, policy, mode):
+        """Cache one complete SDXL conditioning tuple on a resident pipeline.
+
+        The cache key includes the *actual* bounded dual prompts and CFG mode.
+        No tensors are persisted or shared across pipelines/offloaded models.
+        """
+        if (not self.config.cache_text_embeddings or self.config.family != "sdxl" or mode != "text"
+                or policy not in ("cpu", "cuda") or not callable(getattr(pipe, "encode_prompt", None))
+                or getattr(pipe, "tokenizer_2", None) is None):
+            return None, None
+        names = ("prompt", "prompt_2", "negative_prompt", "negative_prompt_2")
+        texts = {k: kwargs.get(k) for k in names}
+        cfg = kwargs["guidance_scale"] > 1 and getattr(getattr(getattr(pipe, "unet", None), "config", None), "time_cond_proj_dim", None) is None
+        key = (policy, cfg, tuple(texts.values()))
+        start = perf_counter()
+        reused = self._text_cache is not None and self._text_cache[0] == key
+        if reused:
+            embeds = self._text_cache[1]
+        else:
+            with self.torch().inference_mode():
+                embeds = pipe.encode_prompt(**texts, device=policy, num_images_per_prompt=1,
+                                            do_classifier_free_guidance=cfg)
+            if not isinstance(embeds, (tuple, list)) or len(embeds) != 4:
+                raise RuntimeError("Unexpected SDXL text encoder result")
+            self._text_cache = (key, embeds)
+        for name in names:
+            kwargs.pop(name, None)
+        kwargs.update(zip(("prompt_embeds", "negative_prompt_embeds", "pooled_prompt_embeds",
+                           "negative_pooled_prompt_embeds"), embeds))
+        return reused, round(perf_counter()-start, 3)
+
+    def _initial_policy(self, diag, heavy=False):
+        if diag["device"] == "cpu":
+            return "cpu"
+        threshold = (12 if self.config.family == "sdxl" else 6) + (4 if heavy else 0)
+        # Offload installs hooks only on a newly loaded CPU pipeline.
+        return "cuda" if diag["free_gib"] >= threshold else "offload"
+
+    def close(self):
+        with self.lock:
+            self._clear()
 
     def release(self):
+        self.close()
+
+    def get_pipeline(self, status, edit=False):
+        """Compatibility for earlier callers; render() provides recovery."""
         with self.lock:
-            self.pipe = self.edit_pipe = self.key = None
-            self.device = None
-            gc.collect()
-            try:
-                import torch
-                if torch.cuda.is_available(): torch.cuda.empty_cache()
-            except ImportError: pass
+            diag = self.diagnostics()
+            return self._pipeline("edit" if edit else "text", False, False,
+                                  self._initial_policy(diag), status)
 
-    def get_pipeline(self, status, edit=False, *, reference=False, control=False, low_memory=False):
-        import torch
-        from diffusers import (StableDiffusionXLPipeline, StableDiffusionXLImg2ImgPipeline,
-                               StableDiffusionXLControlNetPipeline, StableDiffusionXLControlNetImg2ImgPipeline,
-                               ControlNetModel)
+    def render(self, prompt, status=lambda s: None, *, reference=None, mask=None,
+               control=None, identity=None, strength=.35, seed=None, sprite=True,
+               preserve_alpha=True, size=None, steps=None, guidance_scale=None, single_character=False,
+               negative_detail="", stop=lambda:False):
+        if stop(): raise GenerationCancelled("Генерацію зупинено.")
+        requested_size = tuple(size) if size is not None else None
+        if requested_size is not None and (len(requested_size) != 2 or any(
+                type(n) is not int or not 64 <= n <= 1536 or n % 64 for n in requested_size)):
+            raise ValueError("Size must be two multiples of 64 between 64 and 1536")
+        if steps is not None and (type(steps) is not int or not 1 <= steps <= 100):
+            raise ValueError("Steps must be an integer between 1 and 100")
+        if type(single_character) is not bool:
+            raise ValueError("single_character must be a boolean")
+        if not isinstance(negative_detail, str) or len(negative_detail) > 500:
+            raise ValueError("negative_detail must be a string of up to 500 characters")
+        if guidance_scale is not None and (type(guidance_scale) not in (int,float) or not 1 <= guidance_scale <= 15):
+            raise ValueError("Guidance scale must be between 1 and 15")
+        if not prompt.strip():
+            raise ValueError("Prompt is empty")
+        if not .1 <= strength <= 1:
+            raise ValueError("Strength must be between .1 and 1")
+        if mask is not None and reference is None:
+            raise ValueError("Mask requires a reference image")
+        src = open_image(reference) if reference is not None else None
+        masking = open_image(mask, "L") if mask is not None else None
+        guide = open_image(control) if control is not None else None
+        ident = open_image(identity) if identity is not None else None
+        if masking is not None and (masking.size != src.size or not masking.getbbox()):
+            raise ValueError("Mask must be non-empty and match the reference dimensions")
+        if guide is not None and src is not None and guide.size != src.size:
+            raise ValueError("Control map must align with the reference")
+        mode = "mask" if masking is not None else "edit" if src is not None else "text"
+        orientation = ("portrait" if src.height > src.width else "landscape" if src.width > src.height else "") if src is not None else ""
+        if src is None and guide is not None:
+            orientation = "portrait" if guide.height > guide.width else "landscape" if guide.width > guide.height else ""
+        seed = randbits(63) if seed is None else int(seed)
+        if not 0 <= seed < 2**63:
+            raise ValueError("Seed out of range")
         with self.lock:
-            device = 'cuda' if torch.cuda.is_available() else 'cpu'
-            adapter = self.config.get('ip_adapter') if reference else None
-            if control and not self.config.get('controlnet'):
-                raise ValueError('Configure an SDXL ControlNet model before using a control image.')
-            key = (edit, bool(adapter), control, low_memory, device)
-            if self.pipe is not None and self.key == key: return self.pipe
-            self.release()
-            self.device = device
-            self.vram = self.available_vram() if device == 'cuda' else 0
-            dtype = torch.float16 if device == 'cuda' else torch.float32
-            kwargs = dict(torch_dtype=dtype, use_safetensors=True)
-            if control:
-                kwargs['controlnet'] = ControlNetModel.from_pretrained(self.config['controlnet'], **kwargs)
-                cls = StableDiffusionXLControlNetImg2ImgPipeline if edit else StableDiffusionXLControlNetPipeline
-            else:
-                cls = StableDiffusionXLImg2ImgPipeline if edit else StableDiffusionXLPipeline
-            status(f'SDXL: завантаження моделі ({device})')
-            pipe = cls.from_pretrained(self.config.get('model',SDXL), **kwargs)
-            if adapter:
-                if not isinstance(adapter,dict) or not all(isinstance(adapter.get(k),str) and adapter[k] for k in ('model','subfolder','weight_name')):
-                    raise ValueError('ip_adapter requires model, subfolder, weight_name')
-                options = {k:adapter[k] for k in ('subfolder','weight_name')}
-                if adapter.get('image_encoder_folder'): options['image_encoder_folder'] = adapter['image_encoder_folder']
-                pipe.load_ip_adapter(adapter['model'], **options)
-                pipe.set_ip_adapter_scale(float(adapter.get('scale',.55)))
-            if self.config.get('lora'):
-                lora = Path(self.config['lora']).expanduser()
-                if not lora.is_file() or lora.suffix.lower() != '.safetensors':
-                    raise ValueError('LoRA must be a local approved .safetensors file')
-                pipe.load_lora_weights(str(lora.parent), weight_name=lora.name, adapter_name='original')
-                pipe.set_adapters(['original'], adapter_weights=[float(self.config.get('lora_scale',.8))])
-            pipe.enable_vae_slicing()
-            pipe.enable_vae_tiling()
-            if device == 'cuda' and (low_memory or self.vram < 6):
-                pipe.enable_sequential_cpu_offload()
-            elif device == 'cuda' and self.vram < 12:
-                pipe.enable_model_cpu_offload()
-            else:
-                pipe.to(device)
-            self.pipe = pipe; self.key = key
-            return pipe
+            self.last_run = None
+            diag = self.diagnostics()
+            if diag["error"]:
+                status("GPU: " + diag["error"])
+            if diag["error"] and not self.config.cpu_fallback:
+                raise RuntimeError(diag["error"])
+            first = self._initial_policy(diag, guide is not None or ident is not None)
+            # Reuse the resident pipeline despite its own memory allocation.
+            if self._key is not None:
+                cached_mode, cached_control, cached_ip, cached_policy, cached_cfg = self._key
+                if (cached_mode, cached_control, cached_ip, cached_cfg) == (mode, guide is not None, ident is not None, self.config) and not self._cuda_disabled:
+                    first = cached_policy
+            policies = {"cuda": ["cuda", "offload", "sequential"],
+                        "offload": ["offload", "sequential"],
+                        "sequential": ["sequential"], "cpu": ["cpu"]}[first]
+            if first != "cpu" and self.config.cpu_fallback:
+                policies.append("cpu")
+            last_error = None
+            for i, policy in enumerate(policies):
+                if self._cuda_disabled and policy != "cpu":
+                    continue
+                settings = generation_settings(diag["total_gib"], orientation or (prompt + (" sprite" if sprite else "")),
+                                               self.config.family, constrained=(i > 0 or policy == "cpu"))
+                if requested_size is not None:
+                    # An explicit benchmark size is never silently changed. Retry offloading
+                    # or report failure; auto-size requests can still shrink on OOM.
+                    settings["width"], settings["height"] = requested_size
+                if steps is not None:
+                    settings["num_inference_steps"] = steps
+                if guidance_scale is not None:
+                    settings["guidance_scale"] = guidance_scale
+                if src is not None and int(settings["num_inference_steps"] * strength) < 1:
+                    raise ValueError("At least one denoising step required; increase steps or strength")
+                size = (settings["width"], settings["height"])
+                box = fit_box(src.size, size) if src is not None else None
+                positive, negative = art_prompt(prompt, sprite)
+                kwargs = dict(prompt=positive, negative_prompt=negative,
+                              **settings, generator=self.torch().Generator(device="cpu").manual_seed(seed))
+                if src is not None:
+                    kwargs.update(image=fit(flatten(src), size, box), strength=strength)
+                    if mode == "edit" and guide is None:
+                        # Plain img2img infers dimensions from its input image.
+                        kwargs.pop("width"); kwargs.pop("height")
+                if masking is not None:
+                    kwargs["mask_image"] = fit(masking, size, box, True)
+                if guide is not None:
+                    control_box = box or fit_box(guide.size, size)
+                    kwargs["control_image" if src is not None else "image"] = fit(flatten(guide), size, control_box, background="black")
+                    kwargs["controlnet_conditioning_scale"] = self.config.control_scale
+                if ident is not None:
+                    kwargs["ip_adapter_image"] = identity_canvas(ident)
+                trace=[]
+                inference_start=None
+                def progress(pipe, step, timestep, values):
+                    if stop(): raise GenerationCancelled("Генерацію зупинено.")
+                    peak=latent_health(values.get("latents"))
+                    trace.append({"step":step+1,"elapsed_seconds":round(perf_counter()-inference_start,3),
+                                  "latent_abs_max":peak})
+                    status(f"Генерація: крок {step+1}/{settings['num_inference_steps']}")
+                    return values
+                kwargs["callback_on_step_end"] = progress
+                try:
+                    load_start=perf_counter()
+                    cache_hit = self._key == (mode, guide is not None, ident is not None, policy, self.config)
+                    pipe = self._pipeline(mode, guide is not None, ident is not None, policy, status)
+                    load_seconds=perf_counter()-load_start
+                    kwargs.update(bounded_prompts(pipe,prompt,sprite,single_character,negative_detail))
+                    # Keep the actual conditioning strings for reproducible audit, even when
+                    # the pipeline is called with embeddings instead of text.
+                    conditioning = {k: kwargs[k] for k in ("prompt","prompt_2","negative_prompt","negative_prompt_2","guidance_scale") if k in kwargs}
+                    inference_start=perf_counter()
+                    identity_reused, identity_seconds = self._cached_identity(pipe, kwargs, policy, mode)
+                    text_reused, text_seconds = self._cached_text(pipe, kwargs, policy, mode)
+                    out = pipe(**kwargs).images[0]
+                    inference_seconds=perf_counter()-inference_start
+                except Exception as exc:
+                    kind = cuda_failure(exc)
+                    if policy == "cpu" or kind is None:
+                        self._clear()
+                        raise
+                    last_error = str(exc)
+                    pipe = None
+                    if kind == "cuda":
+                        self._cuda_disabled = True
+                    status(f"GPU {kind}: {last_error}; спроба відновлення")
+                    self._clear()
+                    continue
+                if stop():
+                    self._clear()
+                    raise GenerationCancelled("Генерацію зупинено.")
+                self.last_run = dict(seed=seed, family=self.config.family, device=policy, size=size,
+                                     attempts=i+1, mode=mode, recovery=last_error, steps=settings["num_inference_steps"],
+                                     model=self.config.model or MODELS[self.config.family],
+                                     style_profile=STYLE_ID if sprite else None,
+                                     scheduler=self.config.scheduler,
+                                     adapter_scales={"control": self.config.control_scale if guide is not None else None,
+                                                     "identity": self.config.ip_scale if ident is not None else None,
+                                                     "lora": self.config.lora_scale if self.config.lora else None},
+                                     single_character=single_character,
+                                     ip_variant=self.config.ip_variant if ident is not None else None,
+                                     timing={"pipeline_reused":cache_hit, "load_seconds":round(load_seconds,3),
+                                             "identity_embeddings_reused":identity_reused, "identity_embedding_seconds":identity_seconds,
+                                             "text_embeddings_reused":text_reused, "text_embedding_seconds":text_seconds,
+                                             "inference_seconds":round(inference_seconds,3),
+                                             "post_last_callback_seconds":round(max(0,inference_seconds-trace[-1]["elapsed_seconds"]),3) if trace else None},
+                                     denoising_trace=trace,
+                                     scheduler_class=type(getattr(pipe,"scheduler",None)).__name__,
+                                     dtype=self.config.cpu_dtype if policy == "cpu" else "float16",
+                                     conditioning=conditioning)
+                if out.size != size:
+                    raise RuntimeError(f"Unexpected pipeline output size: {out.size}, expected {size}")
+                if src is None:
+                    return out
+                result = out.convert("RGBA").crop(box).resize(src.size, Image.Resampling.LANCZOS)
+                if preserve_alpha:
+                    result.putalpha(src.getchannel("A"))
+                if masking is not None:
+                    result = Image.composite(result, src, masking)
+                return result
+            raise RuntimeError(f"GPU generation failed: {last_error}. Restart KLYVRA or enable CPU fallback.")
 
-    def _matte(self, image):
-        im = image.convert('RGBA')
-        if im.getchannel('A').getextrema()[0] == 0: return im
-        from rembg import new_session, remove
-        if self._matte_session is None:
-            self._matte_session = new_session('isnet-general-use', providers=['CPUExecutionProvider'])
-        return remove(im.convert('RGB'), session=self._matte_session).convert('RGBA')
+    def generate(self, prompt, status=lambda s: None, **options):
+        image = self.render(prompt, status, **options)
+        root = self.output or Path(os.environ.get("KLYVRA_GRAPHICS_OUTPUT", str(Path.home()/"Documents"/"KLYVRA"/"LOCAL")))
+        root.mkdir(parents=True, exist_ok=True)
+        path = root / (uuid4().hex + ".png")
+        with path.open("xb") as f:
+            image.save(f, format="PNG")
+        return path
 
-    def _render(self, prompt, status, *, seed, sprite, reference, control_image, strength, stop, low_memory):
-        import torch
-        if stop(): raise GenerationCancelled('Генерацію зупинено.')
-        # An attached reference means img2img, optionally strengthened with the configured IP-Adapter.
-        pipe = self.get_pipeline(status, edit=reference is not None,
-                                 reference=reference is not None, control=control_image is not None,
-                                 low_memory=low_memory)
-        settings = generation_settings(0 if low_memory else self.vram,prompt,sprite)
-        size = (settings['width'],settings['height'])
-        def progress(pipe, step, timestep, kwargs):
-            if stop(): raise GenerationCancelled('Генерацію зупинено.')
-            status(f"SDXL: крок {step+1}/{settings['num_inference_steps']}")
-            return kwargs
-        args = dict(prompt=(prompt+', '+STYLE_PROMPT) if sprite else prompt,
-                    negative_prompt=NEGATIVE, generator=torch.Generator(device='cpu').manual_seed(seed),
-                    callback_on_step_end=progress, **settings)
-        if reference is not None:
-            # SDXL img2img derives dimensions from the input image, not text2img width/height arguments.
-            args.pop('width'); args.pop('height')
-            args.update(image=prepare_image(reference,size),strength=strength)
-            if self.config.get('ip_adapter'): args['ip_adapter_image'] = prepare_image(reference,size)
-        if control_image is not None:
-            args['control_image' if reference is not None else 'image'] = prepare_image(control_image,size)
-            args['controlnet_conditioning_scale'] = float(self.config.get('controlnet_scale',.65))
-        return pipe(**args).images[0]
 
-    def generate(self, prompt, status=lambda s: None, *, sprite=True, seed=None, reference=None,
-                 control_image=None, strength=.35, stop=lambda:False, candidates=2):
-        if not isinstance(prompt,str) or not prompt.strip() or len(prompt)>2000:
-            raise ValueError('Invalid generation prompt')
-        if not .1 <= strength <= .85 or type(candidates) is not int or not 1<=candidates<=3:
-            raise ValueError('Invalid generation settings')
-        if seed is not None and (type(seed) is not int or not 0<=seed<2**32):
-            raise ValueError('Invalid seed')
-        if stop(): raise GenerationCancelled('Генерацію зупинено.')
+
+    def generate_checked(self, prompt, status=lambda s:None, *, reference=None,
+                         control=None, identity=None, strength=.35, seed=None,
+                         stop=lambda:False, candidates=2):
+        """User-facing single-sprite flow; raw output + technical candidate audit.
+        The established render API remains available for benchmark and masked-edit tools.
+        """
+        import json
+        from sprite_matte import matte_plain_background, looks_like_filled_panel
+        from studio_sprite_qc import inspect_sprite
+        if type(candidates) is not int or not 1<=candidates<=3:
+            raise ValueError("Candidate count must be 1..3")
+        if not isinstance(prompt,str) or not 0<len(prompt.strip())<=2000:
+            raise ValueError("Invalid prompt")
+        if seed is not None and (type(seed) is not int or not 0<=seed<2**63):
+            raise ValueError("Invalid seed")
+        if stop(): raise GenerationCancelled("Генерацію зупинено.")
+        root=self.output or Path(os.environ.get("KLYVRA_GRAPHICS_OUTPUT",str(Path.home()/"Documents"/"KLYVRA"/"LOCAL")))
+        root.mkdir(parents=True,exist_ok=True)
         with self.lock:
-            self.output.mkdir(parents=True,exist_ok=True)
-            low_memory = False
-            attempts = candidates if sprite else 1
-            last = None
-            for idx in range(attempts):
-                current_seed = (seed+idx) % 2**32 if seed is not None else secrets.randbits(32)
-                status(f'Кандидат {idx+1}/{attempts}; seed {current_seed}')
-                for recovery in range(2):
+            last=None
+            for idx in range(candidates):
+                current_seed=randbits(63) if seed is None else (seed+idx)%2**63
+                status(f"Кандидат {idx+1}/{candidates}; seed {current_seed}")
+                image=self.render(prompt,status,reference=reference,control=control,identity=identity,
+                                  strength=strength,seed=current_seed,sprite=True,single_character=True,
+                                  preserve_alpha=reference is not None,stop=stop)
+                if stop(): raise GenerationCancelled("Генерацію зупинено.")
+                path=root/(uuid4().hex+".png")
+                raw=path.with_suffix(".raw.png")
+                image.save(raw,format="PNG")
+                status("Перевіряю фон та силует…")
+                image=image.convert("RGBA")
+                matte_method="existing_alpha"
+                if image.getchannel("A").getextrema()[0]!=0:
                     try:
-                        image = self._render(prompt,status,seed=current_seed,sprite=sprite,reference=reference,
-                                             control_image=control_image,strength=strength,stop=stop,low_memory=low_memory)
-                    except RuntimeError as exc:
-                        message = str(exc).lower()
-                        recoverable = 'out of memory' in message or 'cuda error: unknown error' in message
-                        if not recoverable or recovery:
-                            self.release()
-                            raise
-                    else:
-                        break
-                    self.release(); low_memory = True
-                    status('Недостатньо VRAM / CUDA: повтор із меншим полотном і CPU offload.')
-                if stop(): raise GenerationCancelled('Генерацію зупинено.')
-                path = self.output/(uuid4().hex+'.png')
-                if sprite:
-                    # Save the raw candidate before matting; failure never pretends to be a finished sprite.
-                    raw = path.with_suffix('.raw.png'); image.save(raw,format='PNG')
-                    status('Видаляю фон і перевіряю спрайт…')
-                    image = self._matte(image)
-                    qc = inspect_sprite(image)
-                else:
-                    qc = {'passed': True,'requires_human_review': True,'sprite_checks_applied': False}
-                image.save(path,format='PNG')
-                report = dict(qc, seed=current_seed, model=self.config.get('model',SDXL),
-                              style=STYLE if sprite else None, low_memory=low_memory,
-                              ip_adapter=bool(reference is not None and self.config.get('ip_adapter')),
-                              controlnet=control_image is not None, lora=bool(self.config.get('lora')))
-                path.with_suffix('.json').write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding='utf-8')
-                if qc['passed']:
-                    status('Технічні перевірки пройдено; потрібна ручна перевірка анатомії та стилю.')
+                        image,_=matte_plain_background(image)
+                        matte_method="border_connected_color"
+                    except ValueError:
+                        from rembg import remove,new_session
+                        if self._matte_session is None:
+                            self._matte_session=new_session("isnet-general-use",providers=["CPUExecutionProvider"])
+                        image=remove(image.convert("RGB"),session=self._matte_session).convert("RGBA")
+                        matte_method="isnet-general-use"
+                qc=inspect_sprite(image)
+                if looks_like_filled_panel(image.getchannel("A")):
+                    qc["issues"].append("possible_framed_scene")
+                    qc["passed"]=False
+                if stop(): raise GenerationCancelled("Генерацію зупинено.")
+                image.save(path,format="PNG")
+                report=dict(qc,seed=current_seed,matte_method=matte_method,generation=self.last_run,
+                            source_sha256=hashlib.sha256(raw.read_bytes()).hexdigest(),
+                            candidate_sha256=hashlib.sha256(path.read_bytes()).hexdigest())
+                path.with_suffix(".json").write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf-8")
+                if qc["passed"]:
+                    status("Технічні перевірки пройдено; потрібне ручне затвердження анатомії та стилю.")
                     return path
-                last = path
-                status('Кандидат відхилено: '+', '.join(qc['issues']))
-            raise QualityRejected(f'Жоден кандидат не пройшов технічну перевірку. Останній: {last}')
+                last=path
+                status("Кандидат відхилено: "+", ".join(qc["issues"]))
+            raise QualityRejected(f"Жоден кандидат не пройшов технічну перевірку. Останній: {last}")

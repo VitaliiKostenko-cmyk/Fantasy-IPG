@@ -1,0 +1,540 @@
+{
+  "reference_sha256": "ab46b9d5c61167f06c86896fc2d4b05f27066a6377d97786350b3cdd7b00d489",
+  "candidates": [
+    {
+      "profile": "baseline",
+      "case": "reference_comparison",
+      "seed": 137,
+      "reference_sha256": "ab46b9d5c61167f06c86896fc2d4b05f27066a6377d97786350b3cdd7b00d489",
+      "generation": {
+        "seed": 137,
+        "family": "sdxl",
+        "device": "cpu",
+        "size": [
+          512,
+          768
+        ],
+        "attempts": 1,
+        "mode": "text",
+        "recovery": null,
+        "steps": 18,
+        "model": "stabilityai/stable-diffusion-xl-base-1.0",
+        "style_profile": "original_cel_rpg_v1",
+        "scheduler": "dpmpp_2m_karras",
+        "adapter_scales": {
+          "control": 0.75,
+          "identity": 0.55,
+          "lora": null
+        },
+        "single_character": true,
+        "timing": {
+          "load_seconds": 136.083,
+          "inference_seconds": 387.822,
+          "post_last_callback_seconds": 12.924
+        },
+        "denoising_trace": [
+          {
+            "step": 1,
+            "elapsed_seconds": 43.067,
+            "latent_abs_max": 3.359375
+          },
+          {
+            "step": 2,
+            "elapsed_seconds": 63.079,
+            "latent_abs_max": 3.390625
+          },
+          {
+            "step": 3,
+            "elapsed_seconds": 82.65,
+            "latent_abs_max": 3.421875
+          },
+          {
+            "step": 4,
+            "elapsed_seconds": 102.222,
+            "latent_abs_max": 3.421875
+          },
+          {
+            "step": 5,
+            "elapsed_seconds": 121.606,
+            "latent_abs_max": 3.421875
+          },
+          {
+            "step": 6,
+            "elapsed_seconds": 141.103,
+            "latent_abs_max": 3.546875
+          },
+          {
+            "step": 7,
+            "elapsed_seconds": 160.725,
+            "latent_abs_max": 3.578125
+          },
+          {
+            "step": 8,
+            "elapsed_seconds": 180.109,
+            "latent_abs_max": 3.796875
+          },
+          {
+            "step": 9,
+            "elapsed_seconds": 199.577,
+            "latent_abs_max": 3.90625
+          },
+          {
+            "step": 10,
+            "elapsed_seconds": 218.864,
+            "latent_abs_max": 4.03125
+          },
+          {
+            "step": 11,
+            "elapsed_seconds": 238.456,
+            "latent_abs_max": 3.96875
+          },
+          {
+            "step": 12,
+            "elapsed_seconds": 257.831,
+            "latent_abs_max": 3.828125
+          },
+          {
+            "step": 13,
+            "elapsed_seconds": 277.274,
+            "latent_abs_max": 3.75
+          },
+          {
+            "step": 14,
+            "elapsed_seconds": 296.558,
+            "latent_abs_max": 3.6875
+          },
+          {
+            "step": 15,
+            "elapsed_seconds": 316.134,
+            "latent_abs_max": 3.65625
+          },
+          {
+            "step": 16,
+            "elapsed_seconds": 335.521,
+            "latent_abs_max": 3.640625
+          },
+          {
+            "step": 17,
+            "elapsed_seconds": 355.281,
+            "latent_abs_max": 3.625
+          },
+          {
+            "step": 18,
+            "elapsed_seconds": 374.898,
+            "latent_abs_max": 3.609375
+          }
+        ],
+        "scheduler_class": "DPMSolverMultistepScheduler",
+        "dtype": "bfloat16",
+        "conditioning": {
+          "prompt": "one character only, isolated full body, plain solid background, centered, head and boots visible, empty margins, one adult dark elf woman, full body with generous empty margins above head and below feet, detailed purple and gold fantasy costume, silver ponytail, clean ink contours, coherent shading, plain gray background, hand - drawn 2 d rpg sprite, dark ink contours,",
+          "prompt_2": "one character only, isolated full body, plain solid background, centered, head and boots visible, empty margins, hand - drawn 2 d rpg sprite, dark ink contours, flat colors, two - tone cel shading, graphic highlights, expressive eyes, defined hair strands, stylized adult proportions, one adult dark elf woman, full body with generous empty margins above head and",
+          "negative_prompt": "picture frame, decorative border, tarot card, landscape, scenery, multiple views, multiple characters, duplicate figure, turnaround sheet, cropped feet, cropped head, blurry, low quality, extra limbs, malformed hands, cropped head, cropped feet, photorealism, 3 d render, painterly brush texture, heavy airbrushing, cluttered costume, incoherent ornaments,",
+          "negative_prompt_2": "picture frame, decorative border, tarot card, landscape, scenery, multiple views, multiple characters, duplicate figure, turnaround sheet, cropped feet, cropped head, photorealism, 3 d render, painterly brush texture, heavy airbrushing, cluttered costume, incoherent ornaments, extreme proportions, long distorted limbs, extra fingers, noisy outlines, videogame hud, text",
+          "guidance_scale": 6.5
+        }
+      },
+      "status": "needs_review",
+      "approved_for_training": false,
+      "approved_for_game": false,
+      "rights_confirmed": false,
+      "review": {
+        "anatomy": null,
+        "identity": null,
+        "style": null,
+        "clothing": null,
+        "pose": null,
+        "layer_alignment": null
+      },
+      "candidate": "baseline_reference_comparison_137_matte.png",
+      "source_sha256": "eca518f2c0b75b0b7ff905d8b01436557e3b591eb8c2ce687c4579d33efc05d2",
+      "quality_gate": {
+        "status": "needs_review",
+        "reasons": [],
+        "large_components": 1,
+        "foreground_fraction": 0.2144,
+        "approved_for_training": false,
+        "approved_for_game": false
+      },
+      "reference_metrics": {
+        "silhouette_iou": 0.9048,
+        "foreground_palette_intersection": 0.4246,
+        "registered_vertical_palette_bands": {
+          "upper": 0.3858,
+          "middle": 0.3856,
+          "lower": 0.3888
+        },
+        "technical_reference_fit": 0.7847,
+        "note": "Heuristic: 75% registered silhouette, 25% foreground palette. Not art, identity, or anatomy approval."
+      },
+      "artifact_id": 17323046432,
+      "visual_review": "Single complete figure, understated costume/eyes and no long gloves.",
+      "source_family": "klyvra_dark_elf_design"
+    },
+    {
+      "profile": "geometry",
+      "case": "reference_comparison",
+      "seed": 137,
+      "reference_sha256": "ab46b9d5c61167f06c86896fc2d4b05f27066a6377d97786350b3cdd7b00d489",
+      "generation": {
+        "seed": 137,
+        "family": "sdxl",
+        "device": "cpu",
+        "size": [
+          512,
+          768
+        ],
+        "attempts": 1,
+        "mode": "text",
+        "recovery": null,
+        "steps": 18,
+        "model": "stabilityai/stable-diffusion-xl-base-1.0",
+        "style_profile": "original_cel_rpg_v1",
+        "scheduler": "dpmpp_2m_karras",
+        "adapter_scales": {
+          "control": 0.95,
+          "identity": 0.85,
+          "lora": null
+        },
+        "single_character": true,
+        "timing": {
+          "pipeline_reused": false,
+          "load_seconds": 137.526,
+          "inference_seconds": 142.13,
+          "post_last_callback_seconds": 9.177
+        },
+        "denoising_trace": [
+          {
+            "step": 1,
+            "elapsed_seconds": 27.934,
+            "latent_abs_max": 3.359375
+          },
+          {
+            "step": 2,
+            "elapsed_seconds": 34.047,
+            "latent_abs_max": 3.390625
+          },
+          {
+            "step": 3,
+            "elapsed_seconds": 40.186,
+            "latent_abs_max": 3.375
+          },
+          {
+            "step": 4,
+            "elapsed_seconds": 46.239,
+            "latent_abs_max": 3.40625
+          },
+          {
+            "step": 5,
+            "elapsed_seconds": 52.599,
+            "latent_abs_max": 3.4375
+          },
+          {
+            "step": 6,
+            "elapsed_seconds": 59.065,
+            "latent_abs_max": 3.515625
+          },
+          {
+            "step": 7,
+            "elapsed_seconds": 65.492,
+            "latent_abs_max": 3.625
+          },
+          {
+            "step": 8,
+            "elapsed_seconds": 71.877,
+            "latent_abs_max": 3.78125
+          },
+          {
+            "step": 9,
+            "elapsed_seconds": 78.009,
+            "latent_abs_max": 3.96875
+          },
+          {
+            "step": 10,
+            "elapsed_seconds": 84.027,
+            "latent_abs_max": 4.0625
+          },
+          {
+            "step": 11,
+            "elapsed_seconds": 90.015,
+            "latent_abs_max": 4.03125
+          },
+          {
+            "step": 12,
+            "elapsed_seconds": 96.053,
+            "latent_abs_max": 3.9375
+          },
+          {
+            "step": 13,
+            "elapsed_seconds": 102.143,
+            "latent_abs_max": 3.828125
+          },
+          {
+            "step": 14,
+            "elapsed_seconds": 108.345,
+            "latent_abs_max": 3.765625
+          },
+          {
+            "step": 15,
+            "elapsed_seconds": 114.413,
+            "latent_abs_max": 3.75
+          },
+          {
+            "step": 16,
+            "elapsed_seconds": 120.754,
+            "latent_abs_max": 3.765625
+          },
+          {
+            "step": 17,
+            "elapsed_seconds": 126.89,
+            "latent_abs_max": 3.765625
+          },
+          {
+            "step": 18,
+            "elapsed_seconds": 132.953,
+            "latent_abs_max": 3.765625
+          }
+        ],
+        "scheduler_class": "DPMSolverMultistepScheduler",
+        "dtype": "bfloat16",
+        "conditioning": {
+          "prompt": "one character only, full body, centered, plain solid background, empty margins, head and boots visible, adult dark elf woman, red eyes, silver ponytail, gold braid and earrings, purple high - collar jacket, gold embroidery, long gloves, split skirt, dark leggings, purple boots, cel shading, hand - drawn 2 d rpg sprite, dark ink contours, flat",
+          "prompt_2": "one character only, full body, centered, plain solid background, empty margins, head and boots visible, adult dark elf woman, red eyes, silver ponytail, gold braid and earrings, purple high - collar jacket, gold embroidery, long gloves, split skirt, dark leggings, purple boots, cel shading, hand - drawn 2 d rpg sprite, dark ink contours, flat",
+          "negative_prompt": "picture frame, decorative border, tarot card, landscape, scenery, multiple views, multiple characters, duplicate figure, turnaround sheet, cropped feet, cropped head, blurry, low quality, extra limbs, malformed hands, cropped head, cropped feet, photorealism, 3 d render, painterly brush texture, heavy airbrushing, cluttered costume, incoherent ornaments,",
+          "negative_prompt_2": "picture frame, decorative border, tarot card, landscape, scenery, multiple views, multiple characters, duplicate figure, turnaround sheet, cropped feet, cropped head, photorealism, 3 d render, painterly brush texture, heavy airbrushing, cluttered costume, incoherent ornaments, extreme proportions, long distorted limbs, extra fingers, noisy outlines, videogame hud, text",
+          "guidance_scale": 6.5
+        }
+      },
+      "status": "needs_review",
+      "approved_for_training": false,
+      "approved_for_game": false,
+      "rights_confirmed": false,
+      "review": {
+        "anatomy": null,
+        "identity": null,
+        "style": null,
+        "clothing": null,
+        "pose": null,
+        "layer_alignment": null
+      },
+      "candidate": "geometry_reference_comparison_137_matte.png",
+      "source_sha256": "8047487e3c4f4c50c8821613c76794ae213ed7029957a5f65a481bce1beaab0f",
+      "quality_gate": {
+        "status": "needs_review",
+        "reasons": [],
+        "large_components": 1,
+        "foreground_fraction": 0.2122,
+        "approved_for_training": false,
+        "approved_for_game": false
+      },
+      "reference_metrics": {
+        "silhouette_iou": 0.9138,
+        "foreground_palette_intersection": 0.3991,
+        "registered_vertical_palette_bands": {
+          "upper": 0.3954,
+          "middle": 0.3441,
+          "lower": 0.3513
+        },
+        "technical_reference_fit": 0.7852,
+        "note": "Heuristic: 75% registered silhouette, 25% foreground palette. Not art, identity, or anatomy approval."
+      },
+      "artifact_id": 17322938574,
+      "visual_review": "Best registered silhouette, long gloves and gold skirt motifs. Pink-magenta complexion, oversized gold breastplate and gold boots differ from approved outfit. Gold braid/earrings and face detail simplified.",
+      "source_family": "klyvra_dark_elf_design"
+    },
+    {
+      "profile": "variation",
+      "case": "reference_comparison",
+      "seed": 137,
+      "reference_sha256": "ab46b9d5c61167f06c86896fc2d4b05f27066a6377d97786350b3cdd7b00d489",
+      "generation": {
+        "seed": 137,
+        "family": "sdxl",
+        "device": "cpu",
+        "size": [
+          512,
+          768
+        ],
+        "attempts": 1,
+        "mode": "text",
+        "recovery": null,
+        "steps": 18,
+        "model": "stabilityai/stable-diffusion-xl-base-1.0",
+        "style_profile": "original_cel_rpg_v1",
+        "scheduler": "dpmpp_2m_karras",
+        "adapter_scales": {
+          "control": 0.6,
+          "identity": 0.65,
+          "lora": null
+        },
+        "single_character": true,
+        "timing": {
+          "pipeline_reused": true,
+          "load_seconds": 0.0,
+          "inference_seconds": 120.647,
+          "post_last_callback_seconds": 7.942
+        },
+        "denoising_trace": [
+          {
+            "step": 1,
+            "elapsed_seconds": 11.22,
+            "latent_abs_max": 3.390625
+          },
+          {
+            "step": 2,
+            "elapsed_seconds": 17.114,
+            "latent_abs_max": 3.4375
+          },
+          {
+            "step": 3,
+            "elapsed_seconds": 23.031,
+            "latent_abs_max": 3.46875
+          },
+          {
+            "step": 4,
+            "elapsed_seconds": 28.898,
+            "latent_abs_max": 3.421875
+          },
+          {
+            "step": 5,
+            "elapsed_seconds": 34.729,
+            "latent_abs_max": 3.453125
+          },
+          {
+            "step": 6,
+            "elapsed_seconds": 41.032,
+            "latent_abs_max": 3.5625
+          },
+          {
+            "step": 7,
+            "elapsed_seconds": 47.011,
+            "latent_abs_max": 3.640625
+          },
+          {
+            "step": 8,
+            "elapsed_seconds": 52.795,
+            "latent_abs_max": 3.84375
+          },
+          {
+            "step": 9,
+            "elapsed_seconds": 58.814,
+            "latent_abs_max": 4.0625
+          },
+          {
+            "step": 10,
+            "elapsed_seconds": 64.835,
+            "latent_abs_max": 4.125
+          },
+          {
+            "step": 11,
+            "elapsed_seconds": 70.658,
+            "latent_abs_max": 4.03125
+          },
+          {
+            "step": 12,
+            "elapsed_seconds": 76.479,
+            "latent_abs_max": 3.921875
+          },
+          {
+            "step": 13,
+            "elapsed_seconds": 82.182,
+            "latent_abs_max": 3.75
+          },
+          {
+            "step": 14,
+            "elapsed_seconds": 88.499,
+            "latent_abs_max": 3.59375
+          },
+          {
+            "step": 15,
+            "elapsed_seconds": 94.572,
+            "latent_abs_max": 3.578125
+          },
+          {
+            "step": 16,
+            "elapsed_seconds": 100.423,
+            "latent_abs_max": 3.578125
+          },
+          {
+            "step": 17,
+            "elapsed_seconds": 106.532,
+            "latent_abs_max": 3.578125
+          },
+          {
+            "step": 18,
+            "elapsed_seconds": 112.705,
+            "latent_abs_max": 3.578125
+          }
+        ],
+        "scheduler_class": "DPMSolverMultistepScheduler",
+        "dtype": "bfloat16",
+        "conditioning": {
+          "prompt": "one character only, full body, centered, plain solid background, empty margins, head and boots visible, adult dark elf woman, red eyes, silver ponytail, gold braid and earrings, purple high - collar jacket, gold embroidery, long gloves, split skirt, dark leggings, purple boots, cel shading, hand - drawn 2 d rpg sprite, dark ink contours, flat",
+          "prompt_2": "one character only, full body, centered, plain solid background, empty margins, head and boots visible, adult dark elf woman, red eyes, silver ponytail, gold braid and earrings, purple high - collar jacket, gold embroidery, long gloves, split skirt, dark leggings, purple boots, cel shading, hand - drawn 2 d rpg sprite, dark ink contours, flat",
+          "negative_prompt": "picture frame, decorative border, tarot card, landscape, scenery, multiple views, multiple characters, duplicate figure, turnaround sheet, cropped feet, cropped head, blurry, low quality, extra limbs, malformed hands, cropped head, cropped feet, photorealism, 3 d render, painterly brush texture, heavy airbrushing, cluttered costume, incoherent ornaments,",
+          "negative_prompt_2": "picture frame, decorative border, tarot card, landscape, scenery, multiple views, multiple characters, duplicate figure, turnaround sheet, cropped feet, cropped head, photorealism, 3 d render, painterly brush texture, heavy airbrushing, cluttered costume, incoherent ornaments, extreme proportions, long distorted limbs, extra fingers, noisy outlines, videogame hud, text",
+          "guidance_scale": 6.5
+        }
+      },
+      "status": "needs_review",
+      "approved_for_training": false,
+      "approved_for_game": false,
+      "rights_confirmed": false,
+      "review": {
+        "anatomy": null,
+        "identity": null,
+        "style": null,
+        "clothing": null,
+        "pose": null,
+        "layer_alignment": null
+      },
+      "candidate": "variation_reference_comparison_137_matte.png",
+      "source_sha256": "cacd49bb513356b05adf97a6c6a85d6712ba4ccf0c185724a3d06304e26960df",
+      "quality_gate": {
+        "status": "needs_review",
+        "reasons": [],
+        "large_components": 1,
+        "foreground_fraction": 0.2458,
+        "approved_for_training": false,
+        "approved_for_game": false
+      },
+      "reference_metrics": {
+        "silhouette_iou": 0.7628,
+        "foreground_palette_intersection": 0.4392,
+        "registered_vertical_palette_bands": {
+          "upper": 0.4615,
+          "middle": 0.3626,
+          "lower": 0.4026
+        },
+        "technical_reference_fit": 0.6819,
+        "note": "Heuristic: 75% registered silhouette, 25% foreground palette. Not art, identity, or anatomy approval."
+      },
+      "artifact_id": 17322938574,
+      "visual_review": "More visible red eyes and purple trim but trailing ribbons widen the silhouette; face and costume still differ; not chosen for the next trial.",
+      "source_family": "klyvra_dark_elf_design"
+    }
+  ],
+  "technical_leader": "geometry",
+  "ready_for_training": false,
+  "training_count": 0,
+  "note": "Preliminary comparison across two different prompt revisions, no art approval. Continue geometry for intermediate-resolution testing; all generated derivatives blocked from training.",
+  "github_run_ids": [
+    50519759209,
+    50521202068
+  ],
+  "comparison_complete": false,
+  "missing_profiles": [
+    "identity"
+  ],
+  "source_commits": [
+    "e01756046bf25d74749f6ec91db7d3d22fff24aa",
+    "5e8ab0cd56314750a115cba1f434031b862d7c63"
+  ],
+  "timing_evidence": {
+    "geometry_cold_model_load_seconds": 137.526,
+    "variation_warm_model_load_seconds": 0.0,
+    "geometry_total_seconds": 279.888,
+    "variation_total_seconds": 120.743,
+    "note": "Same runner/model, different adapter scales; model reload elimination is confirmed, total speedup is not an isolated same-configuration measurement."
+  }
+}

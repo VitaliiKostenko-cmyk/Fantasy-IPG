@@ -1,0 +1,137 @@
+"""Conservative background matting for original sprites on plain near-uniform backgrounds."""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+from statistics import median
+from PIL import Image, ImageChops, ImageDraw, ImageOps
+from local_engine import open_image
+from sprite_quality import inspect_sprite
+
+
+def significant_components(alpha):
+    """Estimate substantial disconnected regions at <=256 px; not person detection."""
+    mask=ImageOps.contain(alpha,(256,256),Image.Resampling.NEAREST).point(lambda v:255 if v>=128 else 0)
+    total=mask.histogram()[255]
+    if not total:
+        return 0
+    width,height=mask.size
+    pixels=bytearray(mask.tobytes())
+    count=0
+    threshold=max(12,total*.08)
+    for index in range(len(pixels)):
+        if not pixels[index]:continue
+        pixels[index]=0
+        stack=[index];size=0
+        while stack:
+            i=stack.pop();size+=1
+            x,y=i%width,i//width
+            for n in (i-1 if x else -1,i+1 if x+1<width else -1,
+                      i-width if y else -1,i+width if y+1<height else -1):
+                if n>=0 and pixels[n]:
+                    pixels[n]=0;stack.append(n)
+        if size>=threshold:count+=1
+    return count
+
+
+
+def looks_like_filled_panel(alpha):
+    """Conservative rectangular silhouette warning, not semantic segmentation."""
+    mask=alpha.point(lambda v:255 if v>=128 else 0)
+    box=mask.getbbox()
+    if box is None:
+        return False
+    w,h=box[2]-box[0],box[3]-box[1]
+    fill=mask.histogram()[255]/(w*h)
+    return w>=.75*alpha.width and h>=.80*alpha.height and fill>=.90
+
+
+def matte_plain_background(source, tolerance=28):
+    """Remove only border-connected pixels near the dominant edge color.
+
+    No color-key removal from enclosed details. Reject complex backgrounds and
+    nearly empty results; hard alpha edges remain a candidate for visual review.
+    """
+    if type(tolerance) is not int or not 1<=tolerance<=64:
+        raise ValueError("Tolerance must be an integer from 1 to 64")
+    im=open_image(source)
+    if im.getchannel("A").getextrema()!=(255,255):
+        raise ValueError("Use the original opaque sprite; existing alpha is not overwritten")
+    w,h=im.size
+    if min(w,h)<16: raise ValueError("Image too small")
+    rgb=im.convert("RGB")
+    px=rgb.load()
+    edge=[px[x,y] for y in (0,h-1) for x in range(w)]
+    edge += [px[x,y] for x in (0,w-1) for y in range(1,h-1)]
+    bg=tuple(round(median([px[i] for px in edge])) for i in range(3))
+    def close(p): return max(abs(a-b) for a,b in zip(p,bg))<=tolerance
+    edge_fraction=sum(close(p) for p in edge)/len(edge)
+    if edge_fraction<.8: raise ValueError("Background edge is not sufficiently uniform; use a mask or segmentation")
+    channels=ImageChops.difference(rgb,Image.new("RGB",rgb.size,bg)).split()
+    dist=ImageChops.lighter(ImageChops.lighter(channels[0],channels[1]),channels[2])
+    possible=dist.point(lambda v:255 if v<=tolerance else 0)
+    padded=ImageOps.expand(possible,border=1,fill=255)
+    ImageDraw.floodfill(padded,(0,0),128)
+    removed=padded.crop((1,1,w+1,h+1)).point(lambda v:255 if v==128 else 0)
+    fraction=removed.histogram()[255]/(w*h)
+    if not .02<=fraction<=.95:
+        raise ValueError("Background removal is ambiguous or leaves too little foreground")
+    alpha=ImageChops.invert(removed)
+    im.putalpha(alpha)
+    report=inspect_sprite(im)
+    if looks_like_filled_panel(alpha):
+        report["warnings"].append("possible_framed_scene")
+    report.update(method="border_connected_color",background_rgb=list(bg),tolerance=tolerance,
+                  uniform_edge_fraction=round(edge_fraction,5),
+                  substantial_regions=significant_components(alpha),
+                  note="Hard-edge candidate; connected regions are not a person count. Verify fine details and matte visually.")
+    return im,report
+
+
+def apply_subject_mask(source, mask):
+    """Apply an explicitly supplied same-size subject mask; preserve source RGB.
+    White is foreground, black background. This performs no person detection.
+    """
+    im=open_image(source)
+    alpha=open_image(mask,"L")
+    if im.size!=alpha.size or im.getchannel("A").getextrema()!=(255,255):
+        raise ValueError("Mask must match the opaque source dimensions")
+    if alpha.getextrema()!=(0,255):
+        raise ValueError("Mask requires both fully transparent and opaque pixels")
+    im.putalpha(alpha)
+    report=inspect_sprite(im)
+    if looks_like_filled_panel(alpha):
+        report["warnings"].append("possible_framed_scene")
+    report.update(method="explicit_subject_mask", substantial_regions=significant_components(alpha),
+                  note="Operator-supplied mask; verify edges and subject before approval.")
+    if report["substantial_regions"]!=1:
+        report["warnings"].append("ambiguous_foreground_regions")
+    return im,report
+
+
+def save_candidate(source, output, tolerance=28, *, mask=None):
+    source=Path(source).resolve();output=Path(output).resolve()
+    if source==output or output.suffix.lower()!=".png":
+        raise ValueError("Use a separate PNG path")
+    info=output.with_suffix(".matte.json")
+    if output.exists() or info.exists(): raise FileExistsError("Candidate output already exists")
+    if mask is None:
+        im,report=matte_plain_background(source,tolerance)
+    else:
+        mask=Path(mask).resolve()
+        if mask==output:
+            raise ValueError("Mask and output must be different files")
+        im,report=apply_subject_mask(source,mask)
+        report["mask_sha256"]=hashlib.sha256(mask.read_bytes()).hexdigest()
+    report["source_sha256"]=hashlib.sha256(source.read_bytes()).hexdigest()
+    with output.open("xb") as f: im.save(f,format="PNG")
+    report["candidate_sha256"]=hashlib.sha256(output.read_bytes()).hexdigest()
+    with info.open("x",encoding="utf-8") as f:json.dump(report,f,indent=2)
+    return report
+
+
+if __name__=="__main__":
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument("source");p.add_argument("output");p.add_argument("--tolerance",type=int,default=28)
+    p.add_argument("--mask",help="Explicit grayscale subject mask (white preserves the subject)")
+    a=p.parse_args();print(json.dumps(save_candidate(a.source,a.output,a.tolerance,mask=a.mask),indent=2))

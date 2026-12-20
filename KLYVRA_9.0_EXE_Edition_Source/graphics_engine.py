@@ -8,13 +8,34 @@ class GraphicsEngine:
     def __init__(self, root):
         self.root=Path(root).resolve()
         self.game=self.root/'Fantasy_IPG_2_Alpha_004.html'
-    def edit(self, engine, reference, prompt, status=lambda s:None, strength=.35, *, stop=lambda:False):
-        # Masked edits are intermediate RGB assets, not finished transparent sprites.
-        from PIL import Image
-        with Image.open(reference) as im:
-            orientation = 'portrait' if im.height > im.width else 'landscape' if im.width > im.height else ''
-        return engine.generate(prompt+' '+orientation,status,sprite=False,reference=reference,
-                               strength=strength,stop=stop,candidates=1)
+    def edit(self, engine, reference, prompt, status=lambda s:None, strength=.35,
+             *, mask=None, control=None, identity=None, seed=None, preserve_alpha=True, stop=lambda:False):
+        """Create a candidate only; do not change the game's current sprite."""
+        result = engine.render(prompt, status, reference=reference, mask=mask,
+                               control=control, identity=identity, strength=strength,
+                               seed=seed, preserve_alpha=preserve_alpha, stop=stop)
+        from uuid import uuid4
+        folder = self.root/'candidates'
+        folder.mkdir(parents=True, exist_ok=True)
+        p = folder/(uuid4().hex+'.png')
+        with p.open('xb') as f:
+            result.save(f, format='PNG')
+        return p
+    def refine(self, engine, reference, identity, **options):
+        """Generate a bounded refinement candidate plus its audit. Never install it."""
+        import json
+        from uuid import uuid4
+        from roi_refinement import refine_region
+        result,mask,audit=refine_region(engine,reference,identity,**options)
+        folder=self.root/'candidates';folder.mkdir(parents=True,exist_ok=True)
+        key=uuid4().hex
+        p=folder/(key+'.png')
+        with p.open('xb') as f:
+            result.save(f,format='PNG')
+        mask.save(folder/(key+'.mask.png'))
+        (folder/(key+'.review.json')).write_text(json.dumps(audit,indent=2),encoding='utf-8')
+        return p
+
     def install(self, path):
         # Only the main sprite; never silently reuse obsolete accessory overlays.
         with Image.open(path) as im:
@@ -39,3 +60,5 @@ class GraphicsEngine:
         try: os.replace(tmp,self.game)
         finally: tmp.unlink(missing_ok=True)
         return backup
+
+

@@ -1,0 +1,277 @@
+{
+  "crop_box": [
+    260,
+    75,
+    425,
+    245
+  ],
+  "identity_box": [
+    416,
+    120,
+    680,
+    392
+  ],
+  "regions": [
+    [
+      279,
+      99,
+      323,
+      155
+    ],
+    [
+      298,
+      181,
+      325,
+      225
+    ],
+    [
+      369,
+      189,
+      389,
+      225
+    ]
+  ],
+  "changed_pixels": 4376,
+  "outside_mask_changed_pixels": 0,
+  "alpha_unchanged": true,
+  "protected_mask_changed_pixels": 0,
+  "nonzero_mask_pixels": 5082,
+  "generation": {
+    "seed": 42,
+    "family": "sdxl",
+    "device": "cpu",
+    "size": [
+      512,
+      576
+    ],
+    "attempts": 1,
+    "mode": "mask",
+    "recovery": null,
+    "steps": 28,
+    "model": "stabilityai/stable-diffusion-xl-base-1.0",
+    "style_profile": null,
+    "scheduler": "dpmpp_2m_karras",
+    "adapter_scales": {
+      "control": null,
+      "identity": 0.75,
+      "lora": null
+    },
+    "single_character": false,
+    "ip_variant": "plus",
+    "timing": {
+      "pipeline_reused": false,
+      "load_seconds": 67.219,
+      "identity_embeddings_reused": null,
+      "identity_embedding_seconds": null,
+      "text_embeddings_reused": null,
+      "text_embedding_seconds": null,
+      "inference_seconds": 198.82,
+      "post_last_callback_seconds": 9.222
+    },
+    "denoising_trace": [
+      {
+        "step": 1,
+        "elapsed_seconds": 28.347,
+        "latent_abs_max": 3.765625
+      },
+      {
+        "step": 2,
+        "elapsed_seconds": 38.504,
+        "latent_abs_max": 3.78125
+      },
+      {
+        "step": 3,
+        "elapsed_seconds": 48.571,
+        "latent_abs_max": 3.75
+      },
+      {
+        "step": 4,
+        "elapsed_seconds": 58.671,
+        "latent_abs_max": 3.875
+      },
+      {
+        "step": 5,
+        "elapsed_seconds": 68.735,
+        "latent_abs_max": 3.90625
+      },
+      {
+        "step": 6,
+        "elapsed_seconds": 78.778,
+        "latent_abs_max": 3.90625
+      },
+      {
+        "step": 7,
+        "elapsed_seconds": 88.848,
+        "latent_abs_max": 3.890625
+      },
+      {
+        "step": 8,
+        "elapsed_seconds": 98.958,
+        "latent_abs_max": 3.828125
+      },
+      {
+        "step": 9,
+        "elapsed_seconds": 109.01,
+        "latent_abs_max": 3.75
+      },
+      {
+        "step": 10,
+        "elapsed_seconds": 119.05,
+        "latent_abs_max": 3.6875
+      },
+      {
+        "step": 11,
+        "elapsed_seconds": 129.114,
+        "latent_abs_max": 3.59375
+      },
+      {
+        "step": 12,
+        "elapsed_seconds": 139.165,
+        "latent_abs_max": 3.515625
+      },
+      {
+        "step": 13,
+        "elapsed_seconds": 149.346,
+        "latent_abs_max": 3.484375
+      },
+      {
+        "step": 14,
+        "elapsed_seconds": 159.44,
+        "latent_abs_max": 3.4375
+      },
+      {
+        "step": 15,
+        "elapsed_seconds": 169.481,
+        "latent_abs_max": 3.40625
+      },
+      {
+        "step": 16,
+        "elapsed_seconds": 179.552,
+        "latent_abs_max": 3.40625
+      },
+      {
+        "step": 17,
+        "elapsed_seconds": 189.598,
+        "latent_abs_max": 3.40625
+      }
+    ],
+    "scheduler_class": "DPMSolverMultistepScheduler",
+    "dtype": "bfloat16",
+    "conditioning": {
+      "prompt": "Adult dark elf illustration, intricately braided golden headband, long elegant gold teardrop earrings, warm bronze highlights, clean fine ink outlines, silver lilac hair, precise cel shading",
+      "prompt_2": "Adult dark elf illustration, intricately braided golden headband, long elegant gold teardrop earrings, warm bronze highlights, clean fine ink outlines, silver lilac hair, precise cel shading",
+      "negative_prompt": "flat gold stripe, tangled hair, noisy jewelry, oversized ornaments, malformed ears, blurry, low quality, extra limbs, malformed hands, cropped head, cropped feet",
+      "negative_prompt_2": "flat gold stripe, tangled hair, noisy jewelry, oversized ornaments, malformed ears, blurry, low quality, extra limbs, malformed hands, cropped head, cropped feet",
+      "guidance_scale": 7.0
+    }
+  },
+  "approved_for_game": false,
+  "approved_for_training": false,
+  "rights_confirmed": false,
+  "source_run": 50527358330,
+  "source_artifact": 17325955914,
+  "source_sha256": "9e637bb125a0a981bf8baad1668ceebb9d440b7bf4815fe5e5bf75238c7213ef",
+  "protected_mask_sha256": "ef1bfae45a02081bf7ab5436895e928ebaa3728633f6790e5889d1ff8e768a5c",
+  "reference_sha256": "ab46b9d5c61167f06c86896fc2d4b05f27066a6377d97786350b3cdd7b00d489",
+  "output_sha256": "21306b4d981ec233424e8a9f1d7da154dca5a8a4cf9cc298d82572ff8455dfac",
+  "plan": {
+    "crop_box": [
+      260,
+      75,
+      425,
+      245
+    ],
+    "identity_box": [
+      416,
+      120,
+      680,
+      392
+    ],
+    "regions": [
+      [
+        279,
+        99,
+        323,
+        155
+      ],
+      [
+        298,
+        181,
+        325,
+        225
+      ],
+      [
+        369,
+        189,
+        389,
+        225
+      ]
+    ],
+    "prompt": "Adult dark elf illustration, intricately braided golden headband, long elegant gold teardrop earrings, warm bronze highlights, clean fine ink outlines, silver lilac hair, precise cel shading",
+    "negative_detail": "flat gold stripe, tangled hair, noisy jewelry, oversized ornaments, malformed ears",
+    "size": [
+      512,
+      576
+    ],
+    "steps": 28,
+    "strength": 0.63,
+    "seed": 42,
+    "guidance_scale": 7.0,
+    "feather": 2
+  },
+  "quality_gate": {
+    "status": "needs_review",
+    "reasons": [],
+    "large_components": 1,
+    "foreground_fraction": 0.2141,
+    "approved_for_training": false,
+    "approved_for_game": false
+  },
+  "before_reference_metrics": {
+    "silhouette_iou": 0.9141,
+    "foreground_palette_intersection": 0.5193,
+    "registered_vertical_palette_bands": {
+      "upper": 0.5155,
+      "middle": 0.4337,
+      "lower": 0.5565
+    },
+    "technical_reference_fit": 0.8154,
+    "note": "Heuristic: 75% registered silhouette, 25% foreground palette. Not art, identity, or anatomy approval."
+  },
+  "after_reference_metrics": {
+    "silhouette_iou": 0.9141,
+    "foreground_palette_intersection": 0.5195,
+    "registered_vertical_palette_bands": {
+      "upper": 0.5197,
+      "middle": 0.4337,
+      "lower": 0.5565
+    },
+    "technical_reference_fit": 0.8155,
+    "note": "Heuristic: 75% registered silhouette, 25% foreground palette. Not art, identity, or anatomy approval."
+  },
+  "local_gold_evidence": {
+    "kind": "gold",
+    "mask_pixels": 5082,
+    "before_pixels": 266,
+    "after_pixels": 89,
+    "before_fraction": 0.05234,
+    "after_fraction": 0.01751,
+    "note": "Saturated color pixel count only; assess artwork visually."
+  },
+  "note": "Local generated jewelry correction; protected eyes and alpha must remain unchanged; no art/training approval.",
+  "run_id": 50528627619,
+  "job_id": 155909852742,
+  "artifact_id": 17325554683,
+  "artifact_zip_sha256": "b4546482db8daf7266a5fb34eb8c83fbd75f3a82c504f3ebdfcae8f331b2a0a0",
+  "candidate_path": "reference_assets/review_candidates/accessory_refined_42.png",
+  "candidate_sha256": "21306b4d981ec233424e8a9f1d7da154dca5a8a4cf9cc298d82572ff8455dfac",
+  "edit_mask_path": "reference_assets/review_candidates/accessory_mask_42.png",
+  "edit_mask_sha256": "cde202055ea25a771d6529c8757ec9c9eb7bbbb98d07e62795330a196435f060",
+  "visual_review": {
+    "braid": "More visibly interlocking gold segments; still simpler and less continuous than the reference.",
+    "earrings": "Visible left gold drop improved; opposite earring is not clearly visible. Not fully matched.",
+    "eyes": "Red open eyes retained; original local eye refinement is unchanged.",
+    "gold_metric": "Saturated gold count falls despite more plausible metal shading; not a sufficient proxy for ornament quality.",
+    "decision": "Keep as review-only improved detail candidate, not approved art or LoRA data."
+  }
+}

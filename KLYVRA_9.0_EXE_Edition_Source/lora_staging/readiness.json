@@ -1,0 +1,22 @@
+{
+  "sample_count": 1,
+  "eligible_sample_count": 0,
+  "independent_source_family_count": 0,
+  "ready_for_training": false,
+  "blockers": [
+    "at_least_two_approved_samples_required",
+    "at_least_two_independent_source_families_required"
+  ],
+  "reviews": [
+    {
+      "sample_id": "original_reference_001",
+      "eligible": false,
+      "blockers": [
+        "training_rights_not_confirmed",
+        "art_training_review_pending"
+      ]
+    }
+  ],
+  "training_manifest": [],
+  "note": "Original-art review only; no files uploaded or training performed."
+}

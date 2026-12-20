@@ -1,0 +1,328 @@
+name: KLYVRA graphics tests
+on:
+  push:
+    branches: [klyvra-graphics-sdxl, klyvra-10-studio]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  graphics:
+    concurrency:
+      group: klyvra-graphics-unit-${{ github.ref }}
+      cancel-in-progress: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: KLYVRA_9.0_EXE_Edition_Source
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install test runtime (CPU only, no model weights)
+        run: |
+          python -m pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install diffusers==0.32.2 transformers==4.49.0 accelerate==1.4.0 peft==0.14.0 "Pillow>=10,<13" "safetensors>=0.4"
+      - name: Test graphics tools, APIs and actual tiny SDXL denoising
+        env:
+          KLYVRA_REQUIRE_DIFFUSERS: '1'
+        run: python -m unittest -v test_graphics_generation test_diffusers_contract test_sprite_tools test_real_diffusion test_pose_training test_reference_trial test_reference_metrics test_reference_stability test_reference_compare test_roi_refinement test_lora_readiness test_lora_pilot
+  pretrained-smoke:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[pretrained]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: KLYVRA_9.0_EXE_Edition_Source
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install CPU inference runtime
+        run: |
+          python -m pip install --no-cache-dir torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install --no-cache-dir diffusers==0.32.2 transformers==4.49.0 accelerate==1.4.0 peft==0.14.0 "Pillow>=10,<13" "safetensors>=0.4"
+      - name: Generate original adult clothed sprite with pretrained SD 1.5
+        env:
+          OMP_NUM_THREADS: '4'
+          MKL_NUM_THREADS: '4'
+        run: python graphics_benchmark.py benchmark_cpu_smoke.json ci-benchmark
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: klyvra-pretrained-cpu-smoke
+          path: KLYVRA_9.0_EXE_Edition_Source/ci-benchmark/
+          if-no-files-found: warn
+  sdxl-pretrained-smoke:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[sdxl-pretrained]') || contains(github.event.head_commit.message, '[sdxl-quality]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: KLYVRA_9.0_EXE_Edition_Source
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install CPU inference runtime
+        run: |
+          python -m pip install --no-cache-dir torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install --no-cache-dir diffusers==0.32.2 transformers==4.49.0 accelerate==1.4.0 peft==0.14.0 "Pillow>=10,<13" "safetensors>=0.4"
+      - name: Probe CPU capability and memory before SDXL
+        timeout-minutes: 2
+        env:
+          QUALITY_TRIAL: ${{ contains(github.event.head_commit.message, '[sdxl-quality]') }}
+          OMP_NUM_THREADS: '4'
+          MKL_NUM_THREADS: '4'
+        run: |
+          spec=benchmark_sdxl_cpu.json
+          if [[ "$QUALITY_TRIAL" == "true" ]]; then spec=benchmark_sdxl_quality.json; fi
+          python cpu_preflight.py "$spec" ci-sdxl-manifest.json ci-sdxl-preflight.json
+      - name: Run selected pretrained SDXL benchmark
+        timeout-minutes: 25
+        env:
+          PYTHONUNBUFFERED: '1'
+          OMP_NUM_THREADS: '4'
+          MKL_NUM_THREADS: '4'
+        run: python graphics_benchmark.py ci-sdxl-manifest.json ci-sdxl
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: klyvra-sdxl-pretrained-cpu
+          path: |
+            KLYVRA_9.0_EXE_Edition_Source/ci-sdxl/
+            KLYVRA_9.0_EXE_Edition_Source/ci-sdxl-preflight.json
+            KLYVRA_9.0_EXE_Edition_Source/ci-sdxl-manifest.json
+          if-no-files-found: warn
+
+  sdxl-reference-comparison:
+    if: contains(github.event.head_commit.message, '[sdxl-reference]') || contains(github.event.head_commit.message, '[sdxl-reference-refined]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        profile: ["baseline,identity", "geometry,variation"]
+    defaults:
+      run:
+        working-directory: KLYVRA_9.0_EXE_Edition_Source
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install CPU inference runtime
+        run: |
+          python -m pip install --no-cache-dir torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install --no-cache-dir diffusers==0.32.2 transformers==4.49.0 accelerate==1.4.0 peft==0.14.0 "Pillow>=10,<13" "safetensors>=0.4" psutil
+      - name: Run real SDXL reference profile
+        timeout-minutes: 45
+        env:
+          PYTHONUNBUFFERED: '1'
+          OMP_NUM_THREADS: '4'
+          MKL_NUM_THREADS: '4'
+          PROFILE: ${{ matrix.profile }}
+          REFINED: ${{ contains(github.event.head_commit.message, '[sdxl-reference-refined]') }}
+        run: |
+          if [[ "$REFINED" == "true" ]]; then
+            python reference_trial.py "$PROFILE" --refined --soft-budget-seconds 2400
+          else
+            python reference_trial.py "$PROFILE" --soft-budget-seconds 2400
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: klyvra-reference-pair-${{ strategy.job-index }}
+          path: |
+            KLYVRA_9.0_EXE_Edition_Source/ci-reference/
+            KLYVRA_9.0_EXE_Edition_Source/ci-reference-preflight.json
+            KLYVRA_9.0_EXE_Edition_Source/ci-reference-manifest.json
+          if-no-files-found: warn
+
+  sdxl-reference-quality:
+    if: contains(github.event.head_commit.message, '[sdxl-reference-quality]') || contains(github.event.head_commit.message, '[sdxl-reference-plus]') || contains(github.event.head_commit.message, '[sdxl-reference-detail]') || contains(github.event.head_commit.message, '[sdxl-reference-base42]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    defaults:
+      run:
+        working-directory: KLYVRA_9.0_EXE_Edition_Source
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install CPU inference runtime
+        run: |
+          python -m pip install --no-cache-dir torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install --no-cache-dir diffusers==0.32.2 transformers==4.49.0 accelerate==1.4.0 peft==0.14.0 "Pillow>=10,<13" "safetensors>=0.4" psutil
+      - name: Generate selected higher-detail SDXL reference trial
+        timeout-minutes: 45
+        env:
+          PLUS: ${{ contains(github.event.head_commit.message, '[sdxl-reference-plus]') }}
+          DETAIL: ${{ contains(github.event.head_commit.message, '[sdxl-reference-detail]') }}
+          BASE_RECOVERY: ${{ contains(github.event.head_commit.message, '[sdxl-reference-base42]') }}
+          CACHE_TEXT: ${{ contains(github.event.head_commit.message, '[sdxl-cache-text]') }}
+          PYTHONUNBUFFERED: '1'
+          OMP_NUM_THREADS: '4'
+          MKL_NUM_THREADS: '4'
+        run: |
+          args=(--soft-budget-seconds 2400)
+          if [[ "$CACHE_TEXT" == "true" ]]; then args+=(--cache-text); fi
+          if [[ "$BASE_RECOVERY" == "true" ]]; then
+            python reference_trial.py geometry --quality --base-recovery "${args[@]}"
+          elif [[ "$DETAIL" == "true" ]]; then
+            python reference_trial.py geometry --plus --detail "${args[@]}"
+          elif [[ "$PLUS" == "true" ]]; then
+            python reference_trial.py geometry --plus "${args[@]}"
+          else
+            python reference_trial.py geometry --quality "${args[@]}"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: klyvra-reference-quality
+          path: |
+            KLYVRA_9.0_EXE_Edition_Source/ci-reference/
+            KLYVRA_9.0_EXE_Edition_Source/ci-reference-preflight.json
+            KLYVRA_9.0_EXE_Edition_Source/ci-reference-manifest.json
+          if-no-files-found: warn
+
+  sdxl-reference-base-split:
+    if: contains(github.event.head_commit.message, '[sdxl-base-split]')
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [42, 137]
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    defaults:
+      run:
+        working-directory: KLYVRA_9.0_EXE_Edition_Source
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install CPU inference runtime
+        run: |
+          python -m pip install --no-cache-dir torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install --no-cache-dir diffusers==0.32.2 transformers==4.49.0 accelerate==1.4.0 peft==0.14.0 "Pillow>=10,<13" "safetensors>=0.4" psutil
+      - name: Generate selected higher-detail SDXL reference trial
+        timeout-minutes: 45
+        env:
+          RECOVERY_SEED: ${{ matrix.seed }}
+          PYTHONUNBUFFERED: '1'
+          OMP_NUM_THREADS: '4'
+          MKL_NUM_THREADS: '4'
+        run: |
+          python reference_trial.py geometry --quality --base-recovery --recovery-seed "$RECOVERY_SEED" --soft-budget-seconds 2400
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: klyvra-reference-base-${{ matrix.seed }}
+          path: |
+            KLYVRA_9.0_EXE_Edition_Source/ci-reference/
+            KLYVRA_9.0_EXE_Edition_Source/ci-reference-preflight.json
+            KLYVRA_9.0_EXE_Edition_Source/ci-reference-manifest.json
+          if-no-files-found: warn
+
+  sdxl-eye-refinement:
+    if: contains(github.event.head_commit.message, '[sdxl-eye-refine]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: KLYVRA_9.0_EXE_Edition_Source
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install CPU inference runtime
+        run: |
+          python -m pip install --no-cache-dir torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install --no-cache-dir diffusers==0.32.2 transformers==4.49.0 accelerate==1.4.0 peft==0.14.0 "Pillow>=10,<13" "safetensors>=0.4" psutil
+      - name: Refine selected eye regions at higher local resolution
+        timeout-minutes: 35
+        env:
+          PYTHONUNBUFFERED: '1'
+          OMP_NUM_THREADS: '4'
+          MKL_NUM_THREADS: '4'
+        run: python face_detail_trial.py reference_assets/review_candidates/detail_42_matte.png ci-eye-refinement
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: klyvra-eye-refinement
+          path: KLYVRA_9.0_EXE_Edition_Source/ci-eye-refinement/
+          if-no-files-found: warn
+
+  sdxl-accessory-refinement:
+    if: contains(github.event.head_commit.message, '[sdxl-accessory-refine]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: KLYVRA_9.0_EXE_Edition_Source
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install CPU inference runtime
+        run: |
+          python -m pip install --no-cache-dir torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install --no-cache-dir diffusers==0.32.2 transformers==4.49.0 accelerate==1.4.0 peft==0.14.0 "Pillow>=10,<13" "safetensors>=0.4" psutil
+      - name: Refine gold accessories and preserve corrected eyes
+        timeout-minutes: 35
+        env:
+          PYTHONUNBUFFERED: '1'
+          OMP_NUM_THREADS: '4'
+          MKL_NUM_THREADS: '4'
+        run: python accessory_detail_trial.py reference_assets/review_candidates/eye_refined_42.png reference_assets/review_candidates/eye_mask_42.png ci-accessory-refinement
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: klyvra-accessory-refinement
+          path: KLYVRA_9.0_EXE_Edition_Source/ci-accessory-refinement/
+          if-no-files-found: warn
+
+  sdxl-original-lora-pilot:
+    if: contains(github.event.head_commit.message, '[sdxl-lora-pilot]') || contains(github.event.head_commit.message, '[sdxl-lora-pilot-v2]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: KLYVRA_9.0_EXE_Edition_Source
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install CPU inference runtime
+        run: |
+          python -m pip install --no-cache-dir torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install --no-cache-dir diffusers==0.32.2 transformers==4.49.0 accelerate==1.4.0 peft==0.14.0 "Pillow>=10,<13" "safetensors>=0.4" psutil
+      - name: Generate one prompt-only independent original candidate
+        timeout-minutes: 30
+        env:
+          PYTHONUNBUFFERED: '1'
+          OMP_NUM_THREADS: '4'
+          MKL_NUM_THREADS: '4'
+          FRAMING_V2: ${{ contains(github.event.head_commit.message, '[sdxl-lora-pilot-v2]') }}
+        run: |
+          args=()
+          if [[ "$FRAMING_V2" == "true" ]]; then args+=(--framing-v2); fi
+          python lora_pilot.py ci-lora-pilot "${args[@]}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: klyvra-original-lora-pilot
+          path: |
+            KLYVRA_9.0_EXE_Edition_Source/ci-lora-pilot/
+            KLYVRA_9.0_EXE_Edition_Source/ci-lora-pilot-preflight.json
+            KLYVRA_9.0_EXE_Edition_Source/ci-lora-pilot-manifest.json
+          if-no-files-found: warn

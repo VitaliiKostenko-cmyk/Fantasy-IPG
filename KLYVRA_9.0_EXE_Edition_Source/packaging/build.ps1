@@ -8,7 +8,7 @@ Check $LASTEXITCODE
 New-Item -ItemType Directory -Force payload | Out-Null
 Copy-Item dist/KLYVRA.exe payload/
 Get-ChildItem *.py | Where-Object { $_.Name -notlike "test_*" } | Copy-Item -Destination payload/
-Copy-Item requirements.txt,START_WINDOWS.ps1,README_FINAL_UA.txt,GRAPHICS_CONFIG.md payload/
+Copy-Item requirements.txt,START_WINDOWS.ps1,README_FINAL_UA.txt,GRAPHICS_CONFIG.md,GRAPHICS_DEV.md,ART_DIRECTION.md payload/
 Copy-Item game payload/ -Recurse -Force
 Copy-Item (Get-Command node.exe).Source payload/node.exe
 $p = Start-Process -FilePath (Resolve-Path payload/KLYVRA.exe) -ArgumentList '--self-test' -Wait -PassThru

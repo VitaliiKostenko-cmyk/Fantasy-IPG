@@ -1,0 +1,34 @@
+{
+  "profiles": [
+    {
+      "id": "sdxl_quality",
+      "config": {
+        "family": "sdxl",
+        "cpu_dtype": "bfloat16",
+        "model_variant": "fp16",
+        "scheduler": "dpmpp_2m_karras"
+      }
+    }
+  ],
+  "cases": [
+    {
+      "id": "original_dark_elf",
+      "prompt": "Solo adult female dark elf, single full-length standing figure, silver ponytail, plum-brown skin, purple tunic and trousers, boots, hand-drawn western fantasy RPG illustration, plain light gray backdrop",
+      "seeds": [
+        137
+      ],
+      "options": {
+        "size": [
+          640,
+          960
+        ],
+        "steps": 24,
+        "guidance_scale": 6.5,
+        "single_character": true
+      },
+      "matte": true,
+      "layout": true
+    }
+  ],
+  "purpose": "art_candidate"
+}
