@@ -27,7 +27,7 @@ jobs:
       - name: Test graphics tools, APIs and actual tiny SDXL denoising
         env:
           KLYVRA_REQUIRE_DIFFUSERS: '1'
-        run: python -m unittest -v test_graphics_generation test_diffusers_contract test_sprite_tools test_real_diffusion test_pose_training test_reference_trial test_reference_metrics test_reference_stability test_reference_compare test_roi_refinement test_lora_readiness test_lora_pilot test_studio_refine test_studio_103
+        run: python -m unittest -v test_graphics_generation test_diffusers_contract test_sprite_tools test_real_diffusion test_pose_training test_reference_trial test_reference_metrics test_reference_stability test_reference_compare test_roi_refinement test_lora_readiness test_lora_pilot test_studio_refine test_studio_103 test_studio_train
   pretrained-smoke:
     if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[pretrained]')
     runs-on: ubuntu-latest

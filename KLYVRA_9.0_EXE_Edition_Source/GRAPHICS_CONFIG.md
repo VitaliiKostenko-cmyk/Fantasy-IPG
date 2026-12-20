@@ -1,4 +1,4 @@
-# KLYVRA 10.3 — integrated SDXL graphics
+# KLYVRA 10.4 — integrated SDXL graphics
 
 The full tested graphics implementation from klyvra-graphics-sdxl is integrated into the
 Studio. Default family SDXL. The dialog generates up to two single-character candidates.
@@ -24,3 +24,5 @@ trained artistic LoRA is bundled; rejected and pending candidates must not train
 Studio 10.2: mask and coordinate-based local corrections preserve exact alpha and pixels outside selection; rejected no-op edits are logged. QC retry adapts negative prompts from technical issues. CPU load checks available RAM conservatively; no automatic model-family downgrade.
 
 Studio 10.3: available VRAM drives cold automatic sizes; a resident pipeline retains its safe OOM-recovered size, with allocator peaks in reports. A compact style anchor in SDXL encoder 2 balances detailed subject prompts. Explicit GPU smoke tests do not fall back to CPU. LoRA review stores the operator-approved reference and requires distinct source families and explicit reviewed rights for further originals.
+
+10.4 training pilot: explicit CUDA-only UNet attention LoRA, style trigger klyvra_cel_rpg, cached latent/text embeddings on CPU and frozen encoders released before optimizer. Train/validation separated and hash audited; validation loss is numeric diagnostics only. Candidate safetensors must be explicitly selected for a visual test. Conservative guard 12 GiB free VRAM and 12 GiB RAM, not a promise all hardware fits.

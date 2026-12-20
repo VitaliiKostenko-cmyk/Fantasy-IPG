@@ -12,10 +12,11 @@ from developer_engine import DeveloperEngine
 from graphics_engine import GraphicsEngine
 from studio_controller import execute
 from studio_dialog import parse, HELP, approved_reference, translate_prompt
-from studio_assets import SpriteLibrary
+from studio_assets import SpriteLibrary, digest
 from studio_refine import refine_candidate, retry_mask
 from studio_lora import TrainingStudio
 from studio_gpu import gpu_smoke
+from studio_train import train_pilot, checked_weights, STYLE_TRIGGER
 
 ROOT=Path(__file__).resolve().parent
 DATA=Path.home()/'KLYVRA-data'
@@ -40,18 +41,18 @@ def instance_lock(folder=DATA):
 
 class SimpleApp:
     def __init__(self, win):
-        self.win=win; self.engine=None; self.chat=ChatEngine()
+        self.win=win; self.engine=None; self.trial_lora_base=None; self.trial_weight_sha=None; self.chat=ChatEngine()
         self.dev=DeveloperEngine(ROOT/'game');self.graphics=GraphicsEngine(self.dev.root)
         self.output=Path(os.getenv('KLYVRA_GRAPHICS_OUTPUT',str(Path.home()/'Documents'/'KLYVRA'/'LOCAL'))).resolve()
         self.library=SpriteLibrary(self.output,DATA/'sprite_review.json',self.graphics)
         self.refs=[];self.busy=False;self.q=queue.Queue();self.stop=threading.Event()
         self.previews=[];self.current=None;self.active_prompt=None;self.phase='Готово';self.started=0
         bg='#14201b'; panel='#24352c'; ink='#e9eee5'; muted='#a3b5a7'; accent='#b7d39c'
-        win.title('KLYVRA • Local Studio 10.3'); win.geometry('960x760'); win.minsize(480,480);win.configure(bg=bg)
+        win.title('KLYVRA • Local Studio 10.4'); win.geometry('960x760'); win.minsize(480,480);win.configure(bg=bg)
         win.protocol('WM_DELETE_WINDOW',self.close)
         header=tk.Frame(win,bg=bg);header.pack(fill='x',padx=26,pady=(18,8))
         tk.Label(header,text='✦  K L Y V R A',bg=bg,fg=accent,font=('Segoe UI',16,'bold')).pack(side='left')
-        tk.Label(header,text='LOCAL / 10.3',bg=bg,fg=muted,font=('Segoe UI',10)).pack(side='right')
+        tk.Label(header,text='LOCAL / 10.4',bg=bg,fg=muted,font=('Segoe UI',10)).pack(side='right')
         footer=tk.Frame(win,bg=bg);footer.pack(side='bottom',fill='x',padx=26,pady=(8,18))
         self.status=tk.Label(footer,text='Готово • напишіть «Допомога»',bg=bg,fg=muted,font=('Segoe UI',10),wraplength=720)
         self.status.pack(fill='x',pady=(0,6))
@@ -86,6 +87,8 @@ class SimpleApp:
             if 'KLYVRA_GRAPHICS_SCHEDULER' not in os.environ:
                 config=replace(config,scheduler='dpmpp_2m_karras')
             self.engine=LocalEngine(config,output=self.output)
+        if self.trial_weight_sha and digest(self.engine.config.lora)!=self.trial_weight_sha:
+            raise ValueError('Кандидатні ваги LoRA змінено. Вимкніть LoRA або повторіть перевірку.')
         return self.engine
     def release(self):
         if self.engine is not None:self.engine.release()
@@ -155,6 +158,7 @@ class SimpleApp:
         if identity is None:identity=reference or (approved_reference(ROOT) if style else None)
         english=translate_prompt(prompt,status,self.stop.is_set)
         engine=self.get_engine()
+        if self.trial_lora_base:english=STYLE_TRIGGER+', '+english
         options={'reference':str(reference) if reference else None,'control':str(control) if control else None,'identity':str(identity) if identity else None,'style':style}
         try:
             result=engine.generate_checked(english,status,reference=reference,identity=identity,control=control,stop=self.stop.is_set)
@@ -189,6 +193,7 @@ class SimpleApp:
         return result
     def refine_local(self,selector,prompt,status,*,mask=None,region=None):
         english=translate_prompt(prompt,status,self.stop.is_set)
+        if self.trial_lora_base:english=STYLE_TRIGGER+', '+english
         row,path,report=refine_candidate(self.library,self.get_engine(),selector,prompt,
             english=english,mask=mask,region=region,status=status,stop=self.stop.is_set)
         self.q.put(('refs_used',None))
@@ -248,7 +253,11 @@ class SimpleApp:
             from autonomous import Autonomous
             agent=Autonomous(self.dev,lambda ctx:{})
             return json.dumps(agent.data['tasks'],ensure_ascii=False,indent=2) if agent.data['tasks'] else 'Черга розробки порожня.',None
-        if action in ('lora','lora_stage','lora_review','lora_prepare'):
+        if action=='lora_disable':
+            if self.trial_lora_base is None:return 'Кандидатні ваги не підключено.',None
+            self.release();self.engine.config=self.trial_lora_base;self.trial_lora_base=None;self.trial_weight_sha=None
+            return 'Попередню конфігурацію графічного рушія відновлено.',None
+        if action in ('lora','lora_stage','lora_review','lora_prepare','lora_train','lora_trial'):
             studio=self.training_studio()
             if action=='lora_stage':
                 if len(refs)!=1:raise ValueError('Прикріпіть рівно одну оригінальну роботу.')
@@ -258,6 +267,21 @@ class SimpleApp:
             if action=='lora_review':
                 row=studio.review(args[0],args[1].lower(),args[2])
                 return 'Явне затвердження LoRA '+row['sample_id'][:12]+' та прав збережено.',None
+            if action=='lora_trial':
+                weights,report=checked_weights(studio.root,args[0])
+                engine=self.engine or self.get_engine()
+                self.release()
+                if self.trial_lora_base is None:self.trial_lora_base=engine.config
+                engine.config=replace(self.trial_lora_base,lora=str(weights),lora_scale=.8)
+                self.trial_weight_sha=report['sha256']
+                return 'Кандидатні ваги підключено для пробної генерації. Не художнє затвердження. Напишіть «Згенеруй ...», для повернення — «Вимкни LoRA».',None
+            if action=='lora_train':
+                self.release()
+                folder,audit=studio.prepare()
+                path,report=train_pilot(folder,studio.root,status,self.stop.is_set)
+                if report['status']!='candidate':return 'Навчання не завершено: '+str(report.get('error'))+'. Звіт: '+str(path),None
+                ident=path.name.removeprefix('training-')
+                return 'Пілотні ваги збережено: '+str(path)+'. Перевірте художню якість. Напишіть «Тестуй LoRA '+ident[:12]+'».',None
             if action=='lora_prepare':
                 folder,audit=studio.prepare()
                 return 'Датасет підготовлено: '+str(folder)+'; '+json.dumps(audit['counts'])+'. Навчання ще не виконано.',None
