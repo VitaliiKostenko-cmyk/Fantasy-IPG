@@ -1,0 +1,83 @@
+"""Deterministic Ukrainian dialog commands, with natural generation prompts."""
+import re
+from pathlib import Path
+
+def parse(text,has_reference=False):
+    original=text.strip()
+    norm=original.rstrip('!.').strip()
+    patterns=[
+      (r'(?:допомога|команди|що ти вмієш|help)', 'help'),
+      (r'(?:список спрайтів|покажи кандидатів|кандидати)', 'assets'),
+      (r'(?:діагностика|перевір систему|стан системи)', 'diagnose'),
+      (r'(?:стан розробки|завдання|стан проєкту)', 'tasks'),
+      (r'(?:віднови спрайт|скасуй інтеграцію|поверни попередній спрайт)', 'restore'),
+      (r'(?:покажи|відкрий) спрайт(?:\s+([a-f0-9]{6,32}))?', 'show'),
+      (r'(?:перевір|оціни) спрайт(?:\s+([a-f0-9]{6,32}))?', 'vision'),
+      (r'(?:затверджую|затвердь|схвалюю) спрайт(?:\s+([a-f0-9]{6,32}))?', 'approve_sprite'),
+      (r'(?:відхиляю|відхили) спрайт(?:\s+([a-f0-9]{6,32}))?(?:\s*:\s*(.+))?', 'reject_sprite'),
+      (r'(?:встанови|інтегруй) спрайт\s+([a-f0-9]{6,32})', 'install'),
+      (r'(?:доопрацюй|перероби) спрайт(?:\s+([a-f0-9]{6,32}))?\s*:\s*(.+)', 'refine'),
+      (r'(?:повтори генерацію|згенеруй ще раз)', 'retry'),
+      (r'(?:стан lora|готовність lora)', 'lora'),
+    ]
+    for pattern,action in patterns:
+        m=re.fullmatch(pattern,norm,re.I|re.S)
+        if m:return action,tuple(x or '' for x in m.groups())
+    # Explicit game creation commands are development, not image prompts.
+    if re.match(r'^(?:створи|дороби|зроби)\s+(?:гру|додаток|програму|механіку|меню|інтерфейс)\b',norm,re.I):
+        return 'develop',(original,)
+    m=re.match(r'^(?:будь ласка[, ]+)?(?:намалюй|згенеруй|створи|draw|generate|create)\s+(.+)',original,re.I|re.S)
+    if m:
+        prompt=m.group(1).strip()
+        style=bool(re.search(r'(?:у|в)\s+затвердженому\s+стилі|за\s+затвердженим\s+референсом',prompt,re.I))
+        if style:prompt=re.sub(r'(?:у|в)\s+затвердженому\s+стилі|за\s+затвердженим\s+референсом','',prompt,flags=re.I).strip(' ,.:;')
+        return 'generate',(prompt,style)
+    from studio_controller import route_command
+    action,task=route_command(original)
+    if has_reference and action!='stop' and re.match(r'^(?:зміни|заміни|додай|прибери|перероби|відредагуй|виправ|edit|change|remove|add)\b',original,re.I):
+        return 'generate',(original,False)
+    return action,(task,)
+
+HELP="""Керування повідомленнями:
+• Згенеруй [опис персонажа] у затвердженому стилі
+• Прикріпіть референс кнопкою «Файл» і напишіть потрібну зміну.
+• Список спрайтів / Покажи спрайт ID / Перевір спрайт ID (аналіз локальним ШІ)
+• Затверджую спрайт ID / Відхиляю спрайт ID: причина
+• Доопрацюй спрайт ID: зміни / Повтори генерацію
+• Встанови спрайт ID — лише після ручного затвердження; буде резервна копія і тест гри.
+  Заміна основного спрайта може вимкнути старі візуальні накладки; перевірте одяг.
+• Віднови спрайт — повернення попередньої версії, якщо гра не змінювалася.
+• Запам'ятай ... / Виправ ... / Продовжуй / Затверджую / Стан розробки
+• Діагностика / Стан LoRA / Стоп
+ID можна скоротити до однозначних 6+ символів. Без ID переглядається останній спрайт.
+Затвердження для гри не є дозволом на навчання LoRA."""
+
+def approved_reference(root):
+    p=Path(root)/'reference_assets'/'approved.png'
+    if not p.is_file(): raise ValueError('Затверджений референс не знайдено. Прикріпіть власний файл.')
+    return p
+
+def translate_prompt(prompt,status=lambda s:None,stop=lambda:False):
+    """Use local CPU Ollama for Ukrainian prompts; never replace an English description."""
+    if not re.search(r'[А-Яа-яІіЇїЄєҐґ]',prompt): return prompt
+    from chat_engine import request, MODEL
+    from ollama_setup import ensure_server
+    status('Перекладаю художній опис для SDXL локально…')
+    try:
+        models=ensure_server(request,status)
+        if not any(x.get('name')==MODEL for x in models.get('models',[])):
+            status('Завантаження локальної мовної моделі для перекладу…')
+            r=request('/api/pull',{'model':MODEL,'stream':False},3600)
+            if r.get('status')!='success':raise RuntimeError('Модель не завантажена')
+        if stop():raise RuntimeError('Операцію зупинено.')
+        data=request('/api/chat',{'model':MODEL,'stream':False,'keep_alive':0,'options':{'num_gpu':0,'temperature':0,'num_predict':160},'messages':[
+            {'role':'system','content':'Translate the user visual description into concise English for Stable Diffusion. Preserve requested identity, clothes, colors, accessories and pose; do not add content or explanations. Output English prompt only.'},
+            {'role':'user','content':prompt}]},120)
+        result=data['message']['content'].strip()
+        if not result or len(result)>1200 or re.search(r'[А-Яа-яІіЇїЄєҐґ]',result):raise ValueError('Невалідний переклад')
+        if stop():raise RuntimeError('Операцію зупинено.')
+        return result
+    except Exception:
+        if stop(): raise RuntimeError('Операцію зупинено.')
+        status('Переклад недоступний; використовую початковий опис без підміни.')
+        return prompt

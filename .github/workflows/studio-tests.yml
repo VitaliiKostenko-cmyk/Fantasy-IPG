@@ -29,3 +29,7 @@ jobs:
       - run: python -m playwright install chromium
       - name: Game browser smoke test
         run: python -c "from autonomous import browser_check; from pathlib import Path; print(browser_check(Path('game/Fantasy_IPG_2_Alpha_004.html')))"
+      - name: Approved sprite integration and rollback in Chromium
+        env:
+          KLYVRA_BROWSER_SMOKE: '1'
+        run: python -m unittest -v test_studio_browser

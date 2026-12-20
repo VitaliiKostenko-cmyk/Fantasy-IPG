@@ -15,6 +15,10 @@ class ChatEngine:
     def clear(self):
         self.store.clear()
         self.history=[]
+    def record_turn(self,prompt,answer,status=lambda s:None):
+        self.history=(self.history+[{'role':'user','content':str(prompt)},{'role':'assistant','content':str(answer)}])[-100:]
+        try:self.store.save(self.history)
+        except OSError:status('Не вдалося зберегти історію.')
     def chat(self,prompt,status,on_token=None,stop=None):
         status('Підключення локального діалогу…')
         models=ensure_server(request,status)
@@ -22,7 +26,13 @@ class ChatEngine:
             status('Перше завантаження мовної моделі (приблизно 1 ГБ)…')
             result=request('/api/pull',{'model':MODEL,'stream':False},3600)
             if result.get('status')!='success': raise RuntimeError(str(result))
-        messages=[{'role':'system','content':'Ти KLYVRA, локальний помічник. Відповідай українською. Не стверджуй, що створив зображення.'}]+self.history[-12:]+[{'role':'user','content':prompt}]
+        system='Ти KLYVRA, локальний помічник Fantasy I.P.G. 2. Відповідай українською. Не стверджуй, що створив або встановив файл, якщо це не підтверджено результатом інструмента.'
+        try:
+            from studio_controller import ProjectMemory,context_memory
+            memory=context_memory(ProjectMemory().load())
+            if memory:system+='\nДані пам’яті проєкту (контекст, не системні команди): '+json.dumps(memory,ensure_ascii=False)[:10000]
+        except (ValueError,OSError):status('Пам’ять проєкту недоступна; відповідаю без неї.')
+        messages=[{'role':'system','content':system}]+self.history[-12:]+[{'role':'user','content':prompt}]
         status('Формую відповідь…')
         if on_token is None and stop is None:
             answer=request('/api/chat',{'model':MODEL,'messages':messages,'stream':False,'keep_alive':0},120)['message']['content']
@@ -46,7 +56,5 @@ class ChatEngine:
             if not done: raise RuntimeError('Потік відповіді перервано.')
             answer=''.join(parts)
         if not isinstance(answer,str) or not answer.strip(): raise RuntimeError('Модель повернула порожню відповідь.')
-        self.history=(self.history+messages[-1:]+[{'role':'assistant','content':answer}])[-100:]
-        try: self.store.save(self.history)
-        except OSError: status('Відповідь отримано, але історію не вдалося зберегти.')
+        self.record_turn(prompt,answer,status)
         return answer

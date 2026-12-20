@@ -10,13 +10,20 @@ Copy-Item dist/KLYVRA.exe payload/
 Get-ChildItem *.py | Where-Object { $_.Name -notlike "test_*" } | Copy-Item -Destination payload/
 Copy-Item requirements.txt,START_WINDOWS.ps1,README_FINAL_UA.txt,GRAPHICS_CONFIG.md,GRAPHICS_DEV.md,ART_DIRECTION.md payload/
 Copy-Item game payload/ -Recurse -Force
+New-Item -ItemType Directory -Force payload/reference_assets | Out-Null
+Copy-Item reference_assets/approved.png payload/reference_assets/
+# Pending/rejected research candidates and training staging are not bundled.
+python -m compileall -q payload
+Check $LASTEXITCODE
+python -c "from studio_dialog import parse; from studio_assets import SpriteLibrary; import simple; assert parse('help')[0] == 'help'"
+Check $LASTEXITCODE
 Copy-Item (Get-Command node.exe).Source payload/node.exe
 $p = Start-Process -FilePath (Resolve-Path payload/KLYVRA.exe) -ArgumentList '--self-test' -Wait -PassThru
 Check $p.ExitCode
 $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6/ISCC.exe'
 & $iscc packaging/KLYVRA.iss
 Check $LASTEXITCODE
-$setup = (Resolve-Path release/KLYVRA_10.0_Setup_x64.exe).Path
+$setup = (Resolve-Path release/KLYVRA_10.1_Setup_x64.exe).Path
 if ($env:RUNNER_TEMP) {
     $smoke = Join-Path $env:RUNNER_TEMP 'KLYVRA-install-smoke'
     $p = Start-Process -FilePath $setup -ArgumentList ('/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR="' + $smoke + '"') -Wait -PassThru

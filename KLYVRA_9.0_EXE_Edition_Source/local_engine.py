@@ -244,7 +244,9 @@ def identity_canvas(im):
 
 
 class GenerationCancelled(RuntimeError): pass
-class QualityRejected(RuntimeError): pass
+class QualityRejected(RuntimeError):
+    def __init__(self,message,path=None):
+        super().__init__(message); self.path=path
 
 class LocalEngine:
     def __init__(self, config=None, torch_module=None, pipeline_factory=None, *, output=None):
@@ -657,7 +659,9 @@ class LocalEngine:
                 status(f"Кандидат {idx+1}/{candidates}; seed {current_seed}")
                 image=self.render(prompt,status,reference=reference,control=control,identity=identity,
                                   strength=strength,seed=current_seed,sprite=True,single_character=True,
-                                  preserve_alpha=reference is not None,stop=stop)
+                                  preserve_alpha=reference is not None,stop=stop,
+                                  steps=24 if self.config.family=="sdxl" else None,
+                                  guidance_scale=6.5 if self.config.family=="sdxl" else None)
                 if stop(): raise GenerationCancelled("Генерацію зупинено.")
                 path=root/(uuid4().hex+".png")
                 raw=path.with_suffix(".raw.png")
@@ -690,4 +694,4 @@ class LocalEngine:
                     return path
                 last=path
                 status("Кандидат відхилено: "+", ".join(qc["issues"]))
-            raise QualityRejected(f"Жоден кандидат не пройшов технічну перевірку. Останній: {last}")
+            raise QualityRejected(f"Жоден кандидат не пройшов технічну перевірку. Останній: {last}",last)

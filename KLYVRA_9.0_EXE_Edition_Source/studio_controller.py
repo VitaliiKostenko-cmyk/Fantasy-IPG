@@ -60,6 +60,8 @@ def execute(dev,action,text,status,memory=None):
         result=approve_task(agent)
     else:
         if action=='develop': agent.enqueue(text)
+        if not any(t['status']=='pending' for t in agent.data['tasks']):
+            return 'Немає завдань, які очікують виконання. Напишіть нове завдання або затвердьте готовий етап.'
         choose=model_selector(status)
         agent.choose=lambda ctx:choose(dict(ctx,project_memory=context_memory(memory.load())))
         result=agent.run(status,max_steps=12,max_seconds=900)
