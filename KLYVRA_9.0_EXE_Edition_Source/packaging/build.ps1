@@ -23,7 +23,7 @@ Check $p.ExitCode
 $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6/ISCC.exe'
 & $iscc packaging/KLYVRA.iss
 Check $LASTEXITCODE
-$setup = (Resolve-Path release/KLYVRA_10.4_Setup_x64.exe).Path
+$setup = (Resolve-Path release/KLYVRA_10.4.1_Setup_x64.exe).Path
 if ($env:RUNNER_TEMP) {
     $smoke = Join-Path $env:RUNNER_TEMP 'KLYVRA-install-smoke'
     $p = Start-Process -FilePath $setup -ArgumentList ('/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR="' + $smoke + '"') -Wait -PassThru
@@ -46,5 +46,36 @@ if ($env:RUNNER_TEMP) {
     Check $p.ExitCode
     if (Test-Path (Join-Path $smoke 'KLYVRA.exe')) { throw 'Uninstall left the launcher' }
     if (!(Test-Path $game) -or (Get-FileHash $game).Hash -ne $modifiedHash) { throw 'Uninstall removed or changed the game' }
+    # Simulate a previous install whose stored path no longer points to a folder.
+    $stale = Join-Path $env:RUNNER_TEMP 'KLYVRA9-stale-file'
+    Set-Content -LiteralPath $stale -Value 'Protected marker'
+    $staleHash = (Get-FileHash $stale).Hash
+    $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\KLYVRA.LocalStudio_is1'
+    New-Item -Path $key -Force | Out-Null
+    New-ItemProperty -Path $key -Name 'DisplayName' -Value 'KLYVRA' -PropertyType String -Force | Out-Null
+    New-ItemProperty -Path $key -Name 'Inno Setup: App Path' -Value $stale -PropertyType String -Force | Out-Null
+    New-ItemProperty -Path $key -Name 'InstallLocation' -Value $stale -PropertyType String -Force | Out-Null
+    $default = Join-Path $env:LOCALAPPDATA 'Programs\KLYVRA'
+    $p = Start-Process -FilePath $setup -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait -PassThru
+    Check $p.ExitCode
+    if (!(Test-Path (Join-Path $default 'KLYVRA.exe'))) { throw 'Default install did not bypass stale registry path' }
+    $p = Start-Process -FilePath (Join-Path $default 'KLYVRA.exe') -ArgumentList '--self-test' -Wait -PassThru
+    Check $p.ExitCode
+    $runtimeSmoke = Join-Path $env:RUNNER_TEMP 'KLYVRA-runtime-smoke'
+    $ps = (Get-Command powershell.exe).Source
+    $script = Join-Path $default 'START_WINDOWS.ps1'
+    $p = Start-Process -FilePath $ps -ArgumentList ('-NoProfile -ExecutionPolicy Bypass -File "' + $script + '" -RuntimePath "' + $runtimeSmoke + '" -CheckPathsOnly') -Wait -PassThru
+    Check $p.ExitCode
+    if (!(Test-Path (Join-Path $runtimeSmoke 'Models'))) { throw 'Runtime path missing Models folder' }
+    $bad = Join-Path $stale 'runtime'
+    $p = Start-Process -FilePath $ps -ArgumentList ('-NoProfile -ExecutionPolicy Bypass -File "' + $script + '" -RuntimePath "' + $bad + '" -CheckPathsOnly') -Wait -PassThru
+    if ($p.ExitCode -eq 0) { throw 'Runtime path probe accepted an unusable folder' }
+    if ((Get-FileHash $stale).Hash -ne $staleHash) { throw 'Setup damaged the stale path marker' }
+    $uninstall = (Get-ChildItem $default -Filter 'unins*.exe' | Select-Object -First 1).FullName
+    if (!$uninstall) { throw 'Default install uninstaller missing' }
+    $p = Start-Process -FilePath $uninstall -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait -PassThru
+    Check $p.ExitCode
+    Write-Host 'Stale registry, default install and runtime-path regression passed.'
+
 }
 Get-FileHash release/*.exe -Algorithm SHA256 | Format-List | Out-File release/SHA256.txt

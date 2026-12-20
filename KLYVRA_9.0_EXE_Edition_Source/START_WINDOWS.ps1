@@ -1,4 +1,4 @@
-﻿param([switch]$Elevated)
+﻿param([string]$RuntimePath, [switch]$CheckPathsOnly)
 $ErrorActionPreference = 'Stop'
 $env:PYTHONUTF8 = '1'
 $env:PYTHONIOENCODING = 'utf-8'
@@ -28,14 +28,18 @@ function Find-Python($preferred) {
 }
 try {
     Set-Location -LiteralPath $PSScriptRoot
-    if (!(Test-Path 'D:\')) { throw 'Drive D: is missing. Connect or create drive D: first.' }
     $configDir = Join-Path $env:LOCALAPPDATA 'KLYVRA'
     $config = Join-Path $configDir 'runtime-path.txt'
     function Test-RuntimeFolder([string]$candidate) {
         if (!$candidate) { return $null }
         try {
             $candidate = [IO.Path]::GetFullPath($candidate)
-            if ([IO.Path]::GetPathRoot($candidate) -ne 'D:\' -or $candidate -eq 'D:\') { return $null }
+            $volumeRoot = [IO.Path]::GetPathRoot($candidate)
+            if ($volumeRoot -notmatch '^[A-Za-z]:\\$' -or $candidate.TrimEnd([char]92) -eq $volumeRoot.TrimEnd([char]92)) {
+                throw 'Select a local subfolder, not an entire drive or a network share.'
+            }
+            $volume = [IO.DriveInfo]::new($volumeRoot)
+            if (!$volume.IsReady -or $volume.DriveType -ne [IO.DriveType]::Fixed) { throw 'Select a ready local fixed drive.' }
             New-Item -ItemType Directory -Force -Path $candidate | Out-Null
             foreach ($sub in @('', 'Temp','Models','PipCache','HFCache','Browsers','TorchCache','U2Net','Ollama','LoRA','Diagnostics')) {
                 $dir = if ($sub) { Join-Path $candidate $sub } else { $candidate }
@@ -47,48 +51,59 @@ try {
             return $candidate
         } catch { Write-Warning "Cannot write to $candidate : $_"; return $null }
     }
-    Add-Type -AssemblyName System.Windows.Forms
-    $saved = if (Test-Path -LiteralPath $config) { (Get-Content -LiteralPath $config -Raw).Trim() } else { $null }
     $root = $null
-    foreach ($candidate in @($saved, 'D:\KLYVRA_Runtime', (Join-Path $PSScriptRoot 'KLYVRA_Runtime'), (Join-Path 'D:\' ('KLYVRA_' + $env:USERNAME)))) {
-        $root = Test-RuntimeFolder $candidate
-        if ($root) { break }
-    }
-    while (!$root) {
-        $dialog = New-Object System.Windows.Forms.FolderBrowserDialog
-        $dialog.Description = 'Select a writable folder on D: for KLYVRA runtime. A KLYVRA_Runtime subfolder will be created.'
-        $dialog.SelectedPath = 'D:\'
-        $dialog.ShowNewFolderButton = $true
-        $result = $dialog.ShowDialog()
-        if ($result -eq [System.Windows.Forms.DialogResult]::OK) {
+    if ($RuntimePath) {
+        $root = Test-RuntimeFolder $RuntimePath
+        if (!$root) { throw 'The explicitly selected runtime folder is not writable.' }
+    } else {
+        if ($CheckPathsOnly) { throw 'For a path-only check specify -RuntimePath.' }
+        Add-Type -AssemblyName System.Windows.Forms
+        $saved = if (Test-Path -LiteralPath $config) { (Get-Content -LiteralPath $config -Raw).Trim() } else { $null }
+        # Keep an existing user-selected runtime if accessible. Prefer D: for fresh setup.
+        $candidates = @($saved)
+        if (Test-Path -LiteralPath 'D:\') {
+            $candidates += @('D:\KLYVRA_Runtime', ('D:\KLYVRA_' + $env:USERNAME))
+            if ([IO.Path]::GetPathRoot($PSScriptRoot) -eq 'D:\') { $candidates += (Join-Path $PSScriptRoot 'KLYVRA_Runtime') }
+        }
+        foreach ($candidate in $candidates) {
+            $checked = Test-RuntimeFolder $candidate
+            if (!$checked) { continue }
+            $v = [IO.DriveInfo]::new([IO.Path]::GetPathRoot($checked))
+            $needed = if (Test-Path (Join-Path $checked 'setup.complete')) { 2GB } else { 40GB }
+            if ($v.AvailableFreeSpace -lt $needed) { Write-Warning "Insufficient free space in $checked"; continue }
+            $root = $checked; break
+        }
+        while (!$root) {
+            $dialog = New-Object System.Windows.Forms.FolderBrowserDialog
+            $dialog.Description = 'Choose a writable folder on D: or another local drive for KLYVRA AI models (40 GB free for first setup). A KLYVRA_Runtime subfolder is created. No drive permissions will be changed.'
+            $dialog.SelectedPath = if (Test-Path -LiteralPath 'D:\') { 'D:\' } else { [Environment]::GetFolderPath('MyDocuments') }
+            $dialog.ShowNewFolderButton = $true
+            $result = $dialog.ShowDialog()
             $selected = $dialog.SelectedPath
             $dialog.Dispose()
-            $root = Test-RuntimeFolder (Join-Path $selected 'KLYVRA_Runtime')
-            if ($root) { break }
-        } else { $dialog.Dispose() }
-        if (!$Elevated) {
-            $answer = [System.Windows.Forms.MessageBox]::Show('No writable folder selected. Request administrator access and retry? Choose No to select another folder, Cancel to exit.', 'KLYVRA setup', 'YesNoCancel', 'Warning')
-            if ($answer -eq 'Yes') {
-                try {
-                    $args = '-NoProfile -STA -ExecutionPolicy Bypass -File "' + $PSCommandPath + '" -Elevated'
-                    $child = Start-Process -FilePath (Join-Path $PSHOME 'powershell.exe') -ArgumentList $args -Verb RunAs -Wait -PassThru
-                    exit $child.ExitCode
-                } catch { Write-Warning "Administrator request failed or was cancelled: $_" }
-            } elseif ($answer -eq 'Cancel') { throw 'Setup cancelled.' }
-        } else {
-            $answer = [System.Windows.Forms.MessageBox]::Show('Folder is not writable. Select another folder on D:?', 'KLYVRA setup', 'RetryCancel', 'Warning')
-            if ($answer -ne 'Retry') { throw 'Setup cancelled.' }
+            if ($result -ne [System.Windows.Forms.DialogResult]::OK) { throw 'Setup cancelled.' }
+            $checked = Test-RuntimeFolder (Join-Path $selected 'KLYVRA_Runtime')
+            if ($checked) {
+                $v = [IO.DriveInfo]::new([IO.Path]::GetPathRoot($checked))
+                $needed = if (Test-Path (Join-Path $checked 'setup.complete')) { 2GB } else { 40GB }
+                if ($v.AvailableFreeSpace -ge $needed) { $root = $checked; break }
+            }
+            [System.Windows.Forms.MessageBox]::Show('The folder is not writable or has insufficient free space. Choose another folder. No access rights were changed.', 'KLYVRA setup', 'OK', 'Warning') | Out-Null
         }
     }
+    $drive = [IO.DriveInfo]::new([IO.Path]::GetPathRoot($root))
+    if ($CheckPathsOnly) {
+        Write-Host "Writable runtime path: $root; free bytes: $($drive.AvailableFreeSpace)"
+        exit 0
+    }
+    $runtime = Join-Path $root 'Python312'
+    $fresh = !(Test-Path (Join-Path $root 'setup.complete'))
+    if ($fresh -and $drive.AvailableFreeSpace -lt 40GB) { throw 'The selected drive needs at least 40 GB free for initial setup.' }
+    if ($drive.AvailableFreeSpace -lt 2GB) { throw 'The selected drive needs at least 2 GB free.' }
     try {
         New-Item -ItemType Directory -Force -Path $configDir | Out-Null
         Set-Content -LiteralPath $config -Value $root -Encoding UTF8
     } catch { Write-Warning "Could not save runtime path: $_" }
-    $drive = Get-PSDrive -Name D
-    $runtime = Join-Path $root 'Python312'
-    $fresh = !(Test-Path (Join-Path $root 'setup.complete'))
-    if ($fresh -and $drive.Free -lt 40GB) { throw 'Drive D: needs at least 40 GB free for initial setup.' }
-    if ($drive.Free -lt 2GB) { throw 'Drive D: needs at least 2 GB free.' }
     New-Item -ItemType Directory -Force -Path $root | Out-Null
     foreach ($name in @('Temp','Models','PipCache','HFCache','Browsers','TorchCache','U2Net','Ollama','LoRA','Diagnostics')) {
         New-Item -ItemType Directory -Force -Path (Join-Path $root $name) | Out-Null
@@ -159,7 +174,7 @@ try {
     if (!(Get-Command node -ErrorAction SilentlyContinue)) { Write-Warning 'Install Node.js LTS from nodejs.org before game development.' }
     # Portable official Windows distribution avoids the GUI installer exit code 5.
     if (!(Test-Path $env:KLYVRA_OLLAMA)) {
-        Write-Host 'Downloading official Ollama Windows ZIP to D: ...'
+        Write-Host 'Downloading official Ollama Windows ZIP to selected runtime folder: ...'
         $archive = Join-Path $env:TEMP 'ollama-windows-amd64.zip'
         $stage = Join-Path $env:TEMP ('ollama-' + [guid]::NewGuid())
         try {
@@ -187,7 +202,7 @@ try {
         $link.TargetPath = Join-Path $PSScriptRoot 'KLYVRA.exe'
         if (!(Test-Path $link.TargetPath)) { $link.TargetPath = Join-Path $PSScriptRoot 'KLYVRA.bat' }
         $link.WorkingDirectory = $PSScriptRoot
-        $link.Description = 'KLYVRA 10.4 - local game development agent'
+        $link.Description = 'KLYVRA 10.4.1 - local game development agent'
         $link.IconLocation = (Join-Path $venv 'Scripts\pythonw.exe') + ',0'
         $link.Save()
     } catch { Write-Warning "Desktop shortcut could not be created: $_" }
@@ -196,7 +211,7 @@ try {
     exit 0
 } catch {
     Write-Host $_ -ForegroundColor Red
-    Read-Host "Press Enter to close"
+    if (!$CheckPathsOnly) { Read-Host "Press Enter to close" }
     try { Stop-Transcript | Out-Null } catch {}
     exit 1
 }
