@@ -41,3 +41,26 @@ Generated a PNG (not transparent). Visual review: weak face, overly complicated 
 uneven lines and colors, insufficiently clean stylized shapes. Reject for art approval.
 Do not use it as a training reference. It establishes that full-weight inference works,
 not that the model is suitable for production art.
+
+## 10.7 — directed character artwork
+
+`original_cel_rpg_v1` remains the dataset lineage ID; the updated full-character
+conditioning is recorded as `cel_rpg_2026_12_v2` (prompt revision, not trained weights).
+Both SDXL encoders prioritize one clothed adult, full-body framing, requested
+view and pose; encoder 2 emphasizes clean ink, flat colors and cel shadows.
+Rear views omit frontal face cues. The art checklist leaves judgments pending
+human review and marks rear-view facial readability not visible. General visual
+direction only: no third-party screenshots, character likenesses or extracted
+game assets used for generation or training.
+
+The front/neutral, front/alert and front/seated OpenPose routes use an original
+rig and the SDXL OpenPose checkpoint, not the default Canny checkpoint.
+The seated guide foreshortens projected thighs, without altering the source
+rig lengths. Identity conditioning is optional and distinct from img2img.
+Three-quarter, side and back are text-conditioned; consistency is not guaranteed.
+The default technical QC remains conservative; no automated anatomy/style approval.
+
+Wardrobe variants use an approved dressed base and approved aligned local
+masked edit. The exported transparent patch contains only the changed opaque
+pixels, with a source-bound selection and exact recomposition check. It does
+not synthesize concealed anatomy or independently recover occluded clothes.

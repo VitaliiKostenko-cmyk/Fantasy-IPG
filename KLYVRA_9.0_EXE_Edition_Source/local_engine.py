@@ -11,6 +11,7 @@ from threading import RLock
 from uuid import uuid4
 
 from PIL import Image, ImageOps
+from character_art import ART_REVISION, STYLE_CORE, STYLE_DETAIL, FACE_DETAIL, CLOTHING, direction_text, art_checklist, validate_direction
 
 MODELS = {
     "sdxl": "stabilityai/stable-diffusion-xl-base-1.0",
@@ -70,7 +71,7 @@ def fit_prompt(tokenizer, primary, secondary=""):
     return ""
 
 
-def bounded_prompts(pipe, prompt, sprite, single_character=False, negative_detail="", framing_retry=False):
+def bounded_prompts(pipe, prompt, sprite, single_character=False, negative_detail="", framing_retry=False, *, view=None, pose=None):
     tok = getattr(pipe,"tokenizer",None)
     tok2 = getattr(pipe,"tokenizer_2",None)
     neg = NEGATIVE + (", " + SPRITE_NEGATIVE if sprite else "")
@@ -79,7 +80,17 @@ def bounded_prompts(pipe, prompt, sprite, single_character=False, negative_detai
         neg = negative_detail + ", " + neg
     if single_character:
         neg = SINGLE_NEGATIVE + ", " + neg
-    args = {"prompt":fit_prompt(tok,framing+prompt,STYLE if sprite else ""),
+    structured = direction_text(view, pose)
+    # Keep view/pose and opaque adult costume ahead of long descriptions. Leave
+    # portrait/edit/legacy non-single generation semantics unchanged.
+    direction = (structured + ", ") if structured else ""
+    style = STYLE
+    if single_character and sprite:
+        style = ", ".join(x for x in (STYLE_CORE, STYLE_DETAIL, FACE_DETAIL if view != "back" else "") if x)
+        primary = framing + direction + CLOTHING + ", " + prompt
+    else:
+        primary = framing + prompt
+    args = {"prompt":fit_prompt(tok,primary,style if sprite else ""),
             "negative_prompt":fit_prompt(tok,neg)}
     if tok2 is not None:
         # Subject priority in encoder 1, style priority in encoder 2.
@@ -89,8 +100,18 @@ def bounded_prompts(pipe, prompt, sprite, single_character=False, negative_detai
         # Keep this alternate anchor compact so distinctive costume details still fit.
         style_frame = ("clean ink, two-tone cel shading, distant full-body view, blank margins"
                        if framing_retry else "clean ink, two-tone cel shading, zoomed out full body")
-        args["prompt_2"] = fit_prompt(tok2,style_frame + ", " + prompt, framing.rstrip(", ")) if single_character and sprite else (
-            fit_prompt(tok2,STYLE,prompt) if sprite else fit_prompt(tok2,framing+prompt))
+        if single_character and sprite:
+            # Token budgets prioritize the pose, art and face cues on encoder 2.
+            # For rear view no contradictory "expressive eyes" instruction.
+            anchor = ", ".join(x for x in (style_frame, direction.rstrip(", "), CLOTHING) if x)
+            details = ", ".join(x for x in ("warm outlines", FACE_DETAIL if view != "back" else "", STYLE_DETAIL) if x)
+            if structured:
+                # For an explicit directed shot, reserve artist cues even for long
+                # descriptions. Encoder 1 still gives subject details priority.
+                anchor += ", flat colors, adult proportions, " + ("clear face" if view != "back" else "coherent hair")
+            args["prompt_2"] = fit_prompt(tok2,anchor + ", " + prompt, details)
+        else:
+            args["prompt_2"] = fit_prompt(tok2,STYLE,prompt) if sprite else fit_prompt(tok2,framing+prompt)
         negative_style = (SINGLE_NEGATIVE+", " if single_character else "") + (negative_detail+", " if negative_detail else "") + SPRITE_NEGATIVE
         args["negative_prompt_2"] = fit_prompt(tok2,negative_style,NEGATIVE) if sprite else fit_prompt(tok2,neg)
     return args
@@ -547,7 +568,7 @@ class LocalEngine:
     def render(self, prompt, status=lambda s: None, *, reference=None, mask=None,
                control=None, identity=None, strength=.35, seed=None, sprite=True,
                preserve_alpha=True, size=None, steps=None, guidance_scale=None, single_character=False,
-               negative_detail="", framing_retry=False, stop=lambda:False):
+               negative_detail="", framing_retry=False, view=None, pose=None, stop=lambda:False):
         if stop(): raise GenerationCancelled("Генерацію зупинено.")
         requested_size = tuple(size) if size is not None else None
         if requested_size is not None and (len(requested_size) != 2 or any(
@@ -557,6 +578,9 @@ class LocalEngine:
             raise ValueError("Steps must be an integer between 1 and 100")
         if type(single_character) is not bool or type(framing_retry) is not bool:
             raise ValueError("single_character and framing_retry must be boolean")
+        validate_direction(view, pose)
+        if (view is not None or pose is not None) and (not sprite or not single_character):
+            raise ValueError("Structured view and pose require a single-character sprite")
         if framing_retry and (not single_character or reference is not None or control is not None or mask is not None):
             raise ValueError("Framing retry is for unconstrained single-character generation only")
         if not isinstance(negative_detail, str) or len(negative_detail) > 500:
@@ -668,7 +692,7 @@ class LocalEngine:
                     cache_hit = self._key == (mode, guide is not None, ident is not None, policy, self.config)
                     pipe = self._pipeline(mode, guide is not None, ident is not None, policy, status)
                     load_seconds=perf_counter()-load_start
-                    kwargs.update(bounded_prompts(pipe,prompt,sprite,single_character,negative_detail,framing_retry))
+                    kwargs.update(bounded_prompts(pipe,prompt,sprite,single_character,negative_detail,framing_retry,view=view,pose=pose))
                     # Keep the actual conditioning strings for reproducible audit, even when
                     # the pipeline is called with embeddings instead of text.
                     conditioning = {k: kwargs[k] for k in ("prompt","prompt_2","negative_prompt","negative_prompt_2","guidance_scale") if k in kwargs}
@@ -705,6 +729,10 @@ class LocalEngine:
                                            "auto_recovery_level":level,"explicit_size":requested_size is not None},
                                      model=self.config.model or MODELS[self.config.family],
                                      style_profile=STYLE_ID if sprite else None,
+                                     art_revision=ART_REVISION if single_character and sprite else None,
+                                     requested_view=view, requested_pose=pose,
+                                     control_model=(self.config.control_model or CONTROL_MODELS[self.config.family]) if guide is not None else None,
+                                     control_image_sha256=hashlib.sha256(guide.tobytes()).hexdigest() if guide is not None else None,
                                      scheduler=self.config.scheduler,
                                      adapter_scales={"control": self.config.control_scale if guide is not None else None,
                                                      "identity": self.config.ip_scale if ident is not None else None,
@@ -785,11 +813,14 @@ class LocalEngine:
 
     def generate_checked(self, prompt, status=lambda s:None, *, reference=None,
                          control=None, identity=None, strength=.35, seed=None,
-                         stop=lambda:False, candidates=2):
+                         stop=lambda:False, candidates=2, view=None, pose=None, guided=False):
         """User-facing single-sprite flow; raw output + technical candidate audit.
         The established render API remains available for benchmark and masked-edit tools.
         """
         import json
+        validate_direction(view, pose)
+        if type(guided) is not bool:
+            raise ValueError("guided must be boolean")
         if type(candidates) is not int or not 1<=candidates<=3:
             raise ValueError("Candidate count must be 1..3")
         if not isinstance(prompt,str) or not 0<len(prompt.strip())<=2000:
@@ -797,6 +828,23 @@ class LocalEngine:
         if seed is not None and (type(seed) is not int or not 0<=seed<2**63):
             raise ValueError("Invalid seed")
         if stop(): raise GenerationCancelled("Генерацію зупинено.")
+        if guided:
+            # The current original rig is frontal only. Never send it through
+            # a Canny model or advertise a side/back skeleton it cannot create.
+            if self.config.family != "sdxl" or view != "front" or pose is None or reference is not None or control is not None:
+                raise ValueError("OpenPose requires SDXL, front view, a pose, and no edit/control image")
+            from pose_guides import draw_guide, POSE_MODEL
+            with self.lock:
+                old_config = self.config
+                self._clear()
+                self.config = replace(old_config, control_model=POSE_MODEL)
+                try:
+                    # Text-only identity conditioning may coexist with the rig.
+                    return self.generate_checked(prompt,status,control=draw_guide(pose),identity=identity,
+                            strength=strength,seed=seed,stop=stop,candidates=candidates,view=view,pose=pose)
+                finally:
+                    self._clear()
+                    self.config = old_config
         root=self.output or Path(os.environ.get("KLYVRA_GRAPHICS_OUTPUT",str(Path.home()/"Documents"/"KLYVRA"/"LOCAL")))
         root.mkdir(parents=True,exist_ok=True)
         with self.lock:
@@ -807,7 +855,7 @@ class LocalEngine:
                 current_seed=randbits(63) if seed is None else (seed+idx)%2**63
                 status(f"Кандидат {idx+1}/{candidates}; seed {current_seed}")
                 image=self.render(prompt,status,reference=reference,control=control,identity=identity,
-                                  strength=strength,seed=current_seed,sprite=True,single_character=True,
+                                  strength=strength,seed=current_seed,sprite=True,single_character=True,view=view,pose=pose,
                                   preserve_alpha=reference is not None,stop=stop,negative_detail=feedback,framing_retry=framing_retry,
                                   steps=24 if self.config.family=="sdxl" else None,
                                   guidance_scale=6.5 if self.config.family=="sdxl" else None)
@@ -821,7 +869,8 @@ class LocalEngine:
                 image.save(path,format="PNG")
                 report=dict(qc,seed=current_seed,matte_method=matte_method,generation=self.last_run,
                             matte_errors=matte_errors,source_sha256=hashlib.sha256(raw.read_bytes()).hexdigest(),
-                            candidate_sha256=hashlib.sha256(path.read_bytes()).hexdigest(),retry_negative_detail=feedback,framing_retry=framing_retry)
+                            candidate_sha256=hashlib.sha256(path.read_bytes()).hexdigest(),retry_negative_detail=feedback,framing_retry=framing_retry,
+                            art_review=art_checklist(view,pose))
                 path.with_suffix(".json").write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf-8")
                 if qc["passed"]:
                     status("Технічні перевірки пройдено; потрібне ручне затвердження анатомії та стилю.")

@@ -55,6 +55,15 @@ def draw_guide(pose,size=(768,1152)):
     if min(w,h)<256 or max(w,h)>1536 or w%64 or h%64:
         raise ValueError("Guide size must be 256–1536, multiples of 64")
     p=joints(pose)
+    if pose == "seated":
+        # Frontal projection of bent thighs: foreshorten toward the viewer,
+        # reduce lateral spread and move the entire lower-leg segment with the
+        # projected knee. The source rig retains its original bone lengths.
+        for side in ("r","l"):
+            hip=p[side+"_hip"]; knee=p[side+"_knee"]; ankle=p[side+"_ankle"]
+            projected=(hip[0]+(knee[0]-hip[0])*.30, hip[1]+.58)
+            p[side+"_knee"]=projected
+            p[side+"_ankle"]=(projected[0]+ankle[0]-knee[0],projected[1]+ankle[1]-knee[1])
     # Stable scale across poses, not auto-fit by each pose's bounds.
     scale=min(w/6.6,h/7.5)
     xy={k:(round(w/2+x*scale),round(h*.06+y*scale)) for k,(x,y) in p.items()}

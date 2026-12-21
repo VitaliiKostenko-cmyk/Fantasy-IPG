@@ -14,6 +14,8 @@ from studio_controller import execute
 from studio_dialog import parse, HELP, approved_reference, translate_prompt
 from studio_assets import SpriteLibrary, digest
 from studio_refine import refine_candidate, retry_mask
+from wardrobe_layers import export_wardrobe
+from character_art import validate_direction
 from studio_lora import TrainingStudio
 from studio_gpu import gpu_smoke
 from studio_train import train_pilot, checked_weights, STYLE_TRIGGER
@@ -49,11 +51,11 @@ class SimpleApp:
         self.refs=[];self.busy=False;self.q=queue.Queue();self.stop=threading.Event()
         self.previews=[];self.current=None;self.active_prompt=None;self.phase='Готово';self.started=0
         bg='#14201b'; panel='#24352c'; ink='#e9eee5'; muted='#a3b5a7'; accent='#b7d39c'
-        win.title('KLYVRA • Local Studio 10.6'); win.geometry('960x760'); win.minsize(480,480);win.configure(bg=bg)
+        win.title('KLYVRA • Local Studio 10.7'); win.geometry('960x760'); win.minsize(480,480);win.configure(bg=bg)
         win.protocol('WM_DELETE_WINDOW',self.close)
         header=tk.Frame(win,bg=bg);header.pack(fill='x',padx=26,pady=(18,8))
         tk.Label(header,text='✦  K L Y V R A',bg=bg,fg=accent,font=('Segoe UI',16,'bold')).pack(side='left')
-        tk.Label(header,text='LOCAL / 10.6',bg=bg,fg=muted,font=('Segoe UI',10)).pack(side='right')
+        tk.Label(header,text='LOCAL / 10.7',bg=bg,fg=muted,font=('Segoe UI',10)).pack(side='right')
         footer=tk.Frame(win,bg=bg);footer.pack(side='bottom',fill='x',padx=26,pady=(8,18))
         self.status=tk.Label(footer,text='Готово • напишіть «Допомога»',bg=bg,fg=muted,font=('Segoe UI',10),wraplength=720)
         self.status.pack(fill='x',pady=(0,6))
@@ -151,8 +153,9 @@ class SimpleApp:
                 logging.exception('Studio operation')
                 self.q.put(('error',str(exc)))
         threading.Thread(target=worker,daemon=True).start()
-    def generate(self,prompt,refs,status,*,style=False,parent=None,identity=None,reference=None,control=None):
+    def generate(self,prompt,refs,status,*,style=False,parent=None,identity=None,reference=None,control=None,view=None,pose=None,guided=False):
         if not prompt:raise ValueError('Опишіть потрібного персонажа або зміни.')
+        validate_direction(view,pose)
         if len(refs)>2:raise ValueError('Максимум два файли.')
         if reference is None and refs:reference=Path(refs[0])
         if control is None and len(refs)==2:control=Path(refs[1])
@@ -160,9 +163,9 @@ class SimpleApp:
         english=translate_prompt(prompt,status,self.stop.is_set)
         engine=self.get_engine()
         if self.trial_lora_base:english=STYLE_TRIGGER+', '+english
-        options={'reference':str(reference) if reference else None,'control':str(control) if control else None,'identity':str(identity) if identity else None,'style':style}
+        options={'reference':str(reference) if reference else None,'control':str(control) if control else None,'identity':str(identity) if identity else None,'style':style,'view':view,'pose':pose,'guided':guided}
         try:
-            result=engine.generate_checked(english,status,reference=reference,identity=identity,control=control,stop=self.stop.is_set)
+            result=engine.generate_checked(english,status,reference=reference,identity=identity,control=control,stop=self.stop.is_set,view=view,pose=pose,guided=guided)
         except QualityRejected as exc:
             if exc.path:
                 row=self.library.record(exc.path,prompt,references=refs,conditioning=options,parent=parent)
@@ -210,6 +213,16 @@ class SimpleApp:
         if action=='help':return HELP,None
         if action=='assets':return self.library.list_text(),None
         if action=='generate':return self.generate(args[0],refs,status,style=args[1])
+        if action=='directed_sprite':
+            view,pose,guided,prompt=args
+            if len(refs)>1:raise ValueError('Для ракурсу потрібен максимум один власний референс.')
+            return self.generate(prompt,[],status,view=view,pose=pose,guided=guided,
+                                 identity=Path(refs[0]) if refs else None)
+        if action=='wardrobe_export':
+            if refs:raise ValueError('Для експорту не потрібні вкладення.')
+            from uuid import uuid4
+            folder=export_wardrobe(self.library,args[0],self.output/'wardrobe'/uuid4().hex)
+            return 'Шар одягу збережено: '+str(folder)+' • База і композиція перевірені піксель у піксель.',folder/'preview.png'
         if action=='mask_refine':
             if len(refs)!=1:raise ValueError('Прикріпіть рівно одну маску (біле = редагувати).')
             return self.refine_local(args[0],args[1],status,mask=refs[0])
@@ -227,7 +240,8 @@ class SimpleApp:
             for name in ('reference','control','identity'):
                 if options.get(name) and not Path(options[name]).is_file():raise ValueError('Попередній референс недоступний. Прикріпіть його повторно.')
             return self.generate(row['prompt'],row.get('references',[]),status,parent=row['id'],style=bool(options.get('style')),
-                                 reference=options.get('reference'),control=options.get('control'),identity=options.get('identity'))
+                                 reference=options.get('reference'),control=options.get('control'),identity=options.get('identity'),
+                                 view=options.get('view'),pose=options.get('pose'),guided=bool(options.get('guided')))
         if action in ('show','vision'):
             row,path,report=self.library.get(args[0])
             if action=='vision':

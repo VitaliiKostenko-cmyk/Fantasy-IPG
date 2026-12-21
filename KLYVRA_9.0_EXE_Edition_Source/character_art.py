@@ -1,0 +1,44 @@
+"""Original clothed RPG character direction; structured text, not an identity model."""
+ART_REVISION = "cel_rpg_2026_12_v2"
+VIEWS = {
+    "front": "front view, facing viewer",
+    "threequarter": "three-quarter view",
+    "side": "side profile, facing left",
+    "back": "rear view, facing away",
+}
+POSES = {
+    "neutral": "relaxed standing, feet apart",
+    "alert": "balanced ready stance",
+    "seated": "seated, both feet visible",
+}
+VIEW_UA = {"спереду":"front", "три-чверті":"threequarter", "збоку":"side", "ззаду":"back"}
+POSE_UA = {"стоячи":"neutral", "бойова":"alert", "сидячи":"seated"}
+
+# Short enough for the two CLIP encoders; never add frontal face instructions to a rear view.
+STYLE_CORE = "warm ink outlines, flat colors, two-tone cel shading"
+STYLE_DETAIL = "coherent hair locks, graphic highlights, balanced adult proportions"
+FACE_DETAIL = "expressive eyes, clear face"
+CLOTHING = "adult, opaque costume"
+
+def validate_direction(view=None, pose=None):
+    if view is not None and (not isinstance(view,str) or view not in VIEWS):
+        raise ValueError("Unknown character view")
+    if pose is not None and (not isinstance(pose,str) or pose not in POSES):
+        raise ValueError("Unknown character pose")
+
+def direction_text(view=None, pose=None):
+    validate_direction(view, pose)
+    return ", ".join(t for t in (VIEWS.get(view), POSES.get(pose)) if t)
+
+def art_checklist(view=None, pose=None):
+    validate_direction(view, pose)
+    return {
+        "contours_and_cel_shading": None,
+        "adult_proportions_and_joints": None,
+        "hands_and_footwear": None,
+        "face_readability": None if view != "back" else "not_visible",
+        "hair_and_costume": None,
+        "requested_view_and_pose": None,
+        "original_design": None,
+        "status": "pending_human_review",
+    }

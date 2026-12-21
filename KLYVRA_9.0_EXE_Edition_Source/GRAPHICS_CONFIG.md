@@ -1,4 +1,4 @@
-# KLYVRA 10.6 — integrated SDXL graphics
+# KLYVRA 10.7 — integrated SDXL graphics
 
 The full tested graphics implementation from klyvra-graphics-sdxl is integrated into the
 Studio. Default family SDXL. The dialog generates up to two single-character candidates.
@@ -30,3 +30,17 @@ Studio 10.3: available VRAM drives cold automatic sizes; a resident pipeline ret
 10.5: reset incompatible resident pipeline before measuring cold VRAM; conservative offload RAM check. Existing alpha is preserved; opaque image matte retries ISNet when the cheap matte fails QC, and errors remain auditable. QC additionally measures low-alpha haze, visible border and fragmented foreground. Training caches VAE latents separately from text embeddings. Explicit LoRA A/B compares audited weights against base SDXL with pinned prompt, seed, sampler settings, resolution and steps; mismatched execution policies are marked non-comparable. Neither result is automatically approved.
 
 10.6: explicit full-body framing in both CLIP encoders and positive zoom-out retry after a clipped text-only candidate. The matte pipeline cannot mask away known frame contact; reports include actual normalized margins and frame contact. Reference/ControlNet/ROI-locked requests are not reframed. Independent text-only, manually approved generated originals can be staged by sprite ID with raw and report hashes, but training rights are never inherited.
+
+10.7: directed full-body sprite options `view=front|threequarter|side|back`,
+`pose=neutral|alert|seated` for `render(..., single_character=True)`; both
+encoders receive the direction within their token budgets. `generate_checked`
+also accepts `guided=True` for frontal SDXL with no edit/control input. It
+temporarily selects the OpenPose ControlNet model, releases incompatible weights,
+and restores the original configuration on success or failure. The optional
+identity image remains separate. Audit records include model and guide pixel
+hash, requested direction and art-review checklist. OpenPose checkpoints are
+downloaded only when explicitly requested. No full-weight OpenPose claim is
+implied by the contract tests.
+
+`Експортуй шар одягу ID` exports a reviewed opaque-pixel overlay, base,
+selection, preview and hash manifest; exact alpha composite is verified.

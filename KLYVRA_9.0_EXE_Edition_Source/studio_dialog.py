@@ -1,6 +1,7 @@
 """Deterministic Ukrainian dialog commands, with natural generation prompts."""
 import re
 from pathlib import Path
+from character_art import VIEW_UA, POSE_UA
 
 def parse(text,has_reference=False):
     original=text.strip()
@@ -18,6 +19,8 @@ def parse(text,has_reference=False):
       (r'(?:встанови|інтегруй) спрайт\s+([a-f0-9]{6,32})', 'install'),
       (r'(?:виправ|доопрацюй) маскою(?:\s+([a-f0-9]{6,32}))?\s*:\s*(.+)', 'mask_refine'),
       (r'(?:виправ|доопрацюй) область\s+([a-f0-9]{6,32})\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s*:\s*(.+)', 'region_refine'),
+      (r'згенеруй\s+ракурс\s+([^\s:]+)\s+поза\s+([^\s:]+)(?:\s+(openpose))?\s*:\s*(.+)', 'directed_sprite'),
+      (r'експортуй шар одягу\s+([a-f0-9]{6,32})', 'wardrobe_export'),
       (r'(?:доопрацюй|перероби) спрайт(?:\s+([a-f0-9]{6,32}))?\s*:\s*(.+)', 'refine'),
       (r'(?:повтори генерацію|згенеруй ще раз)', 'retry'),
       (r'(?:стан lora|готовність lora)', 'lora'),
@@ -33,7 +36,14 @@ def parse(text,has_reference=False):
     ]
     for pattern,action in patterns:
         m=re.fullmatch(pattern,norm,re.I|re.S)
-        if m:return action,tuple(x or '' for x in m.groups())
+        if m:
+            args=tuple(x or '' for x in m.groups())
+            if action=='directed_sprite':
+                view,pose,guided,prompt=args
+                view=VIEW_UA.get(view.lower(),view.lower())
+                pose=POSE_UA.get(pose.lower(),pose.lower())
+                return action,(view,pose,bool(guided),prompt)
+            return action,args
     # Explicit game creation commands are development, not image prompts.
     if re.match(r'^(?:створи|дороби|зроби)\s+(?:гру|додаток|програму|механіку|меню|інтерфейс)\b',norm,re.I):
         return 'develop',(original,)
@@ -51,6 +61,13 @@ def parse(text,has_reference=False):
 
 HELP="""Керування повідомленнями:
 • Згенеруй [опис персонажа] у затвердженому стилі
+• Згенеруй ракурс три-чверті поза стоячи: опис дорослого персонажа в одязі.
+  Ракурси: спереду, три-чверті, збоку, ззаду. Пози: стоячи, бойова, сидячи.
+  Для фронтальної пози: «Згенеруй ракурс спереду поза бойова OpenPose: опис».
+  OpenPose завантажує окрему модель SDXL; інші ракурси задаються текстом.
+  З одним прикріпленим власним референсом ця команда застосовує IP-Adapter, а не img2img.
+• Експортуй шар одягу ID — після затвердження бази і локальної правки одягу.
+  Окремий PNG-шар, база, маска і точна перевірена композиція.
 • Прикріпіть референс кнопкою «Файл» і напишіть потрібну зміну.
 • Список спрайтів / Покажи спрайт ID / Перевір спрайт ID (аналіз локальним ШІ)
 • Затверджую спрайт ID / Відхиляю спрайт ID: причина

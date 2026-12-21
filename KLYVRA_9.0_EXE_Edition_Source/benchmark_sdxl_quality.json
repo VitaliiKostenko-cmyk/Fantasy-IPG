@@ -13,7 +13,7 @@
   "cases": [
     {
       "id": "original_dark_elf",
-      "prompt": "Adult dark elf woman, warm brown skin, pointed ears, crimson eyes, silver-lilac high ponytail, gold braid and earrings, closed purple embroidered jacket, split skirt, dark leggings, violet boots, hands relaxed, three-quarter standing pose",
+      "prompt": "Adult dark elf woman, warm brown skin, pointed ears, crimson eyes, silver-lilac high ponytail, gold braid and earrings, closed purple embroidered jacket, split skirt, dark leggings, violet boots, hands relaxed",
       "seeds": [
         137
       ],
@@ -26,14 +26,16 @@
         "guidance_scale": 6.5,
         "single_character": true,
         "framing_retry": true,
-        "negative_detail": "weapons, blades, crossed legs, white chest panel, pale skin, black irises, cropped boots"
+        "negative_detail": "weapons, blades, crossed legs, white chest panel, pale skin, black irises, cropped boots",
+        "view": "threequarter",
+        "pose": "neutral"
       },
       "matte": true,
       "layout": true
     },
     {
       "id": "original_sage_independent",
-      "prompt": "Adult human woman herbalist, short curly auburn hair, amber eyes, freckles, teal opaque fitted coat, bronze leaf clasps, tan belt pouch, dark trousers, brown ankle boots, relaxed open hands, three-quarter standing pose",
+      "prompt": "Adult human woman herbalist, short curly auburn hair, amber eyes, freckles, teal opaque fitted coat, bronze leaf clasps, tan belt pouch, dark trousers, brown ankle boots, open hands",
       "seeds": [
         83
       ],
@@ -46,7 +48,9 @@
         "guidance_scale": 6.5,
         "single_character": true,
         "framing_retry": true,
-        "negative_detail": "weapons, sword, long trailing ribbons, crossed legs, cropped boots"
+        "negative_detail": "weapons, sword, long trailing ribbons, crossed legs, cropped boots",
+        "view": "side",
+        "pose": "alert"
       },
       "matte": true,
       "layout": true

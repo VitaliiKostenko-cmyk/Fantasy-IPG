@@ -7,6 +7,7 @@ from local_engine import open_image, GenerationCancelled
 from studio_assets import digest, atomic_json
 from studio_sprite_qc import inspect_sprite
 from sprite_matte import looks_like_filled_panel
+from character_art import STYLE_CORE
 
 def selection_mask(source, mask=None, region=None):
     if (mask is None)==(region is None):
@@ -49,7 +50,7 @@ def refine_candidate(library,engine,selector,prompt,*,english=None,mask=None,reg
     crop=src.crop(box); local_mask=selected.crop(box)
     if stop():raise GenerationCancelled('Редагування зупинено.')
     status('Редагую лише вибрану область через SDXL inpainting…')
-    rendered=engine.render(english or prompt,status,reference=crop,mask=local_mask,
+    rendered=engine.render((english or prompt)+', preserve original '+STYLE_CORE,status,reference=crop,mask=local_mask,
                            identity=crop,strength=.55,steps=28,sprite=False,preserve_alpha=True,stop=stop)
     result=open_image(rendered)
     if result.size!=crop.size:raise ValueError('Модель повернула неправильний розмір області.')
