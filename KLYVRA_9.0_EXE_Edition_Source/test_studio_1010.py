@@ -59,6 +59,7 @@ class ReviewRegressions(unittest.TestCase):
             e=LocalEngine(EngineConfig(),output=tmp)
             with patch.object(e,'render',side_effect=[clipped(),sample()]) as render:
                 e.generate_checked("original courier",view='front',pose='neutral',seed=99)
-            self.assertEqual(render.call_args_list[1].kwargs['strength'],.92)
+            from composition_draft import DRAFT_STRENGTH
+            self.assertEqual(render.call_args_list[1].kwargs['strength'],DRAFT_STRENGTH)
 
 if __name__=="__main__":unittest.main()

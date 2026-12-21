@@ -1,4 +1,4 @@
-# KLYVRA 10.11 — integrated SDXL graphics
+# KLYVRA 10.12 — integrated SDXL graphics
 
 The full tested graphics implementation from klyvra-graphics-sdxl is integrated into the
 Studio. Default family SDXL. The dialog generates up to two single-character candidates.
@@ -93,3 +93,16 @@ standing). This is a guide, not a measured result of SDXL or a guarantee of
 anatomy. The art checklist separately tracks fantasy clothing and compact
 proportions; the newly proposed cartographer is on hold for style training
 until its revised art direction is approved.
+
+## 10.12
+Draft matte cleanup recognizes thin, nearly uniform contact shadows on a
+near-white background, reopens the formerly enclosed background between feet,
+and conservatively handles detached light specks and narrow near-white side
+gaps. It works only on original non-seated drafts with the isolated shadow
+defect, no raw-edge evidence or identity conditioning. Changes alpha only;
+retains RGB and raw generation, records hashes and removal mask in benchmark.
+Ambiguous cases, matching footwear colors and clipped frames are declined;
+technical pass is not semantic or artistic approval. Two actual 10.11 mattes
+reprocessed locally: both now clear technical QC with intact RGB, still rejected
+for art (proportions, gear and costume). A new diffusion run tests the revised
+6.12-head guide and .88 strength; no claims of measured improvement before review.

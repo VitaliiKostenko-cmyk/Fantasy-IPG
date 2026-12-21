@@ -20,15 +20,15 @@ COLORS = ((255,0,0),(255,85,0),(255,170,0),(255,255,0),(170,255,0),(85,255,0),
 # Angles measured from downwards vertical; the same segment lengths are used for every pose.
 POSES = {
     "neutral": (-14, -6, 14, 6, -5, 3, 5, -3),
-    "alert": (-58, -120, 53, 118, -29, -8, 27, 6),
+    "alert": (-38, 70, 38, -70, -20, -5, 20, 5),
     "seated": (-20, -60, 24, 65, -76, 0, 76, 0),
 }
 # Compact adult fantasy illustration: shorter legs relative to a readable
 # adult face. One fixed rig for all poses; not a child/chibi body.
 LENGTHS = {"upper_arm":1.17,"forearm":1.05,"thigh":1.38,"shin":1.34}
-PROPORTION_REVISION = "compact_adult_fantasy_v1"
-HEAD_TOP = .02
-HEAD_HEIGHT = .96
+PROPORTION_REVISION = "compact_adult_fantasy_v2"
+HEAD_TOP = .0
+HEAD_HEIGHT = 1.0
 
 
 def joints(pose):

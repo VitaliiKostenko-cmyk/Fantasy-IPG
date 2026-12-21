@@ -97,6 +97,54 @@
       "sha256": "dfd365cabbd06e2057c73291e866cf1a78ffa9b7c98f8d7713d380a05b7e2a4e",
       "pixel_sha256": "36009401ee7890cc7122ff10d5a6cf4f6e2606b35ed6ef6f8fbc5a1f82c01ec9",
       "reason": "Improved face and cel shading; coat open, pale instead of dark trousers, tall boots, exaggerated wide stance, ground shadow and detached speck survive matte. Reject as final art and training source."
+    },
+    {
+      "run": 50889603955,
+      "case": "original_dark_elf",
+      "kind": "raw",
+      "sha256": "4880c6e7f9e4654aa965d3ab5f9cbf36c469f116d9db92c232fc0ab97e47f113",
+      "pixel_sha256": "05da17d4e01c3c2682fbd461f42fe39289c51f6d50edcb252e377e0ad77f26ef",
+      "reason": "Detailed reference-independent adult fantasy elf, improved lilac hair and costume closure, but longer legs/tiny head relative to target, wrong pointed-ear detail, armor and tall boots instead of specified simple tunic and ankle boots. Shadow and stray mark repaired only at alpha level; reject artwork for game and LoRA."
+    },
+    {
+      "run": 50889603955,
+      "case": "original_dark_elf",
+      "kind": "matte",
+      "sha256": "b73d4fc8989da6e05f4417996725286396ac5cb771e4ac7fc71f74767d41498a",
+      "pixel_sha256": "cdc73a1a48d21c8c1403466b7087bb4ba1778e5bfbe9a5134160a35d0c86aa19",
+      "reason": "Detailed reference-independent adult fantasy elf, improved lilac hair and costume closure, but longer legs/tiny head relative to target, wrong pointed-ear detail, armor and tall boots instead of specified simple tunic and ankle boots. Shadow and stray mark repaired only at alpha level; reject artwork for game and LoRA."
+    },
+    {
+      "run": 50889603955,
+      "case": "original_dark_elf",
+      "kind": "shadow_cleaned",
+      "sha256": "7fbb598a0e9c9ee0f916c3300ca2a03b1b2ec6b170ccc5319dc1d97c45fb5d48",
+      "pixel_sha256": "db22323b256a5f40bc96803353a155be4c31a62c5d4c0a47a2f5a9deb2d26001",
+      "reason": "Detailed reference-independent adult fantasy elf, improved lilac hair and costume closure, but longer legs/tiny head relative to target, wrong pointed-ear detail, armor and tall boots instead of specified simple tunic and ankle boots. Shadow and stray mark repaired only at alpha level; reject artwork for game and LoRA."
+    },
+    {
+      "run": 50889603955,
+      "case": "original_sage_independent",
+      "kind": "raw",
+      "sha256": "120250f092a0af51a94129656a6335b1c5fb128c249263bc1a9a52e3e0195dd5",
+      "pixel_sha256": "0a7f3a36718ca7b13692760ac554c1699caf1d653c666bec9126a1367848c2be",
+      "reason": "More compact adult fantasy character and readable face, but image deviates from planned herbalist: masculine presentation, torch and sword not requested, open coat and pale trousers. Alpha cleanup does not fix identity/outfit/pose; reject artwork for game and LoRA."
+    },
+    {
+      "run": 50889603955,
+      "case": "original_sage_independent",
+      "kind": "matte",
+      "sha256": "fb85ed2811cc6e08cd9ae6c79248c9878f2c8e750765afcf31e29cb0e318fd0d",
+      "pixel_sha256": "8c67e9a97d8332e1e46dff28f7f7cfb08e0e748a34f3ad5e6f8390e4ee64077b",
+      "reason": "More compact adult fantasy character and readable face, but image deviates from planned herbalist: masculine presentation, torch and sword not requested, open coat and pale trousers. Alpha cleanup does not fix identity/outfit/pose; reject artwork for game and LoRA."
+    },
+    {
+      "run": 50889603955,
+      "case": "original_sage_independent",
+      "kind": "shadow_cleaned",
+      "sha256": "7f25275108382f2632d4a8ce0e9959a644eef417adcaac1df029eca19fdd11f1",
+      "pixel_sha256": "989f1b13c846dda9d92877e5108f182a05db2eb1febc0846d6c39ab7fc09a860",
+      "reason": "More compact adult fantasy character and readable face, but image deviates from planned herbalist: masculine presentation, torch and sword not requested, open coat and pale trousers. Alpha cleanup does not fix identity/outfit/pose; reject artwork for game and LoRA."
     }
   ]
 }

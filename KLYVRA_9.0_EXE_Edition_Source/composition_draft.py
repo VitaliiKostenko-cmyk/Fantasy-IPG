@@ -6,7 +6,8 @@ likeness or a LoRA training image. The model can deviate from the guide.
 from PIL import Image, ImageDraw
 from pose_guides import joints, HEAD_HEIGHT
 
-DRAFT_REVISION="original_clothed_fantasy_layout_v3"
+DRAFT_REVISION="original_clothed_fantasy_layout_v4"
+DRAFT_STRENGTH=.88
 DRAFT_VIEWS=("front","threequarter")
 DRAFT_POSES=("neutral","alert","seated")
 
@@ -69,8 +70,13 @@ def make_draft(size, view="front", pose="neutral"):
     buckle=point((0,belt_y+.055));joint(buckle,.075,"#b6a287")
     # Neutral head/neck. No facial identity is encoded.
     joint(xy["neck"],.20,skin)
-    head=point((p["nose"][0],.50));joint(head,HEAD_HEIGHT/2,hair)
-    joint(point((p["nose"][0],.64)),.37,skin)
+    head=point((p["nose"][0],.50))
+    # Slightly larger head, with a readable jaw rather than a second
+    # featureless sphere. The guide is still a simple original spatial prior.
+    d.ellipse([point((p["nose"][0]-.47,0)),point((p["nose"][0]+.47,HEAD_HEIGHT))],fill=hair)
+    d.polygon([point((p["nose"][0]+dx,yy)) for dx,yy in
+               ((-.34,.37),(-.35,.67),(-.23,.86),(0,.96),(.23,.86),(.35,.67),(.34,.37))],
+              fill=skin,outline=ink)
     # Minimal readable facial landmarks (not an identity or final illustration).
     # The previous unmarked face became a blank mask in actual SDXL output.
     shift=.07 if view=="threequarter" else 0

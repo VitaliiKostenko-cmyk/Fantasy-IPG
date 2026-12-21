@@ -325,6 +325,7 @@ def qc_retry_negative(issues):
       "possible_background_panels":"background panels, striped backdrop, rectangular background",
       "possible_inset_or_extra_subject":"inset portrait, character sheet, detached head, second subject",
       "raw_frame_contact":"cropped head, cropped boots, figure touching frame",
+      "possible_ground_shadow":"ground shadow, floor, stray signature, isolated background",
     }
     return ", ".join(dict.fromkeys(hints[k] for k in issues if k in hints))[:500]
 
@@ -870,8 +871,21 @@ class LocalEngine:
         errors=[]
         best=source;method="unprocessed_opaque";report=inspect(source)
         try:
-            best,_=matte_plain_background(source)
+            best,matte_info=matte_plain_background(source)
             method="border_connected_color";report=inspect(best)
+            generation=self.last_run or {}
+            # Only an original unreferenced draft, no identity-conditioned
+            # art or existing alpha. Keep the pre-cleanup raw frame intact.
+            if (generation.get("composition_draft") and
+                (generation.get("adapter_scales") or {}).get("identity") is None and
+                set(report["issues"])=={"possible_ground_shadow"}):
+                from ground_shadow_repair import repair_ground_shadow
+                cleaned,_,_,audit=repair_ground_shadow(best,matte_info["background_rgb"],
+                    pose=generation.get("requested_pose"),raw_edges=raw_edges)
+                if audit["applied"]:
+                    best=cleaned;method="border_connected_color+flat_ground_shadow"
+                    report=inspect(best)
+                report["ground_shadow_repair"]=audit
             if report["passed"]:return best,method,report,errors
             if "draft_low_head_detail" in report["issues"]:
                 return best,method,report,errors
@@ -907,7 +921,7 @@ class LocalEngine:
         validate_direction(view, pose)
         if type(guided) is not bool or type(draft) is not bool:
             raise ValueError("guided and draft must be boolean")
-        from composition_draft import DRAFT_VIEWS, DRAFT_POSES
+        from composition_draft import DRAFT_VIEWS, DRAFT_POSES, DRAFT_STRENGTH
         if draft and (guided or self.config.family!="sdxl" or view not in DRAFT_VIEWS or pose not in DRAFT_POSES or reference is not None or control is not None):
             raise ValueError("Draft requires SDXL front/threequarter with an explicit pose and no edit/control input")
         if type(candidates) is not int or not 1<=candidates<=3:
@@ -945,7 +959,7 @@ class LocalEngine:
                 current_seed=randbits(63) if seed is None else (seed+idx)%2**63
                 status(f"Кандидат {idx+1}/{candidates}; seed {current_seed}")
                 image=self.render(prompt,status,reference=reference,control=control,identity=identity,
-                                  strength=.92 if draft_retry else strength,seed=current_seed,sprite=True,single_character=True,view=view,pose=pose,draft=draft_retry,
+                                  strength=DRAFT_STRENGTH if draft_retry else strength,seed=current_seed,sprite=True,single_character=True,view=view,pose=pose,draft=draft_retry,
                                   preserve_alpha=reference is not None,stop=stop,negative_detail=feedback,framing_retry=framing_retry,
                                   steps=(30 if draft_retry else 24) if self.config.family=="sdxl" else None,
                                   guidance_scale=6.5 if self.config.family=="sdxl" else None)

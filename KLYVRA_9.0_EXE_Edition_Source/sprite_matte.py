@@ -109,7 +109,7 @@ def apply_subject_mask(source, mask):
     return im,report
 
 
-def save_candidate(source, output, tolerance=28, *, mask=None):
+def save_candidate(source, output, tolerance=28, *, mask=None, draft_pose=None):
     source=Path(source).resolve();output=Path(output).resolve()
     if source==output or output.suffix.lower()!=".png":
         raise ValueError("Use a separate PNG path")
@@ -117,7 +117,27 @@ def save_candidate(source, output, tolerance=28, *, mask=None):
     if output.exists() or info.exists(): raise FileExistsError("Candidate output already exists")
     if mask is None:
         im,report=matte_plain_background(source,tolerance)
+        if draft_pose is not None:
+            from sprite_composition import raw_edge_evidence
+            from ground_shadow_repair import repair_ground_shadow
+            original=im
+            cleaned,_,removal,audit=repair_ground_shadow(im,report["background_rgb"],
+                pose=draft_pose,raw_edges=raw_edge_evidence(open_image(source)))
+            report["ground_shadow_repair"]=audit
+            if audit["applied"]:
+                before_path=output.with_suffix(".before_shadow.png")
+                mask_path=output.with_suffix(".shadow_mask.png")
+                if before_path.exists() or mask_path.exists():raise FileExistsError("Shadow audit output already exists")
+                original.save(before_path);removal.save(mask_path)
+                audit.update(before_file=before_path.name,mask_file=mask_path.name,
+                             before_sha256=hashlib.sha256(before_path.read_bytes()).hexdigest(),
+                             mask_sha256=hashlib.sha256(mask_path.read_bytes()).hexdigest())
+                im=cleaned
+                report.update(inspect_sprite(im))
+                report.update(method="border_connected_color+flat_ground_shadow",
+                              substantial_regions=significant_components(im.getchannel("A")))
     else:
+        if draft_pose is not None:raise ValueError("Ground shadow repair requires an automatic original draft matte")
         mask=Path(mask).resolve()
         if mask==output:
             raise ValueError("Mask and output must be different files")

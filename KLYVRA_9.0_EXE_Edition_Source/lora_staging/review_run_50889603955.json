@@ -1,0 +1,305 @@
+{
+  "run": 50889603955,
+  "actual_model": "stabilityai/stable-diffusion-xl-base-1.0",
+  "device": "CPU",
+  "technical_passed_before": 0,
+  "technical_passed_after_local_alpha_cleanup": 2,
+  "reviewed": [
+    {
+      "case": "original_dark_elf",
+      "seed": 137,
+      "seconds": 673.854,
+      "prior_technical": {
+        "passed": false,
+        "issues": [
+          "possible_ground_shadow"
+        ],
+        "size": [
+          640,
+          960
+        ],
+        "transparent_fraction": 0.7409,
+        "foreground_fraction": 0.2591,
+        "low_alpha_fraction": 0.0,
+        "visible_border_fraction": 0.0,
+        "fragment_fraction": 0.0035,
+        "frame_contact": false,
+        "margins": {
+          "left": 0.2687,
+          "top": 0.0573,
+          "right": 0.1391,
+          "bottom": 0.0688
+        },
+        "bbox": [
+          172,
+          55,
+          551,
+          894
+        ],
+        "secondary_foreground_regions": [],
+        "panel_bands": [],
+        "major_regions": 1,
+        "requires_human_review": true,
+        "anatomy_verified": false,
+        "style_verified": false,
+        "draft_head_detail": {
+          "upper_region_pixels": 19345,
+          "dominant_color_fraction": 0.0718,
+          "dominant_fraction_of_foreground": 0.0087
+        },
+        "possible_ground_shadow": {
+          "wide_neutral_rows": 12,
+          "minimum_width_fraction": 0.45
+        },
+        "raw_edge_evidence": {}
+      },
+      "alpha_only_cleanup": {
+        "attempted": true,
+        "applied": true,
+        "method": "flat_ground_shadow_v1",
+        "before_pixel_sha256": "cdc73a1a48d21c8c1403466b7087bb4ba1778e5bfbe9a5134160a35d0c86aa19",
+        "approved_for_game": false,
+        "approved_for_training": false,
+        "requires_human_review": true,
+        "seed_rgb": [
+          193,
+          176,
+          179
+        ],
+        "shadow_box": [
+          289,
+          833,
+          533,
+          882
+        ],
+        "removed_fraction_of_foreground": 0.04707,
+        "rim_background_fraction": 0.5038,
+        "opened_box": [
+          276,
+          487,
+          393,
+          834
+        ],
+        "opened_background_pixels": 25292,
+        "enclosed_side_gaps": [
+          {
+            "box": [
+              233,
+              295,
+              271,
+              380
+            ],
+            "pixels": 1887
+          },
+          {
+            "box": [
+              347,
+              336,
+              409,
+              510
+            ],
+            "pixels": 1689
+          }
+        ],
+        "removed_pixels": 37473,
+        "removed_detached_pixels": 588,
+        "after_pixel_sha256": "db22323b256a5f40bc96803353a155be4c31a62c5d4c0a47a2f5a9deb2d26001",
+        "mask_pixel_sha256": "999e41903b015cf675bfc188b71052f495554cb2acce0f0d1391d4396a0aa22c",
+        "reason": "technical_candidate_only",
+        "before_file": "sdxl_quality_original_dark_elf_137_matte.before_shadow.png",
+        "mask_file": "sdxl_quality_original_dark_elf_137_matte.shadow_mask.png",
+        "before_sha256": "b73d4fc8989da6e05f4417996725286396ac5cb771e4ac7fc71f74767d41498a",
+        "mask_sha256": "0749adb00b12c37a17ea199c53e4580b7fefcfcc1e5be0f80fd7632dda1495d6"
+      },
+      "technical_after_cleanup": {
+        "passed": true,
+        "issues": [],
+        "size": [
+          640,
+          960
+        ],
+        "transparent_fraction": 0.8019,
+        "foreground_fraction": 0.1981,
+        "low_alpha_fraction": 0.0,
+        "visible_border_fraction": 0.0,
+        "fragment_fraction": 0.0,
+        "frame_contact": false,
+        "margins": {
+          "left": 0.2687,
+          "top": 0.0573,
+          "right": 0.2469,
+          "bottom": 0.0688
+        },
+        "bbox": [
+          172,
+          55,
+          482,
+          894
+        ],
+        "secondary_foreground_regions": [],
+        "panel_bands": [],
+        "major_regions": 1,
+        "requires_human_review": true,
+        "anatomy_verified": false,
+        "style_verified": false,
+        "draft_head_detail": {
+          "upper_region_pixels": 19345,
+          "dominant_color_fraction": 0.0718,
+          "dominant_fraction_of_foreground": 0.0114
+        },
+        "possible_ground_shadow": {
+          "wide_neutral_rows": 0,
+          "minimum_width_fraction": 0.45
+        }
+      },
+      "art_review": "rejected",
+      "reason": "Detailed reference-independent adult fantasy elf, improved lilac hair and costume closure, but longer legs/tiny head relative to target, wrong pointed-ear detail, armor and tall boots instead of specified simple tunic and ankle boots. Shadow and stray mark repaired only at alpha level; reject artwork for game and LoRA.",
+      "approved_for_training": false,
+      "approved_for_game": false
+    },
+    {
+      "case": "original_sage_independent",
+      "seed": 193,
+      "seconds": 625.722,
+      "prior_technical": {
+        "passed": false,
+        "issues": [
+          "possible_ground_shadow"
+        ],
+        "size": [
+          640,
+          960
+        ],
+        "transparent_fraction": 0.7426,
+        "foreground_fraction": 0.2574,
+        "low_alpha_fraction": 0.0,
+        "visible_border_fraction": 0.0,
+        "fragment_fraction": 0.0007,
+        "frame_contact": false,
+        "margins": {
+          "left": 0.1562,
+          "top": 0.1625,
+          "right": 0.0625,
+          "bottom": 0.1729
+        },
+        "bbox": [
+          100,
+          156,
+          600,
+          794
+        ],
+        "secondary_foreground_regions": [],
+        "panel_bands": [],
+        "major_regions": 1,
+        "requires_human_review": true,
+        "anatomy_verified": false,
+        "style_verified": false,
+        "draft_head_detail": {
+          "upper_region_pixels": 22272,
+          "dominant_color_fraction": 0.0443,
+          "dominant_fraction_of_foreground": 0.0062
+        },
+        "possible_ground_shadow": {
+          "wide_neutral_rows": 7,
+          "minimum_width_fraction": 0.45
+        },
+        "raw_edge_evidence": {}
+      },
+      "alpha_only_cleanup": {
+        "attempted": true,
+        "applied": true,
+        "method": "flat_ground_shadow_v1",
+        "before_pixel_sha256": "8c67e9a97d8332e1e46dff28f7f7cfb08e0e748a34f3ad5e6f8390e4ee64077b",
+        "approved_for_game": false,
+        "approved_for_training": false,
+        "requires_human_review": true,
+        "seed_rgb": [
+          177,
+          161,
+          156
+        ],
+        "shadow_box": [
+          182,
+          765,
+          456,
+          794
+        ],
+        "removed_fraction_of_foreground": 0.03624,
+        "rim_background_fraction": 0.5126,
+        "opened_box": [
+          229,
+          522,
+          431,
+          770
+        ],
+        "opened_background_pixels": 29221,
+        "enclosed_side_gaps": [
+          {
+            "box": [
+              370,
+              365,
+              444,
+              507
+            ],
+            "pixels": 4880
+          }
+        ],
+        "removed_pixels": 39958,
+        "removed_detached_pixels": 99,
+        "after_pixel_sha256": "989f1b13c846dda9d92877e5108f182a05db2eb1febc0846d6c39ab7fc09a860",
+        "mask_pixel_sha256": "b5a81e29b330addea8cfb30c0b19bd794ce66f7e27f949eab48037b832260ab5",
+        "reason": "technical_candidate_only",
+        "before_file": "sdxl_quality_original_sage_independent_193_matte.before_shadow.png",
+        "mask_file": "sdxl_quality_original_sage_independent_193_matte.shadow_mask.png",
+        "before_sha256": "fb85ed2811cc6e08cd9ae6c79248c9878f2c8e750765afcf31e29cb0e318fd0d",
+        "mask_sha256": "a5587837f39a1b60c67c7917d5c66519679347eb76105e99fe77619eac491a70"
+      },
+      "technical_after_cleanup": {
+        "passed": true,
+        "issues": [],
+        "size": [
+          640,
+          960
+        ],
+        "transparent_fraction": 0.8076,
+        "foreground_fraction": 0.1924,
+        "low_alpha_fraction": 0.0,
+        "visible_border_fraction": 0.0,
+        "fragment_fraction": 0.001,
+        "frame_contact": false,
+        "margins": {
+          "left": 0.1562,
+          "top": 0.1625,
+          "right": 0.0625,
+          "bottom": 0.174
+        },
+        "bbox": [
+          100,
+          156,
+          600,
+          793
+        ],
+        "secondary_foreground_regions": [],
+        "panel_bands": [],
+        "major_regions": 1,
+        "requires_human_review": true,
+        "anatomy_verified": false,
+        "style_verified": false,
+        "draft_head_detail": {
+          "upper_region_pixels": 22272,
+          "dominant_color_fraction": 0.0443,
+          "dominant_fraction_of_foreground": 0.0083
+        },
+        "possible_ground_shadow": {
+          "wide_neutral_rows": 0,
+          "minimum_width_fraction": 0.45
+        }
+      },
+      "art_review": "rejected",
+      "reason": "More compact adult fantasy character and readable face, but image deviates from planned herbalist: masculine presentation, torch and sword not requested, open coat and pale trousers. Alpha cleanup does not fix identity/outfit/pose; reject artwork for game and LoRA.",
+      "approved_for_training": false,
+      "approved_for_game": false
+    }
+  ],
+  "note": "Reprocessed same actual SDXL images; no new pretrained inference or art approval. New 10.12 generation is separately benchmarked."
+}

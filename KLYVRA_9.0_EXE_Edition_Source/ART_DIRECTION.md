@@ -157,3 +157,17 @@ inputs; use newly authored guides and authorized original references only.
   guides; no automatic style approval or use in LoRA merely because a technical
   test passes. Obtain a revised original reference and an explicit art approval
   before using it for the style dataset.
+
+## 10.12 review-driven updates (actual run 50889603955)
+Two 10.11 candidates rendered successfully but both failed the ground-shadow
+gate. The elf still had long legs/small head and differed in outfit; the second
+had a readable face and fantasy wardrobe but unwanted sword/torch and inaccurate
+costume. Both are rejected for game art and LoRA, including their cleaned mattes.
+The original guide revision v4 gives a slightly larger jaw-defined head, about
+6.12 head heights in neutral standing, and a more restrained alert stance with
+bent elbows and hands near the torso. Identical bone lengths across poses.
+For directed drafts, use .88 img2img strength to try to retain more guide geometry
+without the low-denoising failure seen in 10.9. This is a new hypothesis, not a
+measured SDXL improvement yet. Compact benchmark prompts explicitly specify
+closed costumes, flat boots and empty hands. Real rendered proportions still
+require human visual confirmation.

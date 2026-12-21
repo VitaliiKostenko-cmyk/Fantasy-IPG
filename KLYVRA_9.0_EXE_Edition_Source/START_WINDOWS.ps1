@@ -202,7 +202,7 @@ try {
         $link.TargetPath = Join-Path $PSScriptRoot 'KLYVRA.exe'
         if (!(Test-Path $link.TargetPath)) { $link.TargetPath = Join-Path $PSScriptRoot 'KLYVRA.bat' }
         $link.WorkingDirectory = $PSScriptRoot
-        $link.Description = 'KLYVRA 10.11 - local game development agent'
+        $link.Description = 'KLYVRA 10.12 - local game development agent'
         $link.IconLocation = (Join-Path $venv 'Scripts\pythonw.exe') + ',0'
         $link.Save()
     } catch { Write-Warning "Desktop shortcut could not be created: $_" }
