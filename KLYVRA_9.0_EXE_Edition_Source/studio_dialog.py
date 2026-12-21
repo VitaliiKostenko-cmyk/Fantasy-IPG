@@ -19,7 +19,7 @@ def parse(text,has_reference=False):
       (r'(?:встанови|інтегруй) спрайт\s+([a-f0-9]{6,32})', 'install'),
       (r'(?:виправ|доопрацюй) маскою(?:\s+([a-f0-9]{6,32}))?\s*:\s*(.+)', 'mask_refine'),
       (r'(?:виправ|доопрацюй) область\s+([a-f0-9]{6,32})\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s*:\s*(.+)', 'region_refine'),
-      (r'згенеруй\s+ракурс\s+([^\s:]+)\s+поза\s+([^\s:]+)(?:\s+(openpose))?\s*:\s*(.+)', 'directed_sprite'),
+      (r'згенеруй\s+ракурс\s+([^\s:]+)\s+поза\s+([^\s:]+)(?:\s+(openpose|ескіз))?\s*:\s*(.+)', 'directed_sprite'),
       (r'експортуй шар одягу\s+([a-f0-9]{6,32})', 'wardrobe_export'),
       (r'(?:доопрацюй|перероби) спрайт(?:\s+([a-f0-9]{6,32}))?\s*:\s*(.+)', 'refine'),
       (r'(?:повтори генерацію|згенеруй ще раз)', 'retry'),
@@ -42,6 +42,7 @@ def parse(text,has_reference=False):
                 view,pose,guided,prompt=args
                 view=VIEW_UA.get(view.lower(),view.lower())
                 pose=POSE_UA.get(pose.lower(),pose.lower())
+                if guided.lower()=='ескіз':return 'draft_sprite',(view,pose,prompt)
                 return action,(view,pose,bool(guided),prompt)
             return action,args
     # Explicit game creation commands are development, not image prompts.
@@ -65,6 +66,7 @@ HELP="""Керування повідомленнями:
   Ракурси: спереду, три-чверті, збоку, ззаду. Пози: стоячи, бойова, сидячи.
   Для фронтальної пози: «Згенеруй ракурс спереду поза бойова OpenPose: опис».
   OpenPose завантажує окрему модель SDXL; інші ракурси задаються текстом.
+  «Згенеруй ракурс три-чверті поза стоячи ескіз: опис» — підказка композиції через SDXL img2img без додаткової моделі.
   З одним прикріпленим власним референсом ця команда застосовує IP-Adapter, а не img2img.
 • Експортуй шар одягу ID — після затвердження бази і локальної правки одягу.
   Окремий PNG-шар, база, маска і точна перевірена композиція.

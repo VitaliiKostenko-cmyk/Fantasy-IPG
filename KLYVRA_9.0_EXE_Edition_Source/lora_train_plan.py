@@ -21,6 +21,8 @@ def make_plan(dataset, trainer, output, *, rank=16, steps=1000, seed=42, precisi
     if output.exists() or output.is_relative_to(dataset):
         raise ValueError("Use a new output folder outside the dataset")
     audit=json.loads((dataset/"dataset_audit.json").read_text(encoding="utf-8"))
+    if audit.get("canvas_mode","square")!="square":
+        raise ValueError("Portrait dataset requires KLYVRA local SDXL trainer; prepare square mode for this external trainer.")
     resolution=audit["resolution"]
     if resolution not in (512,768,1024):
         raise ValueError("Invalid prepared resolution")

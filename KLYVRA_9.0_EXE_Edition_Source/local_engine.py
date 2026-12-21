@@ -604,7 +604,7 @@ class LocalEngine:
     def render(self, prompt, status=lambda s: None, *, reference=None, mask=None,
                control=None, identity=None, strength=.35, seed=None, sprite=True,
                preserve_alpha=True, size=None, steps=None, guidance_scale=None, single_character=False,
-               negative_detail="", framing_retry=False, view=None, pose=None, stop=lambda:False):
+               negative_detail="", framing_retry=False, view=None, pose=None, draft=False, stop=lambda:False):
         if stop(): raise GenerationCancelled("Генерацію зупинено.")
         requested_size = tuple(size) if size is not None else None
         if requested_size is not None and (len(requested_size) != 2 or any(
@@ -615,6 +615,14 @@ class LocalEngine:
         if type(single_character) is not bool or type(framing_retry) is not bool:
             raise ValueError("single_character and framing_retry must be boolean")
         validate_direction(view, pose)
+        if type(draft) is not bool:
+            raise ValueError("draft must be boolean")
+        if draft:
+            from composition_draft import DRAFT_VIEWS, DRAFT_POSES
+            if (self.config.family!="sdxl" or not sprite or not single_character or view not in DRAFT_VIEWS
+                    or pose not in DRAFT_POSES or reference is not None or mask is not None or control is not None
+                    or (requested_size is not None and requested_size[0]>requested_size[1])):
+                raise ValueError("Draft requires SDXL single-character front/threequarter portrait with an explicit pose and no edit/control input")
         if (view is not None or pose is not None) and (not sprite or not single_character):
             raise ValueError("Structured view and pose require a single-character sprite")
         if framing_retry and (not single_character or reference is not None or control is not None or mask is not None):
@@ -637,8 +645,10 @@ class LocalEngine:
             raise ValueError("Mask must be non-empty and match the reference dimensions")
         if guide is not None and src is not None and guide.size != src.size:
             raise ValueError("Control map must align with the reference")
-        mode = "mask" if masking is not None else "edit" if src is not None else "text"
+        mode = "mask" if masking is not None else "edit" if src is not None or draft else "text"
         orientation = ("portrait" if src.height > src.width else "landscape" if src.width > src.height else "") if src is not None else ""
+        if draft:
+            orientation="portrait"
         if src is None and guide is not None:
             orientation = "portrait" if guide.height > guide.width else "landscape" if guide.width > guide.height else ""
         seed = randbits(63) if seed is None else int(seed)
@@ -692,7 +702,7 @@ class LocalEngine:
                     settings["num_inference_steps"] = steps
                 if guidance_scale is not None:
                     settings["guidance_scale"] = guidance_scale
-                if src is not None and int(settings["num_inference_steps"] * strength) < 1:
+                if (src is not None or draft) and int(settings["num_inference_steps"] * strength) < 1:
                     raise ValueError("At least one denoising step required; increase steps or strength")
                 size = (settings["width"], settings["height"])
                 box = fit_box(src.size, size) if src is not None else None
@@ -704,6 +714,14 @@ class LocalEngine:
                     if mode == "edit" and guide is None:
                         # Plain img2img infers dimensions from its input image.
                         kwargs.pop("width"); kwargs.pop("height")
+                draft_hash=None;draft_revision=None
+                if draft:
+                    from composition_draft import make_draft,DRAFT_REVISION
+                    draft_revision=DRAFT_REVISION
+                    sketch=make_draft(size,view,pose)
+                    draft_hash=hashlib.sha256(sketch.tobytes()).hexdigest()
+                    kwargs.update(image=sketch,strength=strength)
+                    kwargs.pop("width");kwargs.pop("height")
                 if masking is not None:
                     kwargs["mask_image"] = fit(masking, size, box, True)
                 if guide is not None:
@@ -767,6 +785,8 @@ class LocalEngine:
                                      style_profile=STYLE_ID if sprite else None,
                                      art_revision=ART_REVISION if single_character and sprite else None,
                                      requested_view=view, requested_pose=pose,
+                                     composition_draft=draft, draft_pixel_sha256=draft_hash, draft_revision=draft_revision,
+                                     img2img_strength=strength if mode in ("edit","mask") else None,
                                      control_model=(self.config.control_model or CONTROL_MODELS[self.config.family]) if guide is not None else None,
                                      control_image_sha256=hashlib.sha256(guide.tobytes()).hexdigest() if guide is not None else None,
                                      scheduler=self.config.scheduler,
@@ -858,14 +878,17 @@ class LocalEngine:
 
     def generate_checked(self, prompt, status=lambda s:None, *, reference=None,
                          control=None, identity=None, strength=.35, seed=None,
-                         stop=lambda:False, candidates=2, view=None, pose=None, guided=False):
+                         stop=lambda:False, candidates=2, view=None, pose=None, guided=False, draft=False):
         """User-facing single-sprite flow; raw output + technical candidate audit.
         The established render API remains available for benchmark and masked-edit tools.
         """
         import json
         validate_direction(view, pose)
-        if type(guided) is not bool:
-            raise ValueError("guided must be boolean")
+        if type(guided) is not bool or type(draft) is not bool:
+            raise ValueError("guided and draft must be boolean")
+        from composition_draft import DRAFT_VIEWS, DRAFT_POSES
+        if draft and (guided or self.config.family!="sdxl" or view not in DRAFT_VIEWS or pose not in DRAFT_POSES or reference is not None or control is not None):
+            raise ValueError("Draft requires SDXL front/threequarter with an explicit pose and no edit/control input")
         if type(candidates) is not int or not 1<=candidates<=3:
             raise ValueError("Candidate count must be 1..3")
         if not isinstance(prompt,str) or not 0<len(prompt.strip())<=2000:
@@ -896,13 +919,14 @@ class LocalEngine:
             last=None
             feedback=""
             framing_retry=False
+            draft_retry=draft
             for idx in range(candidates):
                 current_seed=randbits(63) if seed is None else (seed+idx)%2**63
                 status(f"Кандидат {idx+1}/{candidates}; seed {current_seed}")
                 image=self.render(prompt,status,reference=reference,control=control,identity=identity,
-                                  strength=strength,seed=current_seed,sprite=True,single_character=True,view=view,pose=pose,
+                                  strength=.78 if draft_retry else strength,seed=current_seed,sprite=True,single_character=True,view=view,pose=pose,draft=draft_retry,
                                   preserve_alpha=reference is not None,stop=stop,negative_detail=feedback,framing_retry=framing_retry,
-                                  steps=24 if self.config.family=="sdxl" else None,
+                                  steps=(30 if draft_retry else 24) if self.config.family=="sdxl" else None,
                                   guidance_scale=6.5 if self.config.family=="sdxl" else None)
                 if stop(): raise GenerationCancelled("Генерацію зупинено.")
                 path=root/(uuid4().hex+".png")
@@ -925,7 +949,10 @@ class LocalEngine:
                 feedback=qc_retry_negative(qc["issues"])
                 framing_retry=bool(reference is None and control is None and
                     set(qc["issues"]) & {"clipped_or_no_margin","visible_border","raw_frame_contact","possible_background_panels","possible_inset_or_extra_subject"})
-                if idx+1<candidates and framing_retry:status("Повторюю з віддаленим повнофігурним кадром і запасом простору.")
+                if framing_retry and self.config.family=="sdxl" and view in DRAFT_VIEWS and pose in DRAFT_POSES:
+                    draft_retry=True
+                if idx+1<candidates and framing_retry:
+                    status("Повторюю з оригінальним ескізом композиції." if draft_retry else "Повторюю з віддаленим повнофігурним кадром і запасом простору.")
                 if idx+1<candidates and feedback:status("Коригую негативний опис для наступного кандидата.")
                 status("Кандидат відхилено: "+", ".join(qc["issues"]))
             raise QualityRejected(f"Жоден кандидат не пройшов технічну перевірку. Останній: {last}",last)

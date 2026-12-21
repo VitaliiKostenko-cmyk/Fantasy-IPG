@@ -89,3 +89,14 @@ appearance from the beginning, encoder 2 retains the opening identity clause
 and prioritizes later costume details. This does not guarantee visual compliance.
 The trial retains seed 137 for the elf and uses a fresh independent herbalist
 seed 193 to avoid repeating the same problematic latent composition.
+
+## 10.9 Spatial composition draft
+For original clothed adult full-body sprites, the optional SDXL img2img mode
+starts from a project-generated geometric, neutral costume silhouette. Front
+and three-quarter views support neutral, alert, and seated poses; the guide
+leaves space around hair, hands, and boots. It is not final character art and
+does not reproduce a third-party asset. The actual diffusion result still has
+to pass the normal raw-frame, matte and studio QC gates and a human art review.
+Structured text-only generations may retry with the draft after a framing or
+panel failure; external references and ControlNet inputs are never silently
+replaced. Draft-derived outputs cannot enter the independent LoRA intake.

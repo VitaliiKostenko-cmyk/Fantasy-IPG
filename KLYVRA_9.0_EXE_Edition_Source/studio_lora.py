@@ -70,7 +70,7 @@ class TrainingStudio:
         generation=report.get('generation') or {}
         condition=row.get('conditioning') or {}
         scales=generation.get('adapter_scales') or {}
-        if (row.get('parent') or row.get('references') or any(condition.get(k) for k in ('reference','identity','control','style','guided'))
+        if (row.get('parent') or row.get('references') or any(condition.get(k) for k in ('reference','identity','control','style','guided','draft'))
             or generation.get('mode')!='text' or not all(k in scales for k in ('identity','control','lora'))
             or any(scales.get(k) is not None for k in ('identity','control','lora'))):
             raise ValueError('Ця команда лише для незалежного текстового спрайта без референсу, правок і LoRA. Пов’язані роботи додавайте в одне сімейство.')
@@ -113,5 +113,5 @@ class TrainingStudio:
         manifest=self.root/('manifest-'+uuid4().hex+'.json')
         atomic_json(manifest,report['training_manifest'])
         folder=self.root/('dataset-'+uuid4().hex)
-        audit=prepare(manifest,folder,resolution=resolution)
+        audit=prepare(manifest,folder,resolution=resolution,canvas_mode="portrait")
         return folder,audit

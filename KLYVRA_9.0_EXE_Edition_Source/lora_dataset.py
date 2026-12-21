@@ -69,10 +69,32 @@ def plan_dataset(manifest, root, validation_fraction=.2, seed=42):
     return [(entry, p, h, "validation" if entry["group"] in valid else "train") for entry,p,h in rows]
 
 
-def prepare(manifest_path, output, validation_fraction=.2, seed=42, resolution=1024):
-    manifest_path = Path(manifest_path).resolve()
+def dataset_canvas(resolution,mode="square"):
     if type(resolution) is not int or resolution not in (512,768,1024):
         raise ValueError("Resolution must be 512, 768 or 1024")
+    if mode=="square":return (resolution,resolution)
+    if mode=="portrait":return {512:(384,640),768:(640,896),1024:(832,1216)}[resolution]
+    raise ValueError("Unknown dataset canvas mode")
+
+def prepare_image(source,canvas,mode):
+    im=open_image(source)
+    if mode=="square":
+        return ImageOps.pad(flatten(im),canvas,method=Image.Resampling.LANCZOS,color="white")
+    # Trim only transparent outer pixels, never cut visible artwork. Allocate
+    # stable breathing room around the complete subject on a portrait canvas.
+    box=im.getchannel("A").getbbox()
+    if not box:raise ValueError("Empty training sprite")
+    im=im.crop(box)
+    inner=(round(canvas[0]*.84),round(canvas[1]*.84))
+    contained=ImageOps.contain(flatten(im),inner,Image.Resampling.LANCZOS)
+    result=Image.new("RGB",canvas,"white")
+    result.paste(contained,((canvas[0]-contained.width)//2,(canvas[1]-contained.height)//2))
+    return result
+
+
+def prepare(manifest_path, output, validation_fraction=.2, seed=42, resolution=1024,canvas_mode="square"):
+    manifest_path = Path(manifest_path).resolve()
+    canvas=dataset_canvas(resolution,canvas_mode)
     rows = plan_dataset(json.loads(manifest_path.read_text(encoding="utf-8")), manifest_path.parent,
                         validation_fraction, seed)
     output = Path(output)
@@ -87,8 +109,7 @@ def prepare(manifest_path, output, validation_fraction=.2, seed=42, resolution=1
                 continue
             name = digest[:24]+".png"
             # Pad rather than crop; keep full-body proportions.
-            image = ImageOps.pad(flatten(open_image(src)), (resolution,resolution),
-                                 method=Image.Resampling.LANCZOS, color="white")
+            image = prepare_image(src,canvas,canvas_mode)
             image.save(folder/name)
             metadata.append({"file_name": name, "text": entry["caption"]})
             audit.append({"file": name, "split": split, "group": entry["group"],
@@ -100,7 +121,7 @@ def prepare(manifest_path, output, validation_fraction=.2, seed=42, resolution=1
                           "prepared_sha256": hashlib.sha256((folder/name).read_bytes()).hexdigest()})
         (folder/"metadata.jsonl").write_text("".join(json.dumps(x,ensure_ascii=False)+"\n" for x in metadata), encoding="utf-8")
         counts[split] = len(metadata)
-    report = {"counts": counts, "resolution":resolution, "seed":seed, "entries":audit,
+    report = {"counts": counts, "resolution":resolution, "canvas":list(canvas),"canvas_mode":canvas_mode,"seed":seed, "entries":audit,
               "note":"Permissions are supplied by the operator, not independently verified. No training performed."}
     (output/"dataset_audit.json").write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf-8")
     return report
@@ -113,5 +134,5 @@ if __name__ == "__main__":
     p.add_argument("--seed",type=int,default=42)
     p.add_argument("--validation-fraction",type=float,default=.2)
     a=p.parse_args()
-    print(json.dumps(prepare(a.manifest,a.output,a.validation_fraction,a.seed,a.resolution)["counts"]))
+    print(json.dumps(prepare(a.manifest,a.output,a.validation_fraction,a.seed,a.resolution,a.canvas_mode)["counts"]))
 

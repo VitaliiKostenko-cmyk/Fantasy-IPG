@@ -51,11 +51,11 @@ class SimpleApp:
         self.refs=[];self.busy=False;self.q=queue.Queue();self.stop=threading.Event()
         self.previews=[];self.current=None;self.active_prompt=None;self.phase='Готово';self.started=0
         bg='#14201b'; panel='#24352c'; ink='#e9eee5'; muted='#a3b5a7'; accent='#b7d39c'
-        win.title('KLYVRA • Local Studio 10.8'); win.geometry('960x760'); win.minsize(480,480);win.configure(bg=bg)
+        win.title('KLYVRA • Local Studio 10.9'); win.geometry('960x760'); win.minsize(480,480);win.configure(bg=bg)
         win.protocol('WM_DELETE_WINDOW',self.close)
         header=tk.Frame(win,bg=bg);header.pack(fill='x',padx=26,pady=(18,8))
         tk.Label(header,text='✦  K L Y V R A',bg=bg,fg=accent,font=('Segoe UI',16,'bold')).pack(side='left')
-        tk.Label(header,text='LOCAL / 10.8',bg=bg,fg=muted,font=('Segoe UI',10)).pack(side='right')
+        tk.Label(header,text='LOCAL / 10.9',bg=bg,fg=muted,font=('Segoe UI',10)).pack(side='right')
         footer=tk.Frame(win,bg=bg);footer.pack(side='bottom',fill='x',padx=26,pady=(8,18))
         self.status=tk.Label(footer,text='Готово • напишіть «Допомога»',bg=bg,fg=muted,font=('Segoe UI',10),wraplength=720)
         self.status.pack(fill='x',pady=(0,6))
@@ -153,7 +153,7 @@ class SimpleApp:
                 logging.exception('Studio operation')
                 self.q.put(('error',str(exc)))
         threading.Thread(target=worker,daemon=True).start()
-    def generate(self,prompt,refs,status,*,style=False,parent=None,identity=None,reference=None,control=None,view=None,pose=None,guided=False):
+    def generate(self,prompt,refs,status,*,style=False,parent=None,identity=None,reference=None,control=None,view=None,pose=None,guided=False,draft=False):
         if not prompt:raise ValueError('Опишіть потрібного персонажа або зміни.')
         validate_direction(view,pose)
         if len(refs)>2:raise ValueError('Максимум два файли.')
@@ -163,9 +163,9 @@ class SimpleApp:
         english=translate_prompt(prompt,status,self.stop.is_set)
         engine=self.get_engine()
         if self.trial_lora_base:english=STYLE_TRIGGER+', '+english
-        options={'reference':str(reference) if reference else None,'control':str(control) if control else None,'identity':str(identity) if identity else None,'style':style,'view':view,'pose':pose,'guided':guided}
+        options={'reference':str(reference) if reference else None,'control':str(control) if control else None,'identity':str(identity) if identity else None,'style':style,'view':view,'pose':pose,'guided':guided,'draft':draft}
         try:
-            result=engine.generate_checked(english,status,reference=reference,identity=identity,control=control,stop=self.stop.is_set,view=view,pose=pose,guided=guided)
+            result=engine.generate_checked(english,status,reference=reference,identity=identity,control=control,stop=self.stop.is_set,view=view,pose=pose,guided=guided,draft=draft)
         except QualityRejected as exc:
             if exc.path:
                 row=self.library.record(exc.path,prompt,references=refs,conditioning=options,parent=parent)
@@ -215,6 +215,10 @@ class SimpleApp:
         if action=='help':return HELP,None
         if action=='assets':return self.library.list_text(),None
         if action=='generate':return self.generate(args[0],refs,status,style=args[1])
+        if action=='draft_sprite':
+            view,pose,prompt=args
+            if len(refs)>1:raise ValueError('Для ескізу потрібен максимум один власний референс.')
+            return self.generate(prompt,[],status,view=view,pose=pose,draft=True,identity=Path(refs[0]) if refs else None)
         if action=='directed_sprite':
             view,pose,guided,prompt=args
             if len(refs)>1:raise ValueError('Для ракурсу потрібен максимум один власний референс.')
@@ -243,7 +247,7 @@ class SimpleApp:
                 if options.get(name) and not Path(options[name]).is_file():raise ValueError('Попередній референс недоступний. Прикріпіть його повторно.')
             return self.generate(row['prompt'],row.get('references',[]),status,parent=row['id'],style=bool(options.get('style')),
                                  reference=options.get('reference'),control=options.get('control'),identity=options.get('identity'),
-                                 view=options.get('view'),pose=options.get('pose'),guided=bool(options.get('guided')))
+                                 view=options.get('view'),pose=options.get('pose'),guided=bool(options.get('guided')),draft=bool(options.get('draft')))
         if action in ('show','vision'):
             row,path,report=self.library.get(args[0])
             if action=='vision':
@@ -312,7 +316,7 @@ class SimpleApp:
                 return 'Пілотні ваги збережено: '+str(path)+'. Перевірте художню якість. Напишіть «Тестуй LoRA '+ident[:12]+'».',None
             if action=='lora_prepare':
                 folder,audit=studio.prepare()
-                return 'Датасет підготовлено: '+str(folder)+'; '+json.dumps(audit['counts'])+'. Навчання ще не виконано.',None
+                return 'Датасет підготовлено: '+str(folder)+'; '+json.dumps(audit['counts'])+'; полотно '+str(audit['canvas'])+'. Навчання ще не виконано.',None
             report=studio.status()
             rows=studio.load(); eligible={r['sample_id'] for r in report['reviews'] if r['eligible']}
             lines=[r['sample_id'][:12]+' — '+r['source_family']+' — '+('дозволено' if r['sample_id'] in eligible else 'очікує перевірки') for r in rows]

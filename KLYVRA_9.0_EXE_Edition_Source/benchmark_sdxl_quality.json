@@ -22,13 +22,15 @@
           640,
           960
         ],
-        "steps": 24,
+        "steps": 30,
         "guidance_scale": 6.5,
         "single_character": true,
         "framing_retry": true,
         "negative_detail": "crossed legs, malformed boots, sandals, golden breastplate, cape, weapons, pale skin",
         "view": "threequarter",
-        "pose": "neutral"
+        "pose": "neutral",
+        "draft": true,
+        "strength": 0.78
       },
       "matte": true,
       "layout": true
@@ -44,13 +46,15 @@
           640,
           960
         ],
-        "steps": 24,
+        "steps": 30,
         "guidance_scale": 6.5,
         "single_character": true,
         "framing_retry": true,
-        "negative_detail": "front view, frontal stance, background panels, crossed legs, sword, ribbons",
-        "view": "side",
-        "pose": "alert"
+        "negative_detail": "background panels, crossed legs, sword, ribbons, cropped boots",
+        "view": "front",
+        "pose": "alert",
+        "draft": true,
+        "strength": 0.78
       },
       "matte": true,
       "layout": true

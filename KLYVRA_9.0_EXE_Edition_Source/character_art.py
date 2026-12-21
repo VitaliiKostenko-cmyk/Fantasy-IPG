@@ -1,5 +1,5 @@
 """Original clothed RPG character direction; structured text, not an identity model."""
-ART_REVISION = "cel_rpg_2026_12_v3"
+ART_REVISION = "cel_rpg_2026_12_v4"
 VIEWS = {
     "front": "front view, facing viewer",
     "threequarter": "three-quarter view",

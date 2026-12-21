@@ -1,4 +1,4 @@
-# KLYVRA 10.8 — integrated SDXL graphics
+# KLYVRA 10.9 — integrated SDXL graphics
 
 The full tested graphics implementation from klyvra-graphics-sdxl is integrated into the
 Studio. Default family SDXL. The dialog generates up to two single-character candidates.
@@ -53,3 +53,14 @@ targeted negative prompts, not silent cropping. Local vision review is advisory
 and checks requested pose, visible limb count/joints, hands/feet and face visibility.
 LoRA review and readiness recheck technical gates and source evidence; rejected
 or newly invalid candidates cannot enter the dataset even after art approval.
+
+10.9: optional original geometric composition draft, SDXL img2img, 0.78
+strength by default in the checked workflow; 30 requested steps. No auxiliary
+ControlNet weights are required for this mode. It logs draft pixel SHA-256,
+revision and strength; raw results remain available for QC. The two benchmark
+cases exercise a three-quarter neutral elf and a frontal alert herbalist.
+Only the elf shares the previous seed, view, and pose; this is not a controlled
+comparison of artistic quality. A portrait LoRA dataset preserves the whole
+visible sprite with padded margins and uses actual SDXL size conditioning.
+It is not an already trained artistic model. Real pretrained and GPU
+performance must be validated separately from small synthetic network tests.

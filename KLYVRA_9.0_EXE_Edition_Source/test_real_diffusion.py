@@ -17,7 +17,7 @@ class ActualDiffusion(unittest.TestCase):
             self.skipTest("Diffusers not installed")
         import torch
         from diffusers import (AutoencoderKL, DDIMScheduler, UNet2DConditionModel,
-                               StableDiffusionXLPipeline, StableDiffusionXLInpaintPipeline)
+                               StableDiffusionXLPipeline, StableDiffusionXLInpaintPipeline, StableDiffusionXLImg2ImgPipeline)
         from transformers import CLIPTextConfig, CLIPTextModel, CLIPTextModelWithProjection, CLIPTokenizer
         from peft import LoraConfig, get_peft_model_state_dict
         from diffusers.utils import convert_state_dict_to_diffusers
@@ -83,6 +83,7 @@ class ActualDiffusion(unittest.TestCase):
             def factory(mode,control,ip,policy):
                 assert policy=="cpu" and not control and not ip
                 if mode=="text": return base
+                if mode=="edit":return StableDiffusionXLImg2ImgPipeline(**base.components,add_watermarker=False)
                 return StableDiffusionXLInpaintPipeline(**base.components,add_watermarker=False)
             engine=LocalEngine(EngineConfig(offline=True,scheduler="dpmpp_2m_karras"),torch,factory)
             try:
@@ -102,6 +103,19 @@ class ActualDiffusion(unittest.TestCase):
                 self.assertTrue(engine.last_run["timing"]["text_embeddings_reused"])
                 self.assertEqual(cached.tobytes(),warm.tobytes())
                 self.assertEqual(engine.last_run["conditioning"]["prompt"],"a")
+                # Exercise the new original geometric img2img draft with actual
+                # tiny SDXL denoising (not a pretrained artistic result).
+                draft=engine.render("a",draft=True,view="front",pose="neutral",single_character=True,
+                                    size=(64,64),steps=2,strength=1.,seed=7)
+                self.assertEqual(draft.size,(64,64))
+                self.assertTrue(engine.last_run["composition_draft"])
+                self.assertEqual(engine.last_run["mode"],"edit")
+                self.assertEqual(len(engine.last_run["draft_pixel_sha256"]),64)
+                # Actual non-square VAE latent and SDXL size conditioning.
+                portrait=root/"portrait.png";Image.new("RGB",(64,96),"white").save(portrait)
+                rec=encode_records(torch,base,{"train":[(portrait,"a")]},64,"cpu",lambda _:None,lambda:False)["train"][0]
+                self.assertEqual(rec[3].tolist(),[[96,64,0,0,96,64]])
+                self.assertNotEqual(rec[0].shape[-2],rec[0].shape[-1])
                 src=result.convert("RGBA")
                 mask=Image.new("L",src.size);mask.paste(255,(16,16,48,48))
                 edited=engine.render("a",reference=src,mask=mask,seed=1,strength=1.,size=(64,64),steps=2,sprite=False)

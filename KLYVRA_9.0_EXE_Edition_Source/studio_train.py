@@ -3,7 +3,7 @@ import gc,json,math
 from pathlib import Path
 from uuid import uuid4
 from studio_assets import atomic_json,digest,stamp
-from lora_dataset import RIGHTS,within
+from lora_dataset import RIGHTS,within,dataset_canvas
 from local_engine import GenerationCancelled,open_image
 
 STYLE_TRIGGER='klyvra_cel_rpg'
@@ -14,7 +14,8 @@ def checked_dataset(folder):
     folder=Path(folder).resolve()
     audit=json.loads((folder/'dataset_audit.json').read_text(encoding='utf-8'))
     resolution=audit['resolution']
-    if resolution not in (512,768,1024):raise ValueError('Invalid SDXL dataset resolution')
+    canvas=dataset_canvas(resolution,audit.get('canvas_mode','square'))
+    if audit.get('canvas',list(canvas))!=list(canvas):raise ValueError('Invalid SDXL dataset canvas')
     result={};seen=set();prepared_seen=set();groups={};lineages={};originals={}
     for split in ('train','validation'):
         rows=[json.loads(x) for x in (folder/split/'metadata.jsonl').read_text(encoding='utf-8').splitlines() if x.strip()]
@@ -32,7 +33,7 @@ def checked_dataset(folder):
             caption=row['text']
             if not caption.strip() or hashlib.sha256(caption.encode()).hexdigest()!=e['caption_sha256']:raise ValueError('Caption modified')
             path=within(folder/split,name)
-            if digest(path)!=e['prepared_sha256'] or open_image(path).size!=(resolution,resolution):raise ValueError('Image modified or incorrect dimensions')
+            if digest(path)!=e['prepared_sha256'] or open_image(path).size!=canvas:raise ValueError('Image modified or incorrect dimensions')
             if e['prepared_sha256'] in prepared_seen:raise ValueError('Duplicate prepared image')
             prepared_seen.add(e['prepared_sha256'])
             provenance=e.get('review',{}).get('provenance')
@@ -111,7 +112,7 @@ def fit_lora(torch,unet,scheduler,train,validation,*,device,rank=8,steps=200,see
 def encode_records(torch,pipe,rows,resolution,device,status,stop):
     """Freeze encoders and cache conditioning on CPU so they leave VRAM before training."""
     import numpy as np
-    result={}
+    result={};dimensions={}
     generator=torch.Generator(device=device).manual_seed(42)
     def flush():
         gc.collect()
@@ -119,11 +120,13 @@ def encode_records(torch,pipe,rows,resolution,device,status,stop):
     try:
         pipe.vae.requires_grad_(False).eval().to(device,dtype=torch.float32)
         for name,items in rows.items():
-            result[name]=[]
+            result[name]=[];dimensions[name]=[]
             for n,(path,caption) in enumerate(items):
                 if stop():raise GenerationCancelled('Підготовку навчання зупинено.')
                 status(f'VAE {name}: {n+1}/{len(items)}')
-                pixels=np.asarray(open_image(path,'RGB'),dtype=np.float32)/127.5-1
+                image=open_image(path,'RGB')
+                dimensions[name].append((image.height,image.width))
+                pixels=np.asarray(image,dtype=np.float32)/127.5-1
                 tensor=torch.from_numpy(pixels.copy()).permute(2,0,1).unsqueeze(0).to(device)
                 with torch.no_grad():
                     latent=pipe.vae.encode(tensor).latent_dist.sample(generator=generator)*pipe.vae.config.scaling_factor
@@ -138,7 +141,8 @@ def encode_records(torch,pipe,rows,resolution,device,status,stop):
                 status(f'Text {name}: {n+1}/{len(items)}')
                 with torch.no_grad():
                     text,_,pool,_=pipe.encode_prompt(prompt=caption,device=device,num_images_per_prompt=1,do_classifier_free_guidance=False)
-                time_ids=torch.tensor([[resolution,resolution,0,0,resolution,resolution]],dtype=text.dtype)
+                h,w=dimensions[name][n]
+                time_ids=torch.tensor([[h,w,0,0,h,w]],dtype=text.dtype)
                 result[name][n]=(result[name][n],text.cpu().half(),pool.cpu().half(),time_ids)
                 del text,pool
     finally:
@@ -165,7 +169,8 @@ def train_pilot(dataset,root,status=lambda _:None,stop=lambda:False,*,steps=200,
     out=root/('training-'+uuid4().hex);out.mkdir()
     report={'kind':'sdxl_lora_pilot','created':stamp(),'status':'running','art_approved':False,
             'dataset_audit_sha256':digest(Path(dataset)/'dataset_audit.json'),'model':'stabilityai/stable-diffusion-xl-base-1.0',
-            'style_trigger':STYLE_TRIGGER,'resolution':resolution}
+            'style_trigger':STYLE_TRIGGER,'resolution':resolution,
+            'canvas':list(open_image(rows['train'][0][0]).size)}
     atomic_json(out/'report.json',report)
     pipe=None;records=None
     try:

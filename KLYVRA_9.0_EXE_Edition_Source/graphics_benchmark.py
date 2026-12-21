@@ -106,7 +106,7 @@ def run_manifest(manifest_path, output, factory=LocalEngine, status=print, *, ma
         if name in seen: raise ValueError("Duplicate case")
         seen.add(name)
         options = dict(case.get("options",{}))
-        if not set(options)<=set(ASSET_KEYS+("strength","size","steps","sprite","preserve_alpha","guidance_scale","single_character","negative_detail","framing_retry","view","pose")):
+        if not set(options)<=set(ASSET_KEYS+("strength","size","steps","sprite","preserve_alpha","guidance_scale","single_character","negative_detail","framing_retry","view","pose","draft")):
             raise ValueError("Unsupported generation option")
         for key in ASSET_KEYS:
             if key in options:
