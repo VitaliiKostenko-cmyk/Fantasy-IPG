@@ -1,4 +1,4 @@
-# KLYVRA 10.7 — integrated SDXL graphics
+# KLYVRA 10.8 — integrated SDXL graphics
 
 The full tested graphics implementation from klyvra-graphics-sdxl is integrated into the
 Studio. Default family SDXL. The dialog generates up to two single-character candidates.
@@ -44,3 +44,12 @@ implied by the contract tests.
 
 `Експортуй шар одягу ID` exports a reviewed opaque-pixel overlay, base,
 selection, preview and hash manifest; exact alpha composite is verified.
+
+10.8: raw opaque edge-contrast evidence survives all matte stages, including
+nonuniform gradients. Long outer alpha bands and smaller secondary components
+reject likely panels and inset portraits; the runtime and pretrained benchmark
+share the same quality flags. User-facing generation retries composition with
+targeted negative prompts, not silent cropping. Local vision review is advisory
+and checks requested pose, visible limb count/joints, hands/feet and face visibility.
+LoRA review and readiness recheck technical gates and source evidence; rejected
+or newly invalid candidates cannot enter the dataset even after art approval.

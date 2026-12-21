@@ -1,0 +1,144 @@
+{
+  "run_id": 50702286395,
+  "commit": "27841bfceedf0c9ee90d67464f12cb66b129dc78",
+  "artifact_id": 17397670131,
+  "candidates": [
+    {
+      "case": "original_dark_elf",
+      "seed": 137,
+      "generation_seconds": 193.766,
+      "raw_sha256": "307d91e03cb40217e5ebde6382488952eba63f7b1a6024726a54df0a8be1630d",
+      "matte_sha256": "9eaa2679e0cbfd6b4275fe2c59068743b32aa9a9f905d09b64b1954be4bf1016",
+      "original_gate": {
+        "status": "rejected",
+        "reasons": [
+          "foreground_touches_border",
+          "clipped_or_no_margin"
+        ],
+        "large_components": 1,
+        "foreground_fraction": 0.3885,
+        "approved_for_training": false,
+        "approved_for_game": false
+      },
+      "raw_edge_evidence_v3": {
+        "bottom": {
+          "uniform_fraction": 0.9406,
+          "contrast_run_fraction": 0.0437
+        }
+      },
+      "new_technical_qc": {
+        "passed": false,
+        "issues": [
+          "clipped_or_no_margin"
+        ],
+        "size": [
+          640,
+          960
+        ],
+        "transparent_fraction": 0.6118,
+        "foreground_fraction": 0.3882,
+        "low_alpha_fraction": 0.0,
+        "visible_border_fraction": 0.0147,
+        "fragment_fraction": 0.0,
+        "frame_contact": true,
+        "margins": {
+          "left": 0.125,
+          "top": 0.0,
+          "right": 0.1219,
+          "bottom": 0.0
+        },
+        "bbox": [
+          80,
+          0,
+          562,
+          960
+        ],
+        "secondary_foreground_regions": [],
+        "panel_bands": [],
+        "major_regions": 1,
+        "requires_human_review": true,
+        "anatomy_verified": false,
+        "style_verified": false
+      },
+      "visual_observations": [
+        "No detached inset portrait in this attempt; outlines and cel-style colors stronger.",
+        "Top and bottom touch canvas; ankles overlap and toes/boots are malformed.",
+        "Face and purple/gold outfit are readable but requested hair, crimson eyes, jacket and footwear still differ."
+      ],
+      "decision": "rejected",
+      "approved_for_training": false,
+      "approved_for_game": false
+    },
+    {
+      "case": "original_sage_independent",
+      "seed": 83,
+      "generation_seconds": 155.78,
+      "raw_sha256": "2e270b538b680fcdebf8e7d6f0972204baaa1249f84d16a1141f9a65a835d51c",
+      "matte_sha256": "4713c6dae8ce67a9ad00ee1fe8434611bc0e492cf970f7091c0c8de5ad3e9d97",
+      "original_gate": {
+        "status": "rejected",
+        "reasons": [
+          "foreground_touches_border",
+          "clipped_or_no_margin"
+        ],
+        "large_components": 1,
+        "foreground_fraction": 0.776,
+        "approved_for_training": false,
+        "approved_for_game": false
+      },
+      "raw_edge_evidence_v3": {
+        "bottom": {
+          "uniform_fraction": 0.9328,
+          "contrast_run_fraction": 0.0672
+        }
+      },
+      "new_technical_qc": {
+        "passed": false,
+        "issues": [
+          "clipped_or_no_margin",
+          "possible_background_panels"
+        ],
+        "size": [
+          640,
+          960
+        ],
+        "transparent_fraction": 0.228,
+        "foreground_fraction": 0.772,
+        "low_alpha_fraction": 0.0,
+        "visible_border_fraction": 0.0135,
+        "fragment_fraction": 0.0011,
+        "frame_contact": true,
+        "margins": {
+          "left": 0.0484,
+          "top": 0.0042,
+          "right": 0.0266,
+          "bottom": 0.0
+        },
+        "bbox": [
+          31,
+          4,
+          623,
+          960
+        ],
+        "secondary_foreground_regions": [],
+        "panel_bands": [
+          "left",
+          "right"
+        ],
+        "major_regions": 1,
+        "requires_human_review": true,
+        "anatomy_verified": false,
+        "style_verified": false
+      },
+      "visual_observations": [
+        "Auburn curls, teal clothing and warm ink colors are legible.",
+        "Large green rectangular panels remain in the foreground matte.",
+        "Foot touches bottom edge; requested side profile and alert pose not achieved. Hands and footwear need review."
+      ],
+      "decision": "rejected",
+      "approved_for_training": false,
+      "approved_for_game": false
+    }
+  ],
+  "note": "Real pretrained CPU SDXL images reviewed from successful retry. Both rejected. Neither image was added to the LoRA dataset."
+}

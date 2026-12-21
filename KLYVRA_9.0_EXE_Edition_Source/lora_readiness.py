@@ -10,6 +10,8 @@ import json
 from pathlib import Path
 from lora_dataset import RIGHTS, plan_dataset, within
 from PIL import Image
+from studio_sprite_qc import inspect_sprite
+from sprite_matte import looks_like_filled_panel
 
 
 def sha(path):
@@ -47,6 +49,9 @@ def readiness(records, root):
             with Image.open(image) as im:
                 if list(im.size)!=record.get("size") or min(im.size)<128:
                     raise ValueError("Prepared image dimensions mismatch")
+                qc=inspect_sprite(im)
+                if not qc["passed"] or looks_like_filled_panel(im.convert("RGBA").getchannel("A")):
+                    raise ValueError("Prepared sprite fails current technical QC: "+", ".join(qc["issues"]))
             caption=caption_path.read_text(encoding="utf-8").strip()
             if not caption:
                 raise ValueError("Caption empty")

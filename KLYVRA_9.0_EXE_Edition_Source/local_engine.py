@@ -39,9 +39,11 @@ SPRITE_NEGATIVE = ("photorealism, 3d render, painterly brush texture, heavy airb
 
 STYLE_ANCHOR = "clean dark ink, flat colors, two-tone cel shading, hand-drawn 2D RPG"
 
-SINGLE_CHARACTER = "one character only, zoomed out full body, centered, empty margins above and below, plain solid background"
-FRAMING_RETRY = "one character only, distant full-body view, generous blank space above head and below boots, plain solid background"
-SINGLE_NEGATIVE = "cropped head, cropped feet, close-up, oversized figure, picture frame, decorative border, tarot card, multiple views, multiple characters, duplicate figure, scenery"
+SINGLE_CHARACTER = "one character only, zoomed out full body, blank margins, plain solid background"
+FRAMING_RETRY = "one character only, distant full-body view, blank margins, plain solid background"
+SINGLE_NEGATIVE = "cropped head, cropped feet, inset portrait, background panels, character sheet, multiple views, picture frame, decorative border, multiple characters, scenery"
+ANATOMY_NEGATIVE = "extra limbs, malformed hands, extra fingers, twisted joints, overlapping feet"
+ART_NEGATIVE_CORE = "3d render, photorealism, painterly texture, noisy outlines, text, watermark"
 
 
 def art_prompt(prompt, sprite=True):
@@ -71,6 +73,33 @@ def fit_prompt(tokenizer, primary, secondary=""):
     return ""
 
 
+def fit_subject_prompt(tokenizer, prefix, subject, suffix="", *, tail_priority=False):
+    """Pack whole comma-separated subject clauses into the actual CLIP budget.
+
+    Encoder 1 prioritizes the beginning. Encoder 2 can retain the identity
+    clause and prioritize later costume/footwear details. Never split a selected
+    clause merely to use the last few tokens; single long free-text clauses fall
+    back to the normal bounded prefix. The two encoder texts retain source order.
+    """
+    if tokenizer is None:
+        return fit_prompt(None, ", ".join(x for x in (prefix,subject) if x), suffix)
+    clauses=[x.strip() for x in subject.split(",") if x.strip()]
+    if len(clauses)<2:
+        return fit_prompt(tokenizer, ", ".join(x for x in (prefix,subject) if x), suffix)
+    limit=tokenizer.model_max_length-tokenizer.num_special_tokens_to_add(pair=False)
+    def assemble(selected):
+        return ", ".join([prefix]+[clauses[i] for i in sorted(selected)])
+    def fits(value):
+        return len(tokenizer.encode(value,add_special_tokens=False))<=limit
+    if not fits(assemble({0})):
+        return fit_prompt(tokenizer, prefix+", "+subject, suffix)
+    selected={0}
+    order=range(len(clauses)-1,0,-1) if tail_priority else range(1,len(clauses))
+    for i in order:
+        if fits(assemble(selected|{i})):selected.add(i)
+    return fit_prompt(tokenizer,assemble(selected),suffix)
+
+
 def bounded_prompts(pipe, prompt, sprite, single_character=False, negative_detail="", framing_retry=False, *, view=None, pose=None):
     tok = getattr(pipe,"tokenizer",None)
     tok2 = getattr(pipe,"tokenizer_2",None)
@@ -79,7 +108,9 @@ def bounded_prompts(pipe, prompt, sprite, single_character=False, negative_detai
     if negative_detail:
         neg = negative_detail + ", " + neg
     if single_character:
-        neg = SINGLE_NEGATIVE + ", " + neg
+        # Distinct dual-encoder priorities: don't let a long negative retry
+        # suppress anatomy or art constraints from both 75-token budgets.
+        neg = ", ".join(x for x in (SINGLE_NEGATIVE, ANATOMY_NEGATIVE, negative_detail, ART_NEGATIVE_CORE, "blurry, low quality") if x)
     structured = direction_text(view, pose)
     # Keep view/pose and opaque adult costume ahead of long descriptions. Leave
     # portrait/edit/legacy non-single generation semantics unchanged.
@@ -87,10 +118,10 @@ def bounded_prompts(pipe, prompt, sprite, single_character=False, negative_detai
     style = STYLE
     if single_character and sprite:
         style = ", ".join(x for x in (STYLE_CORE, STYLE_DETAIL, FACE_DETAIL if view != "back" else "") if x)
-        primary = framing + direction + CLOTHING + ", " + prompt
+        primary = framing + direction + CLOTHING
     else:
         primary = framing + prompt
-    args = {"prompt":fit_prompt(tok,primary,style if sprite else ""),
+    args = {"prompt":fit_subject_prompt(tok,primary,prompt,style) if single_character and sprite else fit_prompt(tok,primary,style if sprite else ""),
             "negative_prompt":fit_prompt(tok,neg)}
     if tok2 is not None:
         # Subject priority in encoder 1, style priority in encoder 2.
@@ -108,11 +139,13 @@ def bounded_prompts(pipe, prompt, sprite, single_character=False, negative_detai
             if structured:
                 # For an explicit directed shot, reserve artist cues even for long
                 # descriptions. Encoder 1 still gives subject details priority.
-                anchor += ", flat colors, adult proportions, " + ("clear face" if view != "back" else "coherent hair")
-            args["prompt_2"] = fit_prompt(tok2,anchor + ", " + prompt, details)
+                anchor += ", plain solid background, flat colors, adult proportions, " + ("clear face" if view != "back" else "coherent hair")
+            args["prompt_2"] = fit_subject_prompt(tok2,anchor,prompt,details,tail_priority=True)
         else:
             args["prompt_2"] = fit_prompt(tok2,STYLE,prompt) if sprite else fit_prompt(tok2,framing+prompt)
         negative_style = (SINGLE_NEGATIVE+", " if single_character else "") + (negative_detail+", " if negative_detail else "") + SPRITE_NEGATIVE
+        if single_character and sprite:
+            negative_style = ", ".join(x for x in (SINGLE_NEGATIVE, ART_NEGATIVE_CORE, negative_detail, ANATOMY_NEGATIVE) if x)
         args["negative_prompt_2"] = fit_prompt(tok2,negative_style,NEGATIVE) if sprite else fit_prompt(tok2,neg)
     return args
 
@@ -273,6 +306,9 @@ def qc_retry_negative(issues):
       "alpha_haze":"mist, fog, glowing aura, blurry outline",
       "visible_border":"cropped composition, foreground touching frame",
       "fragmented_foreground":"floating particles, scattered debris, detached costume details",
+      "possible_background_panels":"background panels, striped backdrop, rectangular background",
+      "possible_inset_or_extra_subject":"inset portrait, character sheet, detached head, second subject",
+      "raw_frame_contact":"cropped head, cropped boots, figure touching frame",
     }
     return ", ".join(dict.fromkeys(hints[k] for k in issues if k in hints))[:500]
 
@@ -777,10 +813,16 @@ class LocalEngine:
         """
         from sprite_matte import matte_plain_background, looks_like_filled_panel
         from studio_sprite_qc import inspect_sprite
+        from sprite_composition import raw_edge_evidence
+        raw_edges=raw_edge_evidence(image)
         def inspect(im):
             report=inspect_sprite(im)
             if looks_like_filled_panel(im.getchannel("A")):
                 report["issues"].append("possible_framed_scene")
+                report["passed"]=False
+            report["raw_edge_evidence"]=raw_edges
+            if raw_edges and "raw_frame_contact" not in report["issues"]:
+                report["issues"].append("raw_frame_contact")
                 report["passed"]=False
             return report
         source=image.convert("RGBA")
@@ -792,11 +834,14 @@ class LocalEngine:
             best,_=matte_plain_background(source)
             method="border_connected_color";report=inspect(best)
             if report["passed"]:return best,method,report,errors
-            if report.get("frame_contact"):
+            if report.get("frame_contact") or raw_edges:
                 errors.append("Foreground reaches original canvas boundary; regenerate, not rescale or erase the edge.")
                 return best,method,report,errors
         except ValueError as exc:
             errors.append("border_connected_color: "+str(exc))
+        if raw_edges:
+            errors.append("Raw frame has edge-contrast evidence; segmentation cannot establish a complete figure. Regenerate.")
+            return best,method,report,errors
         try:
             from rembg import remove,new_session
             if self._matte_session is None:
@@ -879,7 +924,7 @@ class LocalEngine:
                 # A different seed alone cannot fix recurring framing/background failures.
                 feedback=qc_retry_negative(qc["issues"])
                 framing_retry=bool(reference is None and control is None and
-                    set(qc["issues"]) & {"clipped_or_no_margin","visible_border"})
+                    set(qc["issues"]) & {"clipped_or_no_margin","visible_border","raw_frame_contact","possible_background_panels","possible_inset_or_extra_subject"})
                 if idx+1<candidates and framing_retry:status("Повторюю з віддаленим повнофігурним кадром і запасом простору.")
                 if idx+1<candidates and feedback:status("Коригую негативний опис для наступного кандидата.")
                 status("Кандидат відхилено: "+", ".join(qc["issues"]))

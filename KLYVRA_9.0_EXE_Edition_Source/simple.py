@@ -51,11 +51,11 @@ class SimpleApp:
         self.refs=[];self.busy=False;self.q=queue.Queue();self.stop=threading.Event()
         self.previews=[];self.current=None;self.active_prompt=None;self.phase='Готово';self.started=0
         bg='#14201b'; panel='#24352c'; ink='#e9eee5'; muted='#a3b5a7'; accent='#b7d39c'
-        win.title('KLYVRA • Local Studio 10.7'); win.geometry('960x760'); win.minsize(480,480);win.configure(bg=bg)
+        win.title('KLYVRA • Local Studio 10.8'); win.geometry('960x760'); win.minsize(480,480);win.configure(bg=bg)
         win.protocol('WM_DELETE_WINDOW',self.close)
         header=tk.Frame(win,bg=bg);header.pack(fill='x',padx=26,pady=(18,8))
         tk.Label(header,text='✦  K L Y V R A',bg=bg,fg=accent,font=('Segoe UI',16,'bold')).pack(side='left')
-        tk.Label(header,text='LOCAL / 10.7',bg=bg,fg=muted,font=('Segoe UI',10)).pack(side='right')
+        tk.Label(header,text='LOCAL / 10.8',bg=bg,fg=muted,font=('Segoe UI',10)).pack(side='right')
         footer=tk.Frame(win,bg=bg);footer.pack(side='bottom',fill='x',padx=26,pady=(8,18))
         self.status=tk.Label(footer,text='Готово • напишіть «Допомога»',bg=bg,fg=muted,font=('Segoe UI',10),wraplength=720)
         self.status.pack(fill='x',pady=(0,6))
@@ -192,7 +192,9 @@ class SimpleApp:
         images=[path]
         ref=row.get('conditioning',{}).get('identity')
         if ref and Path(ref).is_file():images.append(Path(ref))
-        result=vision(images,'Review this original adult fantasy RPG sprite: anatomy, hands, feet, face, eyes, hair, costume, contour, transparency and cel-shaded style. Compare to reference if supplied. Report concrete defects and uncertainty in Ukrainian. Return JSON with observations and recommended changes; do not approve.')
+        direction=row.get('conditioning',{})
+        requested='Requested view: '+str(direction.get('view') or 'unspecified')+'; pose: '+str(direction.get('pose') or 'unspecified')+'. '
+        result=vision(images,requested+'Review this original clothed adult fantasy RPG sprite. Check head and both feet inside the frame; one subject, no inset portrait or background panels; limb count, joints, hands and fingers, stable footwear, face (not visible for rear view), hair, costume, outlines and cel shading. Compare to authorized reference if supplied. Report concrete visible defects, locations, approximate repair regions and uncertainty in Ukrainian. Mark obscured details not assessable, never infer hidden anatomy. Return JSON; advisory only, do not approve.')
         self.library.store_vision(row['id'],result,row['sha256'])
         return result
     def refine_local(self,selector,prompt,status,*,mask=None,region=None):

@@ -1,5 +1,5 @@
 """Original clothed RPG character direction; structured text, not an identity model."""
-ART_REVISION = "cel_rpg_2026_12_v2"
+ART_REVISION = "cel_rpg_2026_12_v3"
 VIEWS = {
     "front": "front view, facing viewer",
     "threequarter": "three-quarter view",
@@ -7,8 +7,8 @@ VIEWS = {
     "back": "rear view, facing away",
 }
 POSES = {
-    "neutral": "relaxed standing, feet apart",
-    "alert": "balanced ready stance",
+    "neutral": "relaxed standing, separated feet",
+    "alert": "balanced ready stance, stable footing",
     "seated": "seated, both feet visible",
 }
 VIEW_UA = {"спереду":"front", "три-чверті":"threequarter", "збоку":"side", "ззаду":"back"}
@@ -36,6 +36,9 @@ def art_checklist(view=None, pose=None):
         "contours_and_cel_shading": None,
         "adult_proportions_and_joints": None,
         "hands_and_footwear": None,
+        "limb_count_and_joint_alignment": None,
+        "complete_head_and_feet_in_frame": None,
+        "single_subject_no_inset_or_panel": None,
         "face_readability": None if view != "back" else "not_visible",
         "hair_and_costume": None,
         "requested_view_and_pose": None,

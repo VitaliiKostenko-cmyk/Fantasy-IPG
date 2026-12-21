@@ -16,6 +16,7 @@ from reference_metrics import compare_reference
 from sprite_matte import save_candidate
 from studio_sprite_qc import inspect_sprite as studio_inspect_sprite
 from sprite_layout import save_layout
+from sprite_composition import raw_edge_evidence
 
 ASSET_KEYS = ("reference", "mask", "control", "identity")
 
@@ -180,6 +181,9 @@ def run_manifest(manifest_path, output, factory=LocalEngine, status=print, *, ma
                         row["image"]=name
                         row["image_sha256"]=hashlib.sha256((folder/name).read_bytes()).hexdigest()
                         if matte:
+                            raw_edges=raw_edge_evidence(im) if opts.get("single_character") else {}
+                            if opts.get("single_character"):
+                                row["raw_edge_evidence"]=raw_edges
                             try:
                                 matte_name=Path(name).stem+"_matte.png"
                                 row["matte"]=save_candidate(folder/name,folder/matte_name)
@@ -188,6 +192,10 @@ def run_manifest(manifest_path, output, factory=LocalEngine, status=print, *, ma
                                     with Image.open(folder/matte_name) as candidate:
                                         row["quality_gate"]=candidate_gate(candidate)
                                         row["studio_qc"]=studio_inspect_sprite(candidate)
+                                        row["studio_qc"]["raw_edge_evidence"]=raw_edges
+                                        if raw_edges:
+                                            row["studio_qc"]["issues"].append("raw_frame_contact")
+                                            row["studio_qc"]["passed"]=False
                                         if not row["studio_qc"]["passed"]:
                                             row["quality_gate"]["status"]="rejected"
                                             row["quality_gate"]["reasons"]=list(dict.fromkeys(
@@ -197,7 +205,7 @@ def run_manifest(manifest_path, output, factory=LocalEngine, status=print, *, ma
                             except (ValueError,OSError) as exc:
                                 row["matte_error"]=str(exc)
                                 if opts.get("single_character"):
-                                    row["quality_gate"]={"status":"rejected","reasons":["matte_failed"],
+                                    row["quality_gate"]={"status":"rejected","reasons":["matte_failed"]+(["raw_frame_contact"] if raw_edges else []),
                                                          "approved_for_training":False,"approved_for_game":False}
                             if layout and "matte" in row and row.get("quality_gate", {}).get("status") != "rejected":
                                 try:

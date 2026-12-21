@@ -8,6 +8,7 @@ from lora_dataset import RIGHTS,prepare
 from lora_readiness import readiness
 from studio_sprite_qc import inspect_sprite
 from sprite_matte import looks_like_filled_panel
+from sprite_composition import raw_edge_evidence
 
 class TrainingStudio:
     def __init__(self,root,reference_root=None):
@@ -76,6 +77,8 @@ class TrainingStudio:
         raw=path.with_suffix('.raw.png')
         if not raw.is_file() or digest(raw)!=report.get('source_sha256'):
             raise ValueError('Відсутній або змінений вихідний кадр генерації.')
+        if raw_edge_evidence(open_image(raw)):
+            raise ValueError('Вихідний кадр має ознаки обрізання; до навчання не допускається.')
         provenance={'candidate_id':row['id'],'candidate_sha256':row['sha256'],
                     'raw_sha256':report['source_sha256'],'report_sha256':row['report_sha256'],
                     'model':generation.get('model'),'seed':generation.get('seed'),
@@ -95,6 +98,10 @@ class TrainingStudio:
         for name,sha in (('file','prepared_sha256'),('caption_file','caption_sha256')):
             p=(self.root/row[name]).resolve()
             if p.parent!=self.root or not p.is_file() or digest(p)!=row[sha]:raise ValueError('Роботу або опис змінено після додавання.')
+        im=open_image(self.root/row['file'])
+        qc=inspect_sprite(im)
+        if not qc['passed'] or looks_like_filled_panel(im.getchannel('A')):
+            raise ValueError('Спрайт не пройшов актуальний технічний контроль.')
         row.update(rights=rights,rights_confirmed=True,permission_note=note.strip()[:2000],
                    approved_for_training=True,reviewer='Локальний користувач: явне затвердження художньої якості та прав',reviewed_at=stamp())
         self.save(rows);return row

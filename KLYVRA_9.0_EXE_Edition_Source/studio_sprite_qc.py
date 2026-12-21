@@ -1,6 +1,7 @@
 """Technical QC for single-character RGBA sprites; not an anatomy classifier."""
 from collections import deque
 from PIL import Image, ImageStat
+from sprite_composition import alpha_panel_evidence
 
 def inspect_sprite(image):
     im = image.convert('RGBA')
@@ -40,27 +41,42 @@ def inspect_sprite(image):
     sw, sh = small.size
     pixels = bytearray(small.tobytes())
     areas = []
+    components = []
     for i in range(len(pixels)):
         if not pixels[i]: continue
         pixels[i] = 0
         q = deque([i]); area = 0
+        x0=x1=i%sw; y0=y1=i//sw
         while q:
             p = q.popleft(); area += 1
             x, y = p % sw, p // sw
+            x0=min(x0,x); x1=max(x1,x); y0=min(y0,y); y1=max(y1,y)
             for j in (p-1 if x else -1, p+1 if x+1<sw else -1,
                       p-sw if y else -1, p+sw if y+1<sh else -1):
                 if j >= 0 and pixels[j]:
                     pixels[j] = 0; q.append(j)
         areas.append(area)
+        components.append((area,x0,y0,x1+1,y1+1))
     areas.sort(reverse=True)
     if len(areas)>1 and areas[1] >= max(16, areas[0]*.18):
         issues.append('multiple_large_regions')
+    # Smaller inset portraits can be substantial without reaching the old
+    # 18%-of-main-component test. Require explanatory size and extent.
+    components.sort(reverse=True)
+    secondary=[]
+    for area,x,y,X,Y in components[1:]:
+        if area>=max(24,areas[0]*.045) and (X-x)/sw>=.13 and (Y-y)/sh>=.10:
+            secondary.append({'area_fraction':round(area/max(1,sum(areas)),4),
+                              'box':[round(x/sw,3),round(y/sh,3),round(X/sw,3),round(Y/sh,3)]})
+    if secondary:issues.append('possible_inset_or_extra_subject')
+    panels=alpha_panel_evidence(alpha)
+    if panels:issues.append('possible_background_panels')
     fragments=sum(areas[1:])/max(1,sum(areas))
     if len(areas)>=8 and fragments>.04:issues.append('fragmented_foreground')
     return {'passed': not issues, 'issues': issues, 'size': [w,h],
             'transparent_fraction': round(clear,4), 'foreground_fraction': round(coverage,4),
             'low_alpha_fraction':round(soft,4),'visible_border_fraction':round(border_visible,4),
             'fragment_fraction':round(fragments,4),'frame_contact':frame_contact,'margins':margins,
-            'bbox': list(box) if box else None, 'major_regions': sum(x>=max(16,areas[0]*.18) for x in areas),
+            'bbox': list(box) if box else None, 'secondary_foreground_regions':secondary, 'panel_bands':panels, 'major_regions': sum(x>=max(16,areas[0]*.18) for x in areas),
             'requires_human_review': True,
             'anatomy_verified': False, 'style_verified': False}

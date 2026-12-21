@@ -64,3 +64,28 @@ Wardrobe variants use an approved dressed base and approved aligned local
 masked edit. The exported transparent patch contains only the changed opaque
 pixels, with a source-bound selection and exact recomposition check. It does
 not synthesize concealed anatomy or independently recover occluded clothes.
+
+## 10.8 — reject sheet layouts and preserve raw frame evidence
+
+Revision cel_rpg_2026_12_v3 explicitly rejects inset portraits, character sheets,
+rectangular background panels, and anatomical defects. Dual negative prompts
+prioritize anatomy and visual style independently inside the tokenizer limits.
+The structured SDXL positive prompts both prioritize an isolated full-body
+sprite and plain background. A rejected composition triggers targeted retry
+without changing a constrained reference/mask/control canvas. This is conditioning,
+not a trained style weight. A visual review is still mandatory.
+
+The matte gate records long contrasting runs along otherwise uniform individual
+raw frame edges, including gradient backgrounds. It cannot silently turn that
+evidence into a pass via segmentation. The alpha QC detects substantial smaller
+secondary regions and long wide outer rectangular bands. These are conservative
+heuristics (not semantic person count, anatomy recognition or exact segmentation).
+A clean result still needs human review of form, clothing, face and pose.
+
+The completed 10.7 trial (run 50702286395) still clipped both candidates, and its
+actual CLIP prompt audit showed both encoders lost final costume/footwear clauses.
+The v3 packer now keeps whole comma-separated clauses: encoder 1 prioritizes
+appearance from the beginning, encoder 2 retains the opening identity clause
+and prioritizes later costume details. This does not guarantee visual compliance.
+The trial retains seed 137 for the elf and uses a fresh independent herbalist
+seed 193 to avoid repeating the same problematic latent composition.

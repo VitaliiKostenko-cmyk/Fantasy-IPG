@@ -1,0 +1,107 @@
+{
+  "run_id": 50700214786,
+  "commit": "44a67f4cf5c621193f17f6fed4c1ad9f7ceee818",
+  "artifact_id": 17397241248,
+  "candidates": [
+    {
+      "case": "original_dark_elf",
+      "seed": 137,
+      "raw_sha256": "7788bc95694b8d1ae6714bcdb9e4e0736e3a1006007a55c1b84f12b301dc34ca",
+      "generation_seconds": 604.491,
+      "original_gate": {
+        "status": "rejected",
+        "reasons": [
+          "matte_failed"
+        ],
+        "approved_for_training": false,
+        "approved_for_game": false
+      },
+      "raw_edge_evidence_v3": {
+        "bottom": {
+          "uniform_fraction": 0.9516,
+          "contrast_run_fraction": 0.0484
+        }
+      },
+      "visual_observations": [
+        "Long braid, purple and gold flat areas, expressive face.",
+        "Extra detached inset portrait in upper-right; background not uniform; top and bottom composition too tight.",
+        "Pose and costume differ from authorized reference; feet cross and one shoe is cropped."
+      ],
+      "decision": "rejected",
+      "approved_for_training": false,
+      "approved_for_game": false,
+      "matte_error": "Background edge is not sufficiently uniform; use a mask or segmentation"
+    },
+    {
+      "case": "original_sage_independent",
+      "seed": 83,
+      "raw_sha256": "b51384f064961f1ebe8e4c6e4bff74abd82ca01db844dfa36d700f30ae6c458a",
+      "generation_seconds": 550.319,
+      "original_gate": {
+        "status": "rejected",
+        "reasons": [
+          "foreground_touches_border",
+          "clipped_or_no_margin"
+        ],
+        "large_components": 1,
+        "foreground_fraction": 0.7653,
+        "approved_for_training": false,
+        "approved_for_game": false
+      },
+      "raw_edge_evidence_v3": {
+        "bottom": {
+          "uniform_fraction": 0.9359,
+          "contrast_run_fraction": 0.0641
+        }
+      },
+      "visual_observations": [
+        "Clean auburn hair and teal/tan opaque costume; readable contour.",
+        "Large rectangular background panels survive border-connected matting.",
+        "Bottom of shoe touches frame; requested eye color and hand positioning differ."
+      ],
+      "decision": "rejected",
+      "approved_for_training": false,
+      "approved_for_game": false,
+      "matte_sha256": "edb2a7e25b7d7a03d9bb453d9926b7abdce0c16615e1e9921385dc4f41679cb7",
+      "new_technical_qc": {
+        "passed": false,
+        "issues": [
+          "clipped_or_no_margin",
+          "possible_background_panels"
+        ],
+        "size": [
+          640,
+          960
+        ],
+        "transparent_fraction": 0.2371,
+        "foreground_fraction": 0.7629,
+        "low_alpha_fraction": 0.0,
+        "visible_border_fraction": 0.0128,
+        "fragment_fraction": 0.0008,
+        "frame_contact": true,
+        "margins": {
+          "left": 0.0484,
+          "top": 0.0052,
+          "right": 0.0266,
+          "bottom": 0.0
+        },
+        "bbox": [
+          31,
+          5,
+          623,
+          960
+        ],
+        "secondary_foreground_regions": [],
+        "panel_bands": [
+          "left",
+          "right"
+        ],
+        "major_regions": 1,
+        "requires_human_review": true,
+        "anatomy_verified": false,
+        "style_verified": false
+      }
+    }
+  ],
+  "note": "Actual generated candidates visually reviewed; no rejected image or third-party screenshot added to the dataset."
+}

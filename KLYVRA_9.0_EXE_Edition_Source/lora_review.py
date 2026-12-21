@@ -7,6 +7,8 @@ from lora_dataset import RIGHTS, within
 from local_engine import STYLE_ID, open_image
 from sprite_quality import review, RUBRIC, inspect_sprite
 from sprite_matte import significant_components, looks_like_filled_panel
+from studio_sprite_qc import inspect_sprite as studio_inspect_sprite
+from sprite_composition import raw_edge_evidence
 
 ART_DIMENSIONS = ("line_clarity", "cel_shading", "face", "hair", "proportions",
                   "pose", "outfit", "originality", "layer_readiness")
@@ -32,6 +34,16 @@ def training_candidate(root, row):
         raise ValueError("Image changed since generation")
     if row.get("matte_error") or row.get("layout_error"):
         raise ValueError("Requested sprite postprocessing failed")
+    # A human art approval cannot silently override a failed technical gate.
+    gate=row.get("quality_gate")
+    strict=row.get("requested_options",{}).get("single_character") is True
+    if gate is not None and gate.get("status")!="needs_review":
+        raise ValueError("Technical quality gate rejected candidate")
+    if strict:
+        if not gate or row.get("studio_qc",{}).get("passed") is not True:
+            raise ValueError("Missing passing technical single-character quality gate")
+        if raw_edge_evidence(open_image(raw)):
+            raise ValueError("Raw frame evidence blocks training")
     requested=row.get("requested_postprocess",{})
     source,name,sha=raw,row["image"],raw_sha
     for stage in ("matte","layout"):
@@ -50,7 +62,8 @@ def training_candidate(root, row):
         if report.get("candidate_sha256")!=sha:
             raise ValueError("Sprite derivative changed: "+stage)
         im=open_image(source)
-        if inspect_sprite(im)["warnings"] or significant_components(im.getchannel("A"))!=1 or looks_like_filled_panel(im.getchannel("A")):
+        if (inspect_sprite(im)["warnings"] or significant_components(im.getchannel("A"))!=1
+                or looks_like_filled_panel(im.getchannel("A")) or (strict and not studio_inspect_sprite(im)["passed"])):
             raise ValueError("Sprite derivative failed silhouette check: "+stage)
     return name,sha,raw_sha
 

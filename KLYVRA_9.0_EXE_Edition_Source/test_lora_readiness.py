@@ -2,7 +2,7 @@ import hashlib
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
-from PIL import Image
+from PIL import Image, ImageDraw
 from lora_readiness import readiness
 
 class ReadinessTest(unittest.TestCase):
@@ -11,7 +11,10 @@ class ReadinessTest(unittest.TestCase):
         self.root=Path(self.tmp.name)
         self.records=[]
         for i,color in enumerate(("purple","red")):
-            image=self.root/f"{i}.png"; Image.new("RGB",(128,192),color).save(image)
+            image=self.root/f"{i}.png"
+            im=Image.new("RGBA",(128,192))
+            d=ImageDraw.Draw(im);d.rectangle((35,12,92,176),fill=color);d.rectangle((35,60,92,94),fill="gold")
+            im.save(image)
             caption=self.root/f"{i}.txt"; caption.write_text("original character")
             h=lambda p:hashlib.sha256(p.read_bytes()).hexdigest()
             self.records.append({"sample_id":str(i),"file":image.name,"caption_file":caption.name,
