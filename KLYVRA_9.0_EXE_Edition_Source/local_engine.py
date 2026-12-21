@@ -191,7 +191,7 @@ def generation_settings(vram_gib, prompt, family="sd15", constrained=False):
     else:
         short, long = (512, 768) if vram_gib >= 6 else (512, 512)
     if constrained:
-        short, long = (384, 576) if family == "sd15" else (512, 768)
+        short, long = (min(short,384), min(long,576)) if family == "sd15" else (min(short,512), min(long,768))
     size = (long, short) if landscape else (short, long) if portrait else (short, short)
     return dict(width=size[0], height=size[1], num_inference_steps=28 if family == "sdxl" else 25,
                 guidance_scale=6.0 if family == "sdxl" else 7.0)
@@ -220,6 +220,20 @@ def check_cpu_memory(config, controlled=False, ip=False, available=None):
     return {"available_gib":round(available,2),"estimated_needed_gib":needed}
 
 
+def check_offload_memory(config, controlled=False, ip=False, available=None):
+    """CPU-offloaded FP16 weights still require system RAM; refuse unsafe loading."""
+    if available is None:
+        try:
+            from cpu_preflight import available_ram
+            available=available_ram()
+        except (ImportError,OSError):
+            return None
+    needed=(8 if config.family=="sdxl" else 4)+(3 if controlled else 0)+(2 if ip else 0)
+    if available < needed:
+        raise RuntimeError(f"Недостатньо RAM для CPU offload: {available:.1f} ГіБ, орієнтовно потрібно {needed} ГіБ. Закрийте інші програми.")
+    return {"available_gib":round(available,2),"estimated_needed_gib":needed}
+
+
 def qc_retry_negative(issues):
     hints={
       "insufficient_transparency":"detailed background, busy scenery, patterned backdrop",
@@ -230,6 +244,9 @@ def qc_retry_negative(issues):
       "flat_foreground":"flat silhouette, monochrome shape, featureless face",
       "multiple_large_regions":"multiple people, detached objects, duplicated limbs",
       "possible_framed_scene":"rectangular illustration, poster frame, character card",
+      "alpha_haze":"mist, fog, glowing aura, blurry outline",
+      "visible_border":"cropped composition, foreground touching frame",
+      "fragmented_foreground":"floating particles, scattered debris, detached costume details",
     }
     return ", ".join(dict.fromkeys(hints[k] for k in issues if k in hints))[:500]
 
@@ -374,6 +391,8 @@ class LocalEngine:
         cls = getattr(d, prefix + ("ControlNet" if controlled else "") + suffix)
         if policy == "cpu":
             check_cpu_memory(cfg,controlled,ip)
+        elif policy in ("offload","sequential"):
+            check_offload_memory(cfg,controlled,ip)
         dtype = getattr(t, cfg.cpu_dtype) if policy == "cpu" else t.float16
         kw = dict(torch_dtype=dtype, use_safetensors=True, local_files_only=cfg.offline)
         if controlled:
@@ -560,11 +579,17 @@ class LocalEngine:
             raise ValueError("Seed out of range")
         with self.lock:
             self.last_run = None
+            # Free incompatible resident weights BEFORE sizing or choosing an offload
+            # policy. Measuring while an old pipeline owns most VRAM systematically
+            # underestimates the capacity of the next mode/adapter combination.
+            mode_key=(mode, guide is not None, ident is not None)
+            if self._key is not None and (self._key[:3]!=mode_key or self._key[4]!=self.config):
+                self._clear()
             diag = self.diagnostics()
             if diag["error"]:
                 status("GPU: " + diag["error"])
-            if diag["error"] and not self.config.cpu_fallback:
-                raise RuntimeError(diag["error"])
+            if diag["device"]=="cpu" and not self.config.cpu_fallback:
+                raise RuntimeError(diag["error"] or "CUDA GPU unavailable; CPU fallback disabled")
             first = self._initial_policy(diag, guide is not None or ident is not None)
             # Cold sizing uses available rather than total VRAM. Reusing a resident
             # pipeline keeps its last safe auto-size, including OOM recovery.
@@ -711,6 +736,43 @@ class LocalEngine:
 
 
 
+    def matte_candidate(self, image):
+        """Try a cheap connected matte first; retry opaque bad mattes with ISNet.
+        Preserve existing alpha and keep diagnostic evidence when segmentation fails.
+        """
+        from sprite_matte import matte_plain_background, looks_like_filled_panel
+        from studio_sprite_qc import inspect_sprite
+        def inspect(im):
+            report=inspect_sprite(im)
+            if looks_like_filled_panel(im.getchannel("A")):
+                report["issues"].append("possible_framed_scene")
+                report["passed"]=False
+            return report
+        source=image.convert("RGBA")
+        if source.getchannel("A").getextrema()!=(255,255):
+            return source,"existing_alpha",inspect(source),[]
+        errors=[]
+        best=source;method="unprocessed_opaque";report=inspect(source)
+        try:
+            best,_=matte_plain_background(source)
+            method="border_connected_color";report=inspect(best)
+            if report["passed"]:return best,method,report,errors
+        except ValueError as exc:
+            errors.append("border_connected_color: "+str(exc))
+        try:
+            from rembg import remove,new_session
+            if self._matte_session is None:
+                self._matte_session=new_session("isnet-general-use",providers=["CPUExecutionProvider"])
+            segmented=remove(source.convert("RGB"),session=self._matte_session).convert("RGBA")
+            if segmented.size!=source.size:raise ValueError("Matte dimensions changed")
+            candidate=inspect(segmented)
+            # Prefer passing masks, then the one with fewer technical defects.
+            if candidate["passed"] or len(candidate["issues"])<len(report["issues"]):
+                best,method,report=segmented,"isnet-general-use",candidate
+        except Exception as exc:
+            errors.append("isnet-general-use: "+str(exc))
+        return best,method,report,errors
+
     def generate_checked(self, prompt, status=lambda s:None, *, reference=None,
                          control=None, identity=None, strength=.35, seed=None,
                          stop=lambda:False, candidates=2):
@@ -718,8 +780,6 @@ class LocalEngine:
         The established render API remains available for benchmark and masked-edit tools.
         """
         import json
-        from sprite_matte import matte_plain_background, looks_like_filled_panel
-        from studio_sprite_qc import inspect_sprite
         if type(candidates) is not int or not 1<=candidates<=3:
             raise ValueError("Candidate count must be 1..3")
         if not isinstance(prompt,str) or not 0<len(prompt.strip())<=2000:
@@ -745,26 +805,11 @@ class LocalEngine:
                 raw=path.with_suffix(".raw.png")
                 image.save(raw,format="PNG")
                 status("Перевіряю фон та силует…")
-                image=image.convert("RGBA")
-                matte_method="existing_alpha"
-                if image.getchannel("A").getextrema()[0]!=0:
-                    try:
-                        image,_=matte_plain_background(image)
-                        matte_method="border_connected_color"
-                    except ValueError:
-                        from rembg import remove,new_session
-                        if self._matte_session is None:
-                            self._matte_session=new_session("isnet-general-use",providers=["CPUExecutionProvider"])
-                        image=remove(image.convert("RGB"),session=self._matte_session).convert("RGBA")
-                        matte_method="isnet-general-use"
-                qc=inspect_sprite(image)
-                if looks_like_filled_panel(image.getchannel("A")):
-                    qc["issues"].append("possible_framed_scene")
-                    qc["passed"]=False
+                image,matte_method,qc,matte_errors=self.matte_candidate(image)
                 if stop(): raise GenerationCancelled("Генерацію зупинено.")
                 image.save(path,format="PNG")
                 report=dict(qc,seed=current_seed,matte_method=matte_method,generation=self.last_run,
-                            source_sha256=hashlib.sha256(raw.read_bytes()).hexdigest(),
+                            matte_errors=matte_errors,source_sha256=hashlib.sha256(raw.read_bytes()).hexdigest(),
                             candidate_sha256=hashlib.sha256(path.read_bytes()).hexdigest(),retry_negative_detail=feedback)
                 path.with_suffix(".json").write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf-8")
                 if qc["passed"]:

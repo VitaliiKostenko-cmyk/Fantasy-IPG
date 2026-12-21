@@ -63,6 +63,18 @@ class ActualDiffusion(unittest.TestCase):
             base=StableDiffusionXLPipeline(vae=vae,text_encoder=CLIPTextModel(cfg),
                                           text_encoder_2=CLIPTextModelWithProjection(cfg),tokenizer=tokenizer,
                                           tokenizer_2=tokenizer,unet=unet,scheduler=DDIMScheduler(),add_watermarker=False)
+            # Exercise actual staged VAE and dual CLIP encoding on tiny CPU models.
+            from studio_train import encode_records
+            image=root/"tiny.png";Image.new("RGB",(64,64),"white").save(image)
+            records=encode_records(torch,base,{"train":[(image,"a")],"validation":[(image,"a")]},
+                                   64,"cpu",lambda _:None,lambda:False)
+            for split in ("train","validation"):
+                lat,hidden,pooled,time_ids=records[split][0]
+                self.assertEqual(lat.shape[1],4)
+                self.assertEqual(hidden.shape[-1],64)
+                self.assertEqual(pooled.shape[-1],32)
+                self.assertEqual(time_ids.tolist(),[[64,64,0,0,64,64]])
+                self.assertTrue(all(t.device.type=="cpu" and torch.isfinite(t).all() for t in records[split][0]))
             base.load_lora_weights(lora_dir,weight_name="pytorch_lora_weights.safetensors",adapter_name="trained_copy")
             base.set_adapters(["trained_copy"],adapter_weights=[1.0])
             configure_scheduler(base,"dpmpp_2m_karras")

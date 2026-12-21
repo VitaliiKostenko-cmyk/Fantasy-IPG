@@ -15,14 +15,14 @@ def checked_dataset(folder):
     audit=json.loads((folder/'dataset_audit.json').read_text(encoding='utf-8'))
     resolution=audit['resolution']
     if resolution not in (512,768,1024):raise ValueError('Invalid SDXL dataset resolution')
-    result={};seen=set();groups={};lineages={}
+    result={};seen=set();prepared_seen=set();groups={};lineages={};originals={}
     for split in ('train','validation'):
         rows=[json.loads(x) for x in (folder/split/'metadata.jsonl').read_text(encoding='utf-8').splitlines() if x.strip()]
         entries=[r for r in audit['entries'] if r['split']==split]
         index={r['file']:r for r in entries}
         if len(rows)!=len(entries) or len(index)!=len(entries) or len(rows)!=audit['counts'][split] or not rows or len({r['file_name'] for r in rows})!=len(rows):
             raise ValueError('Incomplete or duplicate dataset records')
-        groups[split]=set();lineages[split]=set();result[split]=[]
+        groups[split]=set();lineages[split]=set();originals[split]=set();result[split]=[]
         for row in rows:
             name=row['file_name']
             if Path(name).name!=name or name not in index:raise ValueError('Invalid dataset path')
@@ -33,11 +33,16 @@ def checked_dataset(folder):
             if not caption.strip() or hashlib.sha256(caption.encode()).hexdigest()!=e['caption_sha256']:raise ValueError('Caption modified')
             path=within(folder/split,name)
             if digest(path)!=e['prepared_sha256'] or open_image(path).size!=(resolution,resolution):raise ValueError('Image modified or incorrect dimensions')
+            if e['prepared_sha256'] in prepared_seen:raise ValueError('Duplicate prepared image')
+            prepared_seen.add(e['prepared_sha256'])
+            provenance=e.get('review',{}).get('provenance')
+            original=provenance.get('original_source_sha256') if isinstance(provenance,dict) else None
+            if original:originals[split].add(original)
             if e['pixel_sha256'] in seen:raise ValueError('Duplicate image in training split')
             seen.add(e['pixel_sha256'])
             groups[split].add(e['group']);lineages[split].add(e.get('source_family') or e['group'])
             result[split].append((path,STYLE_TRIGGER+', '+caption))
-    if groups['train']&groups['validation'] or lineages['train']&lineages['validation']:raise ValueError('Related works cross training and validation')
+    if groups['train']&groups['validation'] or lineages['train']&lineages['validation'] or originals['train']&originals['validation']:raise ValueError('Related works cross training and validation')
     return resolution,result
 
 def noise_loss(torch,unet,scheduler,record,device,generator):
@@ -106,28 +111,39 @@ def fit_lora(torch,unet,scheduler,train,validation,*,device,rank=8,steps=200,see
 def encode_records(torch,pipe,rows,resolution,device,status,stop):
     """Freeze encoders and cache conditioning on CPU so they leave VRAM before training."""
     import numpy as np
-    pipe.vae.requires_grad_(False).eval().to(device,dtype=torch.float32)
-    pipe.text_encoder.requires_grad_(False).eval().to(device)
-    pipe.text_encoder_2.requires_grad_(False).eval().to(device)
     result={}
     generator=torch.Generator(device=device).manual_seed(42)
+    def flush():
+        gc.collect()
+        if device=='cuda':torch.cuda.empty_cache()
     try:
+        pipe.vae.requires_grad_(False).eval().to(device,dtype=torch.float32)
         for name,items in rows.items():
             result[name]=[]
             for n,(path,caption) in enumerate(items):
                 if stop():raise GenerationCancelled('Підготовку навчання зупинено.')
-                status(f'Кешування {name}: {n+1}/{len(items)}')
+                status(f'VAE {name}: {n+1}/{len(items)}')
                 pixels=np.asarray(open_image(path,'RGB'),dtype=np.float32)/127.5-1
                 tensor=torch.from_numpy(pixels.copy()).permute(2,0,1).unsqueeze(0).to(device)
                 with torch.no_grad():
                     latent=pipe.vae.encode(tensor).latent_dist.sample(generator=generator)*pipe.vae.config.scaling_factor
+                    result[name].append(latent.cpu().half())
+                del tensor,latent
+        pipe.vae.to('cpu');flush()
+        pipe.text_encoder.requires_grad_(False).eval().to(device)
+        pipe.text_encoder_2.requires_grad_(False).eval().to(device)
+        for name,items in rows.items():
+            for n,(_,caption) in enumerate(items):
+                if stop():raise GenerationCancelled('Підготовку навчання зупинено.')
+                status(f'Text {name}: {n+1}/{len(items)}')
+                with torch.no_grad():
                     text,_,pool,_=pipe.encode_prompt(prompt=caption,device=device,num_images_per_prompt=1,do_classifier_free_guidance=False)
                 time_ids=torch.tensor([[resolution,resolution,0,0,resolution,resolution]],dtype=text.dtype)
-                result[name].append((latent.cpu().half(),text.cpu().half(),pool.cpu().half(),time_ids))
+                result[name][n]=(result[name][n],text.cpu().half(),pool.cpu().half(),time_ids)
+                del text,pool
     finally:
         pipe.vae.to('cpu');pipe.text_encoder.to('cpu');pipe.text_encoder_2.to('cpu')
-        gc.collect()
-        if device=='cuda':torch.cuda.empty_cache()
+        flush()
     return result
 
 def train_pilot(dataset,root,status=lambda _:None,stop=lambda:False,*,steps=200,rank=8):

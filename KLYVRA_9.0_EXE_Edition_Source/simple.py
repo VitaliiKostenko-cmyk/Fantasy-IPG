@@ -17,6 +17,7 @@ from studio_refine import refine_candidate, retry_mask
 from studio_lora import TrainingStudio
 from studio_gpu import gpu_smoke
 from studio_train import train_pilot, checked_weights, STYLE_TRIGGER
+from studio_lora_compare import compare_lora
 
 ROOT=Path(__file__).resolve().parent
 DATA=Path.home()/'KLYVRA-data'
@@ -48,11 +49,11 @@ class SimpleApp:
         self.refs=[];self.busy=False;self.q=queue.Queue();self.stop=threading.Event()
         self.previews=[];self.current=None;self.active_prompt=None;self.phase='Готово';self.started=0
         bg='#14201b'; panel='#24352c'; ink='#e9eee5'; muted='#a3b5a7'; accent='#b7d39c'
-        win.title('KLYVRA • Local Studio 10.4.1'); win.geometry('960x760'); win.minsize(480,480);win.configure(bg=bg)
+        win.title('KLYVRA • Local Studio 10.5'); win.geometry('960x760'); win.minsize(480,480);win.configure(bg=bg)
         win.protocol('WM_DELETE_WINDOW',self.close)
         header=tk.Frame(win,bg=bg);header.pack(fill='x',padx=26,pady=(18,8))
         tk.Label(header,text='✦  K L Y V R A',bg=bg,fg=accent,font=('Segoe UI',16,'bold')).pack(side='left')
-        tk.Label(header,text='LOCAL / 10.4.1',bg=bg,fg=muted,font=('Segoe UI',10)).pack(side='right')
+        tk.Label(header,text='LOCAL / 10.5',bg=bg,fg=muted,font=('Segoe UI',10)).pack(side='right')
         footer=tk.Frame(win,bg=bg);footer.pack(side='bottom',fill='x',padx=26,pady=(8,18))
         self.status=tk.Label(footer,text='Готово • напишіть «Допомога»',bg=bg,fg=muted,font=('Segoe UI',10),wraplength=720)
         self.status.pack(fill='x',pady=(0,6))
@@ -257,7 +258,7 @@ class SimpleApp:
             if self.trial_lora_base is None:return 'Кандидатні ваги не підключено.',None
             self.release();self.engine.config=self.trial_lora_base;self.trial_lora_base=None;self.trial_weight_sha=None
             return 'Попередню конфігурацію графічного рушія відновлено.',None
-        if action in ('lora','lora_stage','lora_review','lora_prepare','lora_train','lora_trial'):
+        if action in ('lora','lora_stage','lora_review','lora_prepare','lora_train','lora_trial','lora_compare'):
             studio=self.training_studio()
             if action=='lora_stage':
                 if len(refs)!=1:raise ValueError('Прикріпіть рівно одну оригінальну роботу.')
@@ -267,6 +268,13 @@ class SimpleApp:
             if action=='lora_review':
                 row=studio.review(args[0],args[1].lower(),args[2])
                 return 'Явне затвердження LoRA '+row['sample_id'][:12]+' та прав збережено.',None
+            if action=='lora_compare':
+                folder,report,sheet=compare_lora(self.get_engine(),studio.root,args[0],self.output/'lora-comparisons',status,self.stop.is_set)
+                if report['status']!='complete':
+                    return 'A/B не завершено: '+str(report.get('error'))+'. Звіт: '+str(folder),None
+                return ('Порівняння SDXL без LoRA та з LoRA. Спільні параметри: '+str(report['comparable'])+
+                        '; обидва пройшли технічний QC: '+str(report['both_technical_pass'])+
+                        '. Художню якість затверджуєте ви. Звіт: '+str(folder)),sheet
             if action=='lora_trial':
                 weights,report=checked_weights(studio.root,args[0])
                 engine=self.engine or self.get_engine()

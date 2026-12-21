@@ -23,7 +23,7 @@ def plan_dataset(manifest, root, validation_fraction=.2, seed=42):
         raise ValueError("Validation fraction must be between 0 and 1")
     if not isinstance(manifest, list) or len(manifest) < 2:
         raise ValueError("At least two authorized samples required")
-    rows, hashes, lineage_groups = [], set(), {}
+    rows, hashes, lineage_groups, original_groups = [], set(), {}, {}
     for entry in manifest:
         if "approved_for_training" in entry and entry["approved_for_training"] is not True:
             raise ValueError("Pending or rejected candidate is not authorized for training")
@@ -40,6 +40,12 @@ def plan_dataset(manifest, root, validation_fraction=.2, seed=42):
             if lineage in lineage_groups and lineage_groups[lineage] != group:
                 raise ValueError("Related source_family must use one dataset group")
             lineage_groups[lineage] = group
+        provenance=entry.get("provenance") or {}
+        original=provenance.get("original_source_sha256") if isinstance(provenance,dict) else None
+        if original:
+            if original in original_groups and original_groups[original]!=group:
+                raise ValueError("Related original_source_sha256 must use one dataset group")
+            original_groups[original]=group
         p = within(root, entry["file"])
         if p.suffix.lower() not in {".png", ".jpg", ".jpeg", ".webp"}:
             raise ValueError("Only static image files allowed")

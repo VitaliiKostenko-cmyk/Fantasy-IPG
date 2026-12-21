@@ -14,6 +14,7 @@ from local_engine import EngineConfig, LocalEngine, open_image, flatten
 from sprite_quality import inspect_sprite, compare_pixels, RUBRIC
 from reference_metrics import compare_reference
 from sprite_matte import save_candidate
+from studio_sprite_qc import inspect_sprite as studio_inspect_sprite
 from sprite_layout import save_layout
 
 ASSET_KEYS = ("reference", "mask", "control", "identity")
@@ -186,6 +187,7 @@ def run_manifest(manifest_path, output, factory=LocalEngine, status=print, *, ma
                                 if opts.get("single_character"):
                                     with Image.open(folder/matte_name) as candidate:
                                         row["quality_gate"]=candidate_gate(candidate)
+                                        row["studio_qc"]=studio_inspect_sprite(candidate)
                                         if opts.get("identity"):
                                             row["reference_metrics"] = compare_reference(opts["identity"], candidate)
                             except (ValueError,OSError) as exc:
