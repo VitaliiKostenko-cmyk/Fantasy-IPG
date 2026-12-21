@@ -125,3 +125,35 @@ slightly larger readable heads and shorter legs. Prefer original medieval
 fantasy tunics, fabric, leather, clasps and practical boots instead of modern
 travel jackets. Hold this cartographer out of LoRA style training pending revised
 art approval; local training permission is not revoked.
+
+## Confirmed proportion and genre direction — 2026-12-21
+
+The operator confirmed the supplied screenshots as a high-level proportion
+and genre target, not as assets to reproduce. Retain original, fully clothed
+adult characters. The screenshots are not training data or direct conditioning
+inputs; use newly authored guides and authorized original references only.
+
+- Aim for compact stylized adults, with a legible, moderately larger head,
+  balanced torso-to-leg lengths, natural shoulders and joint placement, and
+  expressive face and hands. Avoid fashion-illustration elongation, tiny heads
+  and chibi/childlike proportions. The existing neutral 6.36-head guide is a
+  starting approximation; a practical 6–6.5 head-height range is a design
+  interpretation, not a measurement of the supplied screenshots or a hard
+  rule for every species, pose or camera angle.
+- Allow different adult heights, builds and silhouettes across original human,
+  elven and other fantasy characters; preserve bone lengths and character
+  identity across views and poses. Fantasy ears, hair and headwear do not count
+  as head height. Review foreshortened poses against the same character's
+  neutral standing design, not against the projected height.
+- Favor warm, handwritten contour lines, clearly separated cel-shadow shapes,
+  simple color masses, selective highlights, readable eyes and distinct hair.
+- Favor medieval fantasy worldbuilding: original tunics, layered fabrics,
+  leather, belts, clasps, boots and role-appropriate equipment. Avoid the
+  contemporary expedition-jacket silhouette; do not copy any specific costume,
+  character or UI from the screenshots.
+- Accept only complete, anatomically coherent clothed original sprites with
+  dimensions and framing checked independently from artistic approval. Compare
+  the next SDXL benchmark with these qualitative criteria and the project
+  guides; no automatic style approval or use in LoRA merely because a technical
+  test passes. Obtain a revised original reference and an explicit art approval
+  before using it for the style dataset.
