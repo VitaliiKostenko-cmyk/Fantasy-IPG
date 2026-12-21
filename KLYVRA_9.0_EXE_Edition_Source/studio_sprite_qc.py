@@ -21,10 +21,13 @@ def inspect_sprite(image):
     if border_visible>.05:issues.append('visible_border')
     if clear < .08: issues.append('insufficient_transparency')
     if not .12 <= coverage <= .82: issues.append('foreground_coverage')
+    margins=None;frame_contact=False
     if not box:
         issues.append('empty_foreground')
     else:
         x, y, X, Y = box
+        margins={'left':round(x/w,4),'top':round(y/h,4),'right':round((w-X)/w,4),'bottom':round((h-Y)/h,4)}
+        frame_contact=min(x,y,w-X,h-Y)==0
         if min(x, y, w-X, h-Y) < max(2, round(min(w,h)*.01)):
             issues.append('clipped_or_no_margin')
         if (Y-y)/h < .65 or (X-x)/w < .18:
@@ -57,7 +60,7 @@ def inspect_sprite(image):
     return {'passed': not issues, 'issues': issues, 'size': [w,h],
             'transparent_fraction': round(clear,4), 'foreground_fraction': round(coverage,4),
             'low_alpha_fraction':round(soft,4),'visible_border_fraction':round(border_visible,4),
-            'fragment_fraction':round(fragments,4),
+            'fragment_fraction':round(fragments,4),'frame_contact':frame_contact,'margins':margins,
             'bbox': list(box) if box else None, 'major_regions': sum(x>=max(16,areas[0]*.18) for x in areas),
             'requires_human_review': True,
             'anatomy_verified': False, 'style_verified': False}

@@ -105,7 +105,7 @@ def run_manifest(manifest_path, output, factory=LocalEngine, status=print, *, ma
         if name in seen: raise ValueError("Duplicate case")
         seen.add(name)
         options = dict(case.get("options",{}))
-        if not set(options)<=set(ASSET_KEYS+("strength","size","steps","sprite","preserve_alpha","guidance_scale","single_character","negative_detail")):
+        if not set(options)<=set(ASSET_KEYS+("strength","size","steps","sprite","preserve_alpha","guidance_scale","single_character","negative_detail","framing_retry")):
             raise ValueError("Unsupported generation option")
         for key in ASSET_KEYS:
             if key in options:
@@ -188,6 +188,10 @@ def run_manifest(manifest_path, output, factory=LocalEngine, status=print, *, ma
                                     with Image.open(folder/matte_name) as candidate:
                                         row["quality_gate"]=candidate_gate(candidate)
                                         row["studio_qc"]=studio_inspect_sprite(candidate)
+                                        if not row["studio_qc"]["passed"]:
+                                            row["quality_gate"]["status"]="rejected"
+                                            row["quality_gate"]["reasons"]=list(dict.fromkeys(
+                                                row["quality_gate"]["reasons"]+row["studio_qc"]["issues"]))
                                         if opts.get("identity"):
                                             row["reference_metrics"] = compare_reference(opts["identity"], candidate)
                             except (ValueError,OSError) as exc:

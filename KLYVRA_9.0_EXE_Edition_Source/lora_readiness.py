@@ -1,7 +1,8 @@
 """Convert verified original-art approvals to the existing leakage-resistant LoRA planner.
 
-This is a read-only readiness check; generated candidates, whole model sheets, and
-pending reviews cannot become training examples through this interface.
+This is a read-only readiness check; whole model sheets and pending reviews cannot
+become training examples. Explicitly reviewed independent generated originals require
+separate rights and training approval.
 """
 import argparse
 import hashlib
@@ -55,6 +56,11 @@ def readiness(records, root):
                     "source_sha256":record.get("prepared_sha256"),"reviewer":record.get("reviewer"),
                     "provenance":{"original_source_sha256":record.get("original_source_sha256"),
                                   "sample_id":key}}
+            generated=record.get("generated_candidate")
+            if generated is not None:
+                if not isinstance(generated,dict) or generated.get("raw_sha256")!=record.get("original_source_sha256") or generated.get("candidate_sha256")!=record.get("import_sha256"):
+                    raise ValueError("Generated candidate provenance mismatch")
+                sample["provenance"]["generated_candidate"]=generated
             source_hash=record.get("original_source_sha256")
             if not isinstance(source_hash,str) or len(source_hash)!=64 or any(c not in "0123456789abcdef" for c in source_hash):
                 raise ValueError("Original source hash missing or invalid")

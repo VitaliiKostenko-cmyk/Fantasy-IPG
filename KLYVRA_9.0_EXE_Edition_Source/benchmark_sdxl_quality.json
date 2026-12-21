@@ -13,7 +13,7 @@
   "cases": [
     {
       "id": "original_dark_elf",
-      "prompt": "Solo adult female dark elf, single full-length standing figure, silver ponytail, plum-brown skin, purple tunic and trousers, boots, hand-drawn western fantasy RPG illustration, plain light gray backdrop",
+      "prompt": "Adult dark elf woman, warm brown skin, pointed ears, crimson eyes, silver-lilac high ponytail, gold braid and earrings, closed purple embroidered jacket, split skirt, dark leggings, violet boots, hands relaxed, three-quarter standing pose",
       "seeds": [
         137
       ],
@@ -24,7 +24,29 @@
         ],
         "steps": 24,
         "guidance_scale": 6.5,
-        "single_character": true
+        "single_character": true,
+        "framing_retry": true,
+        "negative_detail": "weapons, blades, crossed legs, white chest panel, pale skin, black irises, cropped boots"
+      },
+      "matte": true,
+      "layout": true
+    },
+    {
+      "id": "original_sage_independent",
+      "prompt": "Adult human woman herbalist, short curly auburn hair, amber eyes, freckles, teal opaque fitted coat, bronze leaf clasps, tan belt pouch, dark trousers, brown ankle boots, relaxed open hands, three-quarter standing pose",
+      "seeds": [
+        83
+      ],
+      "options": {
+        "size": [
+          640,
+          960
+        ],
+        "steps": 24,
+        "guidance_scale": 6.5,
+        "single_character": true,
+        "framing_retry": true,
+        "negative_detail": "weapons, sword, long trailing ribbons, crossed legs, cropped boots"
       },
       "matte": true,
       "layout": true

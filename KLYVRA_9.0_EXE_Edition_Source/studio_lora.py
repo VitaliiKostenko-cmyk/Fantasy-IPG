@@ -20,11 +20,12 @@ class TrainingStudio:
         if not isinstance(rows,list) or any(not isinstance(r,dict) for r in rows):raise ValueError('Пошкоджений журнал LoRA.')
         return rows
     def save(self,rows):atomic_json(self.state,rows)
-    def stage(self,source,group,caption,*,seed_record=None):
+    def stage(self,source,group,caption,*,seed_record=None,candidate_source=None):
         group=group.strip();caption=caption.strip()
         if not group or len(group)>100 or not caption or len(caption)>2000:raise ValueError('Потрібні назва сімейства дизайну та опис зображення.')
         source=Path(source).resolve();sha=digest(source)
         if seed_record and sha!=seed_record.get('sha256'):raise ValueError('Затверджений референс змінився.')
+        if candidate_source and sha!=candidate_source.get('candidate_sha256'):raise ValueError('Спрайт змінився під час підготовки.')
         rows=self.load()
         for r in rows:
             if r.get('import_sha256')==sha:return r
@@ -51,9 +52,35 @@ class TrainingStudio:
                 row.update(original_source_sha256=seed_record['original_source_sha256'],rights_confirmed=True,
                            rights=seed_record['rights'],permission_note=seed_record['permission_note'],
                            approved_for_training=True,reviewer=seed_record['reviewer'])
+            if candidate_source:
+                row.update(original_source_sha256=candidate_source['raw_sha256'],
+                           generated_candidate=candidate_source)
             rows.append(row);self.save(rows);return row
         except Exception:
             png.unlink(missing_ok=True);txt.unlink(missing_ok=True);raise
+    def stage_reviewed_candidate(self,library,selector,group,caption):
+        """Import a visually approved independent text-only sprite as pending ML review.
+        Approval for game art is not permission to train. Reference-conditioned,
+        derivative and LoRA-conditioned examples cannot masquerade as new families.
+        """
+        row,path,report=library.get(selector)
+        if row.get('status')!='approved' or row.get('review',{}).get('human') is not True or report.get('passed') is not True:
+            raise ValueError('Спочатку явно затвердіть художню якість спрайта.')
+        generation=report.get('generation') or {}
+        condition=row.get('conditioning') or {}
+        scales=generation.get('adapter_scales') or {}
+        if (row.get('parent') or row.get('references') or any(condition.get(k) for k in ('reference','identity','control','style'))
+            or generation.get('mode')!='text' or not all(k in scales for k in ('identity','control','lora'))
+            or any(scales.get(k) is not None for k in ('identity','control','lora'))):
+            raise ValueError('Ця команда лише для незалежного текстового спрайта без референсу, правок і LoRA. Пов’язані роботи додавайте в одне сімейство.')
+        raw=path.with_suffix('.raw.png')
+        if not raw.is_file() or digest(raw)!=report.get('source_sha256'):
+            raise ValueError('Відсутній або змінений вихідний кадр генерації.')
+        provenance={'candidate_id':row['id'],'candidate_sha256':row['sha256'],
+                    'raw_sha256':report['source_sha256'],'report_sha256':row['report_sha256'],
+                    'model':generation.get('model'),'seed':generation.get('seed'),
+                    'art_review_at':row['review'].get('at'),'rights_inherited':False}
+        return self.stage(path,group,caption,candidate_source=provenance)
     def seed(self):
         if not self.reference_root:return None
         rec=json.loads((self.reference_root/'approved_training.json').read_text(encoding='utf-8'))

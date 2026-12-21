@@ -1,4 +1,4 @@
-# KLYVRA 10.5 — integrated SDXL graphics
+# KLYVRA 10.6 — integrated SDXL graphics
 
 The full tested graphics implementation from klyvra-graphics-sdxl is integrated into the
 Studio. Default family SDXL. The dialog generates up to two single-character candidates.
@@ -28,3 +28,5 @@ Studio 10.3: available VRAM drives cold automatic sizes; a resident pipeline ret
 10.4 training pilot: explicit CUDA-only UNet attention LoRA, style trigger klyvra_cel_rpg, cached latent/text embeddings on CPU and frozen encoders released before optimizer. Train/validation separated and hash audited; validation loss is numeric diagnostics only. Candidate safetensors must be explicitly selected for a visual test. Conservative guard 12 GiB free VRAM and 12 GiB RAM, not a promise all hardware fits.
 
 10.5: reset incompatible resident pipeline before measuring cold VRAM; conservative offload RAM check. Existing alpha is preserved; opaque image matte retries ISNet when the cheap matte fails QC, and errors remain auditable. QC additionally measures low-alpha haze, visible border and fragmented foreground. Training caches VAE latents separately from text embeddings. Explicit LoRA A/B compares audited weights against base SDXL with pinned prompt, seed, sampler settings, resolution and steps; mismatched execution policies are marked non-comparable. Neither result is automatically approved.
+
+10.6: explicit full-body framing in both CLIP encoders and positive zoom-out retry after a clipped text-only candidate. The matte pipeline cannot mask away known frame contact; reports include actual normalized margins and frame contact. Reference/ControlNet/ROI-locked requests are not reframed. Independent text-only, manually approved generated originals can be staged by sprite ID with raw and report hashes, but training rights are never inherited.

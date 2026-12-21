@@ -49,11 +49,11 @@ class SimpleApp:
         self.refs=[];self.busy=False;self.q=queue.Queue();self.stop=threading.Event()
         self.previews=[];self.current=None;self.active_prompt=None;self.phase='Готово';self.started=0
         bg='#14201b'; panel='#24352c'; ink='#e9eee5'; muted='#a3b5a7'; accent='#b7d39c'
-        win.title('KLYVRA • Local Studio 10.5'); win.geometry('960x760'); win.minsize(480,480);win.configure(bg=bg)
+        win.title('KLYVRA • Local Studio 10.6'); win.geometry('960x760'); win.minsize(480,480);win.configure(bg=bg)
         win.protocol('WM_DELETE_WINDOW',self.close)
         header=tk.Frame(win,bg=bg);header.pack(fill='x',padx=26,pady=(18,8))
         tk.Label(header,text='✦  K L Y V R A',bg=bg,fg=accent,font=('Segoe UI',16,'bold')).pack(side='left')
-        tk.Label(header,text='LOCAL / 10.5',bg=bg,fg=muted,font=('Segoe UI',10)).pack(side='right')
+        tk.Label(header,text='LOCAL / 10.6',bg=bg,fg=muted,font=('Segoe UI',10)).pack(side='right')
         footer=tk.Frame(win,bg=bg);footer.pack(side='bottom',fill='x',padx=26,pady=(8,18))
         self.status=tk.Label(footer,text='Готово • напишіть «Допомога»',bg=bg,fg=muted,font=('Segoe UI',10),wraplength=720)
         self.status.pack(fill='x',pady=(0,6))
@@ -258,8 +258,12 @@ class SimpleApp:
             if self.trial_lora_base is None:return 'Кандидатні ваги не підключено.',None
             self.release();self.engine.config=self.trial_lora_base;self.trial_lora_base=None;self.trial_weight_sha=None
             return 'Попередню конфігурацію графічного рушія відновлено.',None
-        if action in ('lora','lora_stage','lora_review','lora_prepare','lora_train','lora_trial','lora_compare'):
+        if action in ('lora','lora_stage','lora_stage_sprite','lora_review','lora_prepare','lora_train','lora_trial','lora_compare'):
             studio=self.training_studio()
+            if action=='lora_stage_sprite':
+                if refs:raise ValueError('Для імпорту спрайта за ID не прикріплюйте інші файли.')
+                row=studio.stage_reviewed_candidate(self.library,args[0],args[1],args[2])
+                return 'Додано незалежний спрайт до черги LoRA: '+row['sample_id'][:12]+'. Затвердження прав та навчання окремою командою.',studio.root/row['file']
             if action=='lora_stage':
                 if len(refs)!=1:raise ValueError('Прикріпіть рівно одну оригінальну роботу.')
                 row=studio.stage(refs[0],args[0],args[1])

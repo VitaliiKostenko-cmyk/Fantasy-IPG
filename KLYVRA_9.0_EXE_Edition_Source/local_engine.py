@@ -38,8 +38,9 @@ SPRITE_NEGATIVE = ("photorealism, 3d render, painterly brush texture, heavy airb
 
 STYLE_ANCHOR = "clean dark ink, flat colors, two-tone cel shading, hand-drawn 2D RPG"
 
-SINGLE_CHARACTER = "one character only, full body, centered, plain solid background, empty margins, head and boots visible"
-SINGLE_NEGATIVE = "picture frame, decorative border, tarot card, landscape, scenery, multiple views, multiple characters, duplicate figure, turnaround sheet, cropped feet, cropped head"
+SINGLE_CHARACTER = "one character only, zoomed out full body, centered, empty margins above and below, plain solid background"
+FRAMING_RETRY = "one character only, distant full-body view, generous blank space above head and below boots, plain solid background"
+SINGLE_NEGATIVE = "cropped head, cropped feet, close-up, oversized figure, picture frame, decorative border, tarot card, multiple views, multiple characters, duplicate figure, scenery"
 
 
 def art_prompt(prompt, sprite=True):
@@ -69,11 +70,11 @@ def fit_prompt(tokenizer, primary, secondary=""):
     return ""
 
 
-def bounded_prompts(pipe, prompt, sprite, single_character=False, negative_detail=""):
+def bounded_prompts(pipe, prompt, sprite, single_character=False, negative_detail="", framing_retry=False):
     tok = getattr(pipe,"tokenizer",None)
     tok2 = getattr(pipe,"tokenizer_2",None)
     neg = NEGATIVE + (", " + SPRITE_NEGATIVE if sprite else "")
-    framing = SINGLE_CHARACTER + ", " if single_character else ""
+    framing = (FRAMING_RETRY if framing_retry else SINGLE_CHARACTER) + ", " if single_character else ""
     if negative_detail:
         neg = negative_detail + ", " + neg
     if single_character:
@@ -84,7 +85,11 @@ def bounded_prompts(pipe, prompt, sprite, single_character=False, negative_detai
         # Subject priority in encoder 1, style priority in encoder 2.
         # Single-sprite encoder 2 gets a compact style anchor before details.
         # Encoder 1 still prioritizes framing and the requested appearance.
-        args["prompt_2"] = fit_prompt(tok2,STYLE_ANCHOR + ", " + prompt, framing.rstrip(", ")) if single_character and sprite else (
+        # Put framing on both CLIP encoders, before long subject descriptions.
+        # Keep this alternate anchor compact so distinctive costume details still fit.
+        style_frame = ("clean ink, two-tone cel shading, distant full-body view, blank margins"
+                       if framing_retry else "clean ink, two-tone cel shading, zoomed out full body")
+        args["prompt_2"] = fit_prompt(tok2,style_frame + ", " + prompt, framing.rstrip(", ")) if single_character and sprite else (
             fit_prompt(tok2,STYLE,prompt) if sprite else fit_prompt(tok2,framing+prompt))
         negative_style = (SINGLE_NEGATIVE+", " if single_character else "") + (negative_detail+", " if negative_detail else "") + SPRITE_NEGATIVE
         args["negative_prompt_2"] = fit_prompt(tok2,negative_style,NEGATIVE) if sprite else fit_prompt(tok2,neg)
@@ -542,7 +547,7 @@ class LocalEngine:
     def render(self, prompt, status=lambda s: None, *, reference=None, mask=None,
                control=None, identity=None, strength=.35, seed=None, sprite=True,
                preserve_alpha=True, size=None, steps=None, guidance_scale=None, single_character=False,
-               negative_detail="", stop=lambda:False):
+               negative_detail="", framing_retry=False, stop=lambda:False):
         if stop(): raise GenerationCancelled("Генерацію зупинено.")
         requested_size = tuple(size) if size is not None else None
         if requested_size is not None and (len(requested_size) != 2 or any(
@@ -550,8 +555,10 @@ class LocalEngine:
             raise ValueError("Size must be two multiples of 64 between 64 and 1536")
         if steps is not None and (type(steps) is not int or not 1 <= steps <= 100):
             raise ValueError("Steps must be an integer between 1 and 100")
-        if type(single_character) is not bool:
-            raise ValueError("single_character must be a boolean")
+        if type(single_character) is not bool or type(framing_retry) is not bool:
+            raise ValueError("single_character and framing_retry must be boolean")
+        if framing_retry and (not single_character or reference is not None or control is not None or mask is not None):
+            raise ValueError("Framing retry is for unconstrained single-character generation only")
         if not isinstance(negative_detail, str) or len(negative_detail) > 500:
             raise ValueError("negative_detail must be a string of up to 500 characters")
         if guidance_scale is not None and (type(guidance_scale) not in (int,float) or not 1 <= guidance_scale <= 15):
@@ -661,7 +668,7 @@ class LocalEngine:
                     cache_hit = self._key == (mode, guide is not None, ident is not None, policy, self.config)
                     pipe = self._pipeline(mode, guide is not None, ident is not None, policy, status)
                     load_seconds=perf_counter()-load_start
-                    kwargs.update(bounded_prompts(pipe,prompt,sprite,single_character,negative_detail))
+                    kwargs.update(bounded_prompts(pipe,prompt,sprite,single_character,negative_detail,framing_retry))
                     # Keep the actual conditioning strings for reproducible audit, even when
                     # the pipeline is called with embeddings instead of text.
                     conditioning = {k: kwargs[k] for k in ("prompt","prompt_2","negative_prompt","negative_prompt_2","guidance_scale") if k in kwargs}
@@ -702,7 +709,7 @@ class LocalEngine:
                                      adapter_scales={"control": self.config.control_scale if guide is not None else None,
                                                      "identity": self.config.ip_scale if ident is not None else None,
                                                      "lora": self.config.lora_scale if self.config.lora else None},
-                                     single_character=single_character,
+                                     single_character=single_character, framing_retry=framing_retry,
                                      ip_variant=self.config.ip_variant if ident is not None else None,
                                      timing={"pipeline_reused":cache_hit, "load_seconds":round(load_seconds,3),
                                              "identity_embeddings_reused":identity_reused, "identity_embedding_seconds":identity_seconds,
@@ -757,6 +764,9 @@ class LocalEngine:
             best,_=matte_plain_background(source)
             method="border_connected_color";report=inspect(best)
             if report["passed"]:return best,method,report,errors
+            if report.get("frame_contact"):
+                errors.append("Foreground reaches original canvas boundary; regenerate, not rescale or erase the edge.")
+                return best,method,report,errors
         except ValueError as exc:
             errors.append("border_connected_color: "+str(exc))
         try:
@@ -792,12 +802,13 @@ class LocalEngine:
         with self.lock:
             last=None
             feedback=""
+            framing_retry=False
             for idx in range(candidates):
                 current_seed=randbits(63) if seed is None else (seed+idx)%2**63
                 status(f"Кандидат {idx+1}/{candidates}; seed {current_seed}")
                 image=self.render(prompt,status,reference=reference,control=control,identity=identity,
                                   strength=strength,seed=current_seed,sprite=True,single_character=True,
-                                  preserve_alpha=reference is not None,stop=stop,negative_detail=feedback,
+                                  preserve_alpha=reference is not None,stop=stop,negative_detail=feedback,framing_retry=framing_retry,
                                   steps=24 if self.config.family=="sdxl" else None,
                                   guidance_scale=6.5 if self.config.family=="sdxl" else None)
                 if stop(): raise GenerationCancelled("Генерацію зупинено.")
@@ -810,7 +821,7 @@ class LocalEngine:
                 image.save(path,format="PNG")
                 report=dict(qc,seed=current_seed,matte_method=matte_method,generation=self.last_run,
                             matte_errors=matte_errors,source_sha256=hashlib.sha256(raw.read_bytes()).hexdigest(),
-                            candidate_sha256=hashlib.sha256(path.read_bytes()).hexdigest(),retry_negative_detail=feedback)
+                            candidate_sha256=hashlib.sha256(path.read_bytes()).hexdigest(),retry_negative_detail=feedback,framing_retry=framing_retry)
                 path.with_suffix(".json").write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf-8")
                 if qc["passed"]:
                     status("Технічні перевірки пройдено; потрібне ручне затвердження анатомії та стилю.")
@@ -818,6 +829,9 @@ class LocalEngine:
                 last=path
                 # A different seed alone cannot fix recurring framing/background failures.
                 feedback=qc_retry_negative(qc["issues"])
+                framing_retry=bool(reference is None and control is None and
+                    set(qc["issues"]) & {"clipped_or_no_margin","visible_border"})
+                if idx+1<candidates and framing_retry:status("Повторюю з віддаленим повнофігурним кадром і запасом простору.")
                 if idx+1<candidates and feedback:status("Коригую негативний опис для наступного кандидата.")
                 status("Кандидат відхилено: "+", ".join(qc["issues"]))
             raise QualityRejected(f"Жоден кандидат не пройшов технічну перевірку. Останній: {last}",last)

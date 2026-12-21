@@ -1,0 +1,63 @@
+{
+  "run_id": 50698299510,
+  "commit": "3f130426f9c1bc50e190dc87df1666e62454c088",
+  "artifact_id": 17395261886,
+  "candidate": "sdxl_quality_original_dark_elf_137_matte.png",
+  "candidate_sha256": "8c488914df0311ccc98670c5470381666a976592abf821e1fa9f552d554ce438",
+  "generation": {
+    "size": [
+      640,
+      960
+    ],
+    "steps": 24,
+    "seed": 137,
+    "device": "cpu",
+    "seconds": 192.331
+  },
+  "technical": {
+    "passed": false,
+    "issues": [
+      "clipped_or_no_margin"
+    ],
+    "size": [
+      640,
+      960
+    ],
+    "transparent_fraction": 0.7073,
+    "foreground_fraction": 0.2927,
+    "low_alpha_fraction": 0.0,
+    "visible_border_fraction": 0.0203,
+    "fragment_fraction": 0.0009,
+    "bbox": [
+      100,
+      0,
+      563,
+      960
+    ],
+    "major_regions": 1,
+    "requires_human_review": true,
+    "anatomy_verified": false,
+    "style_verified": false
+  },
+  "quality_gate": {
+    "status": "rejected",
+    "reasons": [
+      "foreground_touches_border"
+    ],
+    "large_components": 1,
+    "foreground_fraction": 0.2939,
+    "approved_for_training": false,
+    "approved_for_game": false
+  },
+  "visual_observations": [
+    "Clean dark outline and purple palette; readable face and shading.",
+    "Top of head and bottom of boots contact the frame, so possible clipping must not be hidden by rescaling or segmentation.",
+    "Face, skin tone, eye color and costume differ from approved original; gold embroidery and jewelry are missing.",
+    "Unexpected blades and crossed or overlapping boots; hands and stance require revision."
+  ],
+  "decision": "rejected",
+  "approved_for_game": false,
+  "approved_for_training": false,
+  "source_family": "klyvra_dark_elf_design",
+  "next_trial": "Prioritize zoomed-out full body in both encoders; prompt explicit reference details and relaxed hands; no weapons. Second independent herbalist candidate is pending art and training-rights review, not approved."
+}
