@@ -80,7 +80,7 @@ class LoRAComparison(unittest.TestCase):
             self.assertEqual(r['status'],'complete');self.assertTrue(r['comparable'])
             self.assertFalse(r['art_approved']);self.assertTrue(sheet.is_file())
             self.assertEqual(calls[0][1],calls[1][1]);self.assertEqual(calls[0][2],calls[1][2])
-            self.assertFalse(calls[0][0].lora);self.assertEqual(calls[1][0].lora,str(w))
+            self.assertFalse(calls[0][0].lora);self.assertTrue(Path(calls[1][0].lora).samefile(w))
             self.assertEqual(e.config,original)
             self.assertEqual(parse('Порівняй LoRA bbbbbb')[0],'lora_compare')
             e=engine(Factory(),gib=0)
