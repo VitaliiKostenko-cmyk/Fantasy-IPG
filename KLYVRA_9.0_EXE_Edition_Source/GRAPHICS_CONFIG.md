@@ -1,4 +1,4 @@
-# KLYVRA 10.10 — integrated SDXL graphics
+# KLYVRA 10.11 — integrated SDXL graphics
 
 The full tested graphics implementation from klyvra-graphics-sdxl is integrated into the
 Studio. Default family SDXL. The dialog generates up to two single-character candidates.
@@ -74,3 +74,22 @@ request a distant figure. A conservative dominant-color test rejects large
 flat areas in the upper silhouette; it does not certify face anatomy.
 Re-test both previous seeds at 640x960; no pass is claimed until measured.
 All four rejected candidates are recorded in the LoRA deny ledger.
+
+## 10.11
+Actual run 50885157700 produced two detailed, fully framed candidates;
+neither met final art review. Compact draft conditioning prioritizes identity,
+closed costume and practical boots; ground-shadow evidence blocks draft technical
+approval without erasing potentially legitimate details. Bounded local head
+repair uses the same SDXL img2img model only for an isolated flat head defect,
+preserves alpha and all pixels outside its mask, and requires measurable
+improvement and full technical QC before substituting a candidate. No anatomy
+or artistic correctness is inferred from this heuristic.
+Training validation now evaluates fixed seeds across checkpoints, keeps the
+best trained LoRA state, and reports baseline and selected loss. A two-source
+pilot is not a production style model.
+Following operator feedback, the shared pose rig and geometric composition
+prior target a compact adult silhouette (about 6.36 head units in neutral
+standing). This is a guide, not a measured result of SDXL or a guarantee of
+anatomy. The art checklist separately tracks fantasy clothing and compact
+proportions; the newly proposed cartographer is on hold for style training
+until its revised art direction is approved.

@@ -65,6 +65,10 @@ class TinyTraining(unittest.TestCase):
         metrics=fit_lora(torch,unet,scheduler,[record()],[record()],device='cpu',rank=2,steps=2)
         self.assertEqual(metrics['steps'],2);self.assertFalse(metrics['art_approved'])
         self.assertGreater(metrics['trainable_parameters'],0)
+        self.assertEqual(len(metrics['validation_history']),2)
+        best=min(metrics['validation_history'],key=lambda row:row['loss'])
+        self.assertEqual(metrics['selected_checkpoint_step'],best['step'])
+        self.assertEqual(metrics['validation_loss_after'],best['loss'])
         self.assertTrue(all(not p.requires_grad for n,p in unet.named_parameters() if 'lora_' not in n))
         # Existing frozen weights are untouched (PEFT wraps some as .base_layer).
         for n,p in unet.named_parameters():

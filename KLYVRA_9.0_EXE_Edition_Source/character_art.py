@@ -1,5 +1,5 @@
 """Original clothed RPG character direction; structured text, not an identity model."""
-ART_REVISION = "cel_rpg_2026_12_v5"
+ART_REVISION = "cel_rpg_2026_12_v6"
 VIEWS = {
     "front": "front view, facing viewer",
     "threequarter": "three-quarter view",
@@ -16,9 +16,10 @@ POSE_UA = {"стоячи":"neutral", "бойова":"alert", "сидячи":"sea
 
 # Short enough for the two CLIP encoders; never add frontal face instructions to a rear view.
 STYLE_CORE = "warm ink outlines, flat colors, two-tone cel shading"
-STYLE_DETAIL = "coherent hair locks, graphic highlights, balanced adult proportions"
+STYLE_DETAIL = "coherent hair locks, graphic highlights, compact adult proportions, medieval fantasy textiles"
 FACE_DETAIL = "expressive eyes, clear face"
-CLOTHING = "adult, opaque costume"
+CLOTHING = "adult, opaque costume, medieval fantasy"
+PROPORTION_CORE = "compact adult, slightly larger head, shorter legs"
 
 def validate_direction(view=None, pose=None):
     if view is not None and (not isinstance(view,str) or view not in VIEWS):
@@ -35,6 +36,8 @@ def art_checklist(view=None, pose=None):
     return {
         "contours_and_cel_shading": None,
         "adult_proportions_and_joints": None,
+        "compact_body_proportions": None,
+        "fantasy_costume_design": None,
         "hands_and_footwear": None,
         "limb_count_and_joint_alignment": None,
         "complete_head_and_feet_in_frame": None,

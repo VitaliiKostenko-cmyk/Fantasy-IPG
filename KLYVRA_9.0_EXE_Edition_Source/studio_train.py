@@ -1,5 +1,5 @@
 """Local SDXL UNet-LoRA pilot training. Never downloads or starts without explicit call."""
-import gc,json,math
+import gc,json,math,random
 from pathlib import Path
 from uuid import uuid4
 from studio_assets import atomic_json,digest,stamp
@@ -91,11 +91,16 @@ def fit_lora(torch,unet,scheduler,train,validation,*,device,rank=8,steps=200,see
                 losses.append(value)
         return sum(losses)/len(losses)
     before=validate();unet.train()
-    losses=[]
+    losses=[];history=[];best=None;best_state=None;best_step=None
+    # At most five fixed-seed held-out checks; save only trainable adapter
+    # tensors on CPU, not another copy of the base UNet in VRAM.
+    interval=max(1,math.ceil(steps/5))
+    order=list(range(len(train)));shuffle=random.Random(seed)
     for step in range(steps):
         check()
         optimizer.zero_grad(set_to_none=True)
-        loss=noise_loss(torch,unet,scheduler,train[step%len(train)],device,rng)
+        if step%len(train)==0:shuffle.shuffle(order)
+        loss=noise_loss(torch,unet,scheduler,train[order[step%len(train)]],device,rng)
         value=float(loss.item())
         if not math.isfinite(value):raise RuntimeError('Non-finite training loss')
         scaler.scale(loss).backward();scaler.unscale_(optimizer)
@@ -103,9 +108,25 @@ def fit_lora(torch,unet,scheduler,train,validation,*,device,rank=8,steps=200,see
         scaler.step(optimizer);scaler.update()
         losses.append(value)
         status(f'LoRA: крок {step+1}/{steps}, loss={value:.4f}')
-    after=validate();check()
+        if (step+1)%interval==0 or step+1==steps:
+            value=validate();check()
+            history.append({'step':step+1,'loss':value})
+            if best is None or value<best:
+                best=value;best_step=step+1
+                best_state=[p.detach().cpu().clone() for p in params]
+            status(f'LoRA: контроль валідації {step+1}/{steps}, loss={value:.4f}')
+            unet.train()
+    check()
+    if best_state is None:raise RuntimeError('Missing validation checkpoint')
+    with torch.no_grad():
+        for p,snapshot in zip(params,best_state):p.copy_(snapshot)
+    del best_state
+    unet.eval();check()
     return {'steps':steps,'rank':rank,'seed':seed,'train_loss_first':losses[0],'train_loss_last':losses[-1],
-            'validation_loss_before':before,'validation_loss_after':after,
+            'validation_loss_before':before,'validation_loss_after':best,
+            'validation_loss_last_step':history[-1]['loss'],'validation_history':history,
+            'selected_checkpoint_step':best_step,'validation_improved':best<before,
+            'selection':'minimum_fixed_seed_validation_loss_trained_checkpoint',
             'validation_examples':min(len(validation),8),'trainable_parameters':sum(p.numel() for p in params),
             'art_approved':False}
 

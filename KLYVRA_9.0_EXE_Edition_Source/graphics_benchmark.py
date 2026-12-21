@@ -122,8 +122,11 @@ def run_manifest(manifest_path, output, factory=LocalEngine, status=print, *, ma
         layout=case.get("layout",False)
         if type(layout) is not bool or (layout and not matte):
             raise ValueError("layout must be a boolean and requires matte")
+        head_repair=case.get("head_repair",False)
+        if type(head_repair) is not bool or (head_repair and (not matte or not options.get("draft") or any(k in options for k in ASSET_KEYS))):
+            raise ValueError("head_repair requires an unreferenced draft and matte")
         asset_hashes = {key: hashlib.sha256(Path(options[key]).read_bytes()).hexdigest() for key in ASSET_KEYS if key in options}
-        prepared.append((name,case["prompt"],seeds,options,matte,layout,asset_hashes))
+        prepared.append((name,case["prompt"],seeds,options,matte,layout,asset_hashes,head_repair))
     configs = []
     seen = set()
     for profile in profiles:
@@ -152,14 +155,14 @@ def run_manifest(manifest_path, output, factory=LocalEngine, status=print, *, ma
                 if engine is not None:
                     engine.close()
                 engine = factory(cfg)
-            for case,prompt,seeds,opts,matte,layout,asset_hashes in prepared:
+            for case,prompt,seeds,opts,matte,layout,asset_hashes,head_repair in prepared:
                 for seed in seeds:
                     start=perf_counter()
                     row={"profile":profile,"case":case,"seed":seed,"purpose":purpose,"prompt":prompt,"config":asdict(cfg),
                          "requested_options":{k:Path(v).name if k in ASSET_KEYS else v for k,v in opts.items()},
                          "asset_sha256":asset_hashes,
                          "review":{k:None for k in RUBRIC},
-                         "requested_postprocess":{"matte":matte,"layout":layout}}
+                         "requested_postprocess":{"matte":matte,"layout":layout,**({"head_repair":True} if head_repair else {})}}
                     def report(message):
                         if deadline is not None and perf_counter() >= deadline:
                             raise BenchmarkDeadline("Soft benchmark deadline; earlier candidates retained")
@@ -210,6 +213,27 @@ def run_manifest(manifest_path, output, factory=LocalEngine, status=print, *, ma
                                 if opts.get("single_character"):
                                     row["quality_gate"]={"status":"rejected","reasons":["matte_failed"]+(["raw_frame_contact"] if raw_edges else []),
                                                          "approved_for_training":False,"approved_for_game":False}
+                            if head_repair and "studio_qc" in row:
+                                from head_detail_repair import repairable,repair_head
+                                if repairable(row["studio_qc"]) and set(row["quality_gate"]["reasons"])=={"draft_low_head_detail"}:
+                                    try:
+                                        source=open_image(folder/matte_name)
+                                        repaired,repair_qc,mask,audit=repair_head(engine,source,row["studio_qc"],prompt,
+                                            seed=(seed+1000003)%2**63,status=report)
+                                        row["head_repair"]=audit
+                                        if audit["applied"]:
+                                            repaired_name=Path(name).stem+"_head_repair.png"
+                                            mask_name=Path(name).stem+"_head_repair_mask.png"
+                                            repaired.save(folder/repaired_name)
+                                            mask.save(folder/mask_name)
+                                            row["head_repair"].update(image=repaired_name,mask=mask_name,
+                                                image_sha256=hashlib.sha256((folder/repaired_name).read_bytes()).hexdigest(),
+                                                studio_qc=repair_qc,quality_gate=candidate_gate(repaired))
+                                    except BenchmarkDeadline:raise
+                                    except (ValueError,RuntimeError,OSError) as exc:
+                                        row["head_repair"]={"attempted":True,"applied":False,"error":str(exc)}
+                                else:
+                                    row["head_repair"]={"attempted":False,"reason":"not_isolated_upper_detail_failure"}
                             if layout and "matte" in row and row.get("quality_gate", {}).get("status") != "rejected":
                                 try:
                                     layout_name=Path(name).stem+"_layout.png"

@@ -11,7 +11,7 @@ from threading import RLock
 from uuid import uuid4
 
 from PIL import Image, ImageOps
-from character_art import ART_REVISION, STYLE_CORE, STYLE_DETAIL, FACE_DETAIL, CLOTHING, direction_text, art_checklist, validate_direction
+from character_art import ART_REVISION, STYLE_CORE, STYLE_DETAIL, FACE_DETAIL, CLOTHING, PROPORTION_CORE, direction_text, art_checklist, validate_direction
 
 MODELS = {
     "sdxl": "stabilityai/stable-diffusion-xl-base-1.0",
@@ -29,8 +29,8 @@ IP_WEIGHTS = {
 }
 # Generic original game-art direction, not a reproduction of a named game asset.
 STYLE_ID = "original_cel_rpg_v1"
-STYLE = ("hand-drawn 2D RPG sprite, dark ink contours, flat colors, two-tone cel shading, "
-         "graphic highlights, expressive eyes, defined hair strands, stylized adult proportions")
+STYLE = ("hand-drawn 2D RPG sprite, medieval fantasy, dark ink contours, flat colors, two-tone cel shading, "
+         "graphic highlights, expressive eyes, defined hair strands, compact stylized adult proportions")
 NEGATIVE = "blurry, low quality, extra limbs, malformed hands, cropped head, cropped feet"
 SPRITE_NEGATIVE = ("photorealism, 3d render, painterly brush texture, heavy airbrushing, "
                    "cluttered costume, incoherent ornaments, extreme proportions, "
@@ -112,7 +112,7 @@ def bounded_prompts(pipe, prompt, sprite, single_character=False, negative_detai
         # suppress anatomy or art constraints from both 75-token budgets.
         neg = ", ".join(x for x in (SINGLE_NEGATIVE, ANATOMY_NEGATIVE, negative_detail, ART_NEGATIVE_CORE, "blurry, low quality") if x)
     if draft:
-        framing="one complete character, centered head to boots, plain white background, "
+        framing="one full-body character, head to boots, white background, "
     structured = direction_text(view, pose)
     # Keep view/pose and opaque adult costume ahead of long descriptions. Leave
     # portrait/edit/legacy non-single generation semantics unchanged.
@@ -121,7 +121,7 @@ def bounded_prompts(pipe, prompt, sprite, single_character=False, negative_detai
     if single_character and sprite:
         style = ", ".join(x for x in (STYLE_CORE, STYLE_DETAIL, FACE_DETAIL if view != "back" else "") if x)
         primary = framing + direction + CLOTHING
-        if draft: primary += ", finished detailed illustration, expressive face"
+        if draft: primary += ", finished cel shading, " + PROPORTION_CORE
     else:
         primary = framing + prompt
     args = {"prompt":fit_subject_prompt(tok,primary,prompt,style) if single_character and sprite else fit_prompt(tok,primary,style if sprite else ""),
@@ -134,13 +134,16 @@ def bounded_prompts(pipe, prompt, sprite, single_character=False, negative_detai
         # Keep this alternate anchor compact so distinctive costume details still fit.
         style_frame = ("clean ink, two-tone cel shading, distant full-body view, blank margins"
                        if framing_retry else "clean ink, two-tone cel shading, zoomed out full body")
-        if draft: style_frame="finished detailed cel-shaded illustration, full body, white background"
+        if draft: style_frame="cel-shaded fantasy RPG art, full body, white background"
         if single_character and sprite:
             # Token budgets prioritize the pose, art and face cues on encoder 2.
             # For rear view no contradictory "expressive eyes" instruction.
             anchor = ", ".join(x for x in (style_frame, direction.rstrip(", "), CLOTHING) if x)
             details = ", ".join(x for x in ("warm outlines", FACE_DETAIL if view != "back" else "", STYLE_DETAIL) if x)
-            if structured:
+            if draft:
+                # Reserve token budget for identity and outfit in both encoders.
+                anchor = ", ".join(x for x in (style_frame, direction.rstrip(", "), "fully clothed adult, compact adult proportions") if x)
+            elif structured:
                 # For an explicit directed shot, reserve artist cues even for long
                 # descriptions. Encoder 1 still gives subject details priority.
                 anchor += ", plain solid background, flat colors, adult proportions, " + ("clear face" if view != "back" else "coherent hair")
@@ -152,8 +155,13 @@ def bounded_prompts(pipe, prompt, sprite, single_character=False, negative_detai
             negative_style = ", ".join(x for x in (SINGLE_NEGATIVE, ART_NEGATIVE_CORE, negative_detail, ANATOMY_NEGATIVE) if x)
         args["negative_prompt_2"] = fit_prompt(tok2,negative_style,NEGATIVE) if sprite else fit_prompt(tok2,neg)
     if draft:
-        for key,tokenizer in (("negative_prompt",tok),("negative_prompt_2",tok2)):
-            if key in args:args[key]=fit_prompt(tokenizer,"blank face, featureless mask, mannequin, rough sketch, "+args[key])
+        # Keep framing/anatomy on encoder 1 and the caller's actual costume
+        # constraints on encoder 2, without overflowing both CLIP budgets.
+        defects="blank face, mannequin, rough sketch, ground shadow, elongated legs, modern streetwear"
+        framing_defects="cropped head, cropped feet, multiple views, background panels, extra limbs, malformed hands"
+        args["negative_prompt"]=fit_prompt(tok,framing_defects+", "+defects,negative_detail+", "+ART_NEGATIVE_CORE if negative_detail else ART_NEGATIVE_CORE)
+        if tok2 is not None:
+            args["negative_prompt_2"]=fit_prompt(tok2,", ".join(x for x in (defects,negative_detail,framing_defects) if x),ART_NEGATIVE_CORE)
     return args
 
 
@@ -948,8 +956,29 @@ class LocalEngine:
                 status("Перевіряю фон та силует…")
                 image,matte_method,qc,matte_errors=self.matte_candidate(image)
                 if stop(): raise GenerationCancelled("Генерацію зупинено.")
+                base_generation=self.last_run
+                repair_audit=None
+                if draft_retry and reference is None and control is None and identity is None:
+                    from head_detail_repair import repairable,repair_head
+                    if repairable(qc):
+                        previous=image.copy();previous_qc=qc
+                        try:
+                            image,qc,mask,repair_audit=repair_head(self,image,qc,prompt,
+                                seed=(current_seed+1000003)%2**63,status=status,stop=stop)
+                            if repair_audit["applied"]:
+                                previous.save(path.with_suffix(".before_repair.png"),format="PNG")
+                                mask.save(path.with_suffix(".repair_mask.png"),format="PNG")
+                                repair_audit["before_file"]=path.with_suffix(".before_repair.png").name
+                                repair_audit["mask_file"]=path.with_suffix(".repair_mask.png").name
+                        except GenerationCancelled:raise
+                        except (ValueError,RuntimeError,OSError) as exc:
+                            image,qc=previous,previous_qc
+                            path.with_suffix(".before_repair.png").unlink(missing_ok=True)
+                            path.with_suffix(".repair_mask.png").unlink(missing_ok=True)
+                            repair_audit={"attempted":True,"applied":False,"error":str(exc)}
                 image.save(path,format="PNG")
-                report=dict(qc,seed=current_seed,matte_method=matte_method,generation=self.last_run,
+                report=dict(qc,seed=current_seed,matte_method=matte_method,generation=base_generation,
+                            auto_head_repair=repair_audit,
                             matte_errors=matte_errors,source_sha256=hashlib.sha256(raw.read_bytes()).hexdigest(),
                             candidate_sha256=hashlib.sha256(path.read_bytes()).hexdigest(),retry_negative_detail=feedback,framing_retry=framing_retry,
                             art_review=art_checklist(view,pose))

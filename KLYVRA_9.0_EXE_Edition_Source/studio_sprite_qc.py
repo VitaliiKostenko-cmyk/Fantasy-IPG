@@ -103,6 +103,22 @@ def apply_draft_detail_gate(image,report):
     evidence={"upper_region_pixels":total,"dominant_color_fraction":round(dominant/max(1,total),4),
               "dominant_fraction_of_foreground":round(dominant/full,4)}
     report["draft_head_detail"]=evidence
+    # Wide near-neutral bands close to the feet can survive color matting.
+    # Flag rather than erase: grey clothing/props can legitimately be present.
+    band_rows=[]
+    width=X-x
+    for offset in range(max(0,Y-round((Y-y)*.16)),Y):
+        run=longest=0
+        for r,g,b,a in im.crop((x,offset,X,offset+1)).getdata():
+            if a>=128 and max(r,g,b)-min(r,g,b)<=24 and 195<=r+g+b<=696:
+                run+=1; longest=max(longest,run)
+            else:run=0
+        if longest>=max(16,round(width*.45)):band_rows.append(offset)
+    consecutive=max((sum(y+i in band_rows for i in range(3)) for y in band_rows),default=0)
+    report["possible_ground_shadow"]={"wide_neutral_rows":len(band_rows),"minimum_width_fraction":.45}
+    if consecutive>=3:
+        if "possible_ground_shadow" not in report["issues"]:report["issues"].append("possible_ground_shadow")
+        report["passed"]=False
     if total>=256 and dominant/total>.40 and dominant/full>.065:
         if "draft_low_head_detail" not in report["issues"]:report["issues"].append("draft_low_head_detail")
         report["passed"]=False

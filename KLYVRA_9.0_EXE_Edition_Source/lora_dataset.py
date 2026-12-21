@@ -140,6 +140,7 @@ if __name__ == "__main__":
     p.add_argument("manifest");p.add_argument("output")
     p.add_argument("--resolution", type=int, default=1024)
     p.add_argument("--seed",type=int,default=42)
+    p.add_argument("--canvas-mode",choices=("square","portrait"),default="square")
     p.add_argument("--validation-fraction",type=float,default=.2)
     a=p.parse_args()
     print(json.dumps(prepare(a.manifest,a.output,a.validation_fraction,a.seed,a.resolution,a.canvas_mode)["counts"]))

@@ -1,0 +1,103 @@
+{
+  "run": 50885157700,
+  "actual_model": "stabilityai/stable-diffusion-xl-base-1.0",
+  "device": "CPU",
+  "technical_passed_at_10_10": 2,
+  "reviewed": [
+    {
+      "case": "original_dark_elf",
+      "seed": 137,
+      "seconds": 405.336,
+      "technical_at_10_10": {
+        "passed": true,
+        "issues": [],
+        "size": [
+          640,
+          960
+        ],
+        "transparent_fraction": 0.7633,
+        "foreground_fraction": 0.2367,
+        "low_alpha_fraction": 0.0,
+        "visible_border_fraction": 0.0,
+        "fragment_fraction": 0.0,
+        "frame_contact": false,
+        "margins": {
+          "left": 0.2719,
+          "top": 0.0708,
+          "right": 0.2844,
+          "bottom": 0.0771
+        },
+        "bbox": [
+          174,
+          68,
+          458,
+          886
+        ],
+        "secondary_foreground_regions": [],
+        "panel_bands": [],
+        "major_regions": 1,
+        "requires_human_review": true,
+        "anatomy_verified": false,
+        "style_verified": false,
+        "draft_head_detail": {
+          "upper_region_pixels": 19418,
+          "dominant_color_fraction": 0.0824,
+          "dominant_fraction_of_foreground": 0.011
+        },
+        "raw_edge_evidence": {}
+      },
+      "visual_review": "rejected",
+      "reason": "Improved detailed face and silhouette; wrong hair/ears, open midriff instead of closed jacket, high heels instead of ankle boots; hands awkward. Reject as final art and training source.",
+      "approved_for_training": false,
+      "approved_for_game": false
+    },
+    {
+      "case": "original_sage_independent",
+      "seed": 193,
+      "seconds": 365.923,
+      "technical_at_10_10": {
+        "passed": true,
+        "issues": [],
+        "size": [
+          640,
+          960
+        ],
+        "transparent_fraction": 0.7513,
+        "foreground_fraction": 0.2487,
+        "low_alpha_fraction": 0.0,
+        "visible_border_fraction": 0.0,
+        "fragment_fraction": 0.0004,
+        "frame_contact": false,
+        "margins": {
+          "left": 0.2062,
+          "top": 0.1187,
+          "right": 0.225,
+          "bottom": 0.1198
+        },
+        "bbox": [
+          132,
+          114,
+          496,
+          845
+        ],
+        "secondary_foreground_regions": [],
+        "panel_bands": [],
+        "major_regions": 1,
+        "requires_human_review": true,
+        "anatomy_verified": false,
+        "style_verified": false,
+        "draft_head_detail": {
+          "upper_region_pixels": 19593,
+          "dominant_color_fraction": 0.0557,
+          "dominant_fraction_of_foreground": 0.0071
+        },
+        "raw_edge_evidence": {}
+      },
+      "visual_review": "rejected",
+      "reason": "Improved face and cel shading; coat open, pale instead of dark trousers, tall boots, exaggerated wide stance, ground shadow and detached speck survive matte. Reject as final art and training source.",
+      "approved_for_training": false,
+      "approved_for_game": false
+    }
+  ],
+  "note": "Developer visual inspection, not user approval. No generated drafts admitted to independent LoRA data."
+}

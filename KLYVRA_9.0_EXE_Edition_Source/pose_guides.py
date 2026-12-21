@@ -23,7 +23,12 @@ POSES = {
     "alert": (-58, -120, 53, 118, -29, -8, 27, 6),
     "seated": (-20, -60, 24, 65, -76, 0, 76, 0),
 }
-LENGTHS = {"upper_arm":1.2,"forearm":1.08,"thigh":1.55,"shin":1.52}
+# Compact adult fantasy illustration: shorter legs relative to a readable
+# adult face. One fixed rig for all poses; not a child/chibi body.
+LENGTHS = {"upper_arm":1.17,"forearm":1.05,"thigh":1.38,"shin":1.34}
+PROPORTION_REVISION = "compact_adult_fantasy_v1"
+HEAD_TOP = .02
+HEAD_HEIGHT = .96
 
 
 def joints(pose):
@@ -31,7 +36,7 @@ def joints(pose):
         raise ValueError("Unknown pose")
     a,b,c,d,e,f,g,h = POSES[pose]
     p = {"nose":(0,0.64),"neck":(0,1.12),"r_shoulder":(-.78,1.23),
-         "l_shoulder":(.78,1.23),"r_hip":(-.54,3.15),"l_hip":(.54,3.15),
+         "l_shoulder":(.78,1.23),"r_hip":(-.54,3.02),"l_hip":(.54,3.02),
          "r_eye":(-.19,.49),"l_eye":(.19,.49),"r_ear":(-.42,.58),"l_ear":(.42,.58)}
     def advance(parent,length,angle):
         x,y=p[parent]; a=radians(angle); return (x+length*sin(a),y+length*cos(a))
@@ -105,7 +110,7 @@ def prepare(output, prompt, identity=None, lora=None, size=(768,1152), seed=42, 
             for scale in (.5,.8,1.)]
     manifest={"profiles":profiles,"cases":cases}
     (output/"manifest.json").write_text(json.dumps(manifest,indent=2),encoding="utf-8")
-    (output/"rig.json").write_text(json.dumps({"units":"relative head-height units","poses":{p:joints(p) for p in POSES},
+    (output/"rig.json").write_text(json.dumps({"units":"relative head-height units","proportion_revision":PROPORTION_REVISION,"poses":{p:joints(p) for p in POSES},
                                               "bone_lengths":bone_lengths(joints("neutral"))},indent=2),encoding="utf-8")
     return output/"manifest.json"
 

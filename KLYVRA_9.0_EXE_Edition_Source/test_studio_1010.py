@@ -36,7 +36,7 @@ class ReviewRegressions(unittest.TestCase):
     def test_rejected_art_ledger_and_independent_reference(self):
         root=Path(__file__).parent
         ledger=json.loads((root/'lora_rejected_samples.json').read_text())
-        self.assertEqual(len(ledger['samples']),8)
+        self.assertGreaterEqual(len(ledger['samples']),8)
         for r in ledger['samples']:
             with self.assertRaises(ValueError):reject_known_bad_sample(r['sha256'],'other')
             with self.assertRaises(ValueError):reject_known_bad_sample('reencoded',r['pixel_sha256'])

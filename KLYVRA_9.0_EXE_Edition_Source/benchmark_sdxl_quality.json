@@ -13,7 +13,7 @@
   "cases": [
     {
       "id": "original_dark_elf",
-      "prompt": "Adult dark elf woman, warm brown skin, silver-lilac high ponytail, crimson eyes, pointed ears, gold braid and earrings, closed purple embroidered jacket, dark leggings, violet ankle boots",
+      "prompt": "Adult dark elf woman, silver-lilac ponytail, brown skin, crimson eyes, pointed ears, closed violet embroidered medieval tunic, leather belt, dark leggings, flat ankle boots",
       "seeds": [
         137
       ],
@@ -26,18 +26,19 @@
         "guidance_scale": 6.5,
         "single_character": true,
         "framing_retry": true,
-        "negative_detail": "crossed legs, malformed boots, sandals, golden breastplate, cape, weapons, pale skin",
+        "negative_detail": "exposed midriff, open jacket, dark hair, high heels, crossed legs, malformed hands",
         "view": "threequarter",
         "pose": "neutral",
         "draft": true,
         "strength": 0.92
       },
       "matte": true,
-      "layout": true
+      "layout": true,
+      "head_repair": true
     },
     {
       "id": "original_sage_independent",
-      "prompt": "Adult human herbalist woman, curly auburn hair, amber eyes, freckles, teal closed coat, bronze leaf clasp, tan belt pouch, dark trousers, brown ankle boots",
+      "prompt": "Adult human herbalist, auburn curls, amber eyes, freckles, closed teal medieval travel tunic, bronze leaf clasp, leather herb pouch, dark trousers, flat brown boots",
       "seeds": [
         193
       ],
@@ -50,14 +51,15 @@
         "guidance_scale": 6.5,
         "single_character": true,
         "framing_retry": true,
-        "negative_detail": "background panels, crossed legs, sword, ribbons, cropped boots",
+        "negative_detail": "ground shadow, stray marks, open coat, white trousers, high heels, cropped boots",
         "view": "front",
         "pose": "alert",
         "draft": true,
         "strength": 0.92
       },
       "matte": true,
-      "layout": true
+      "layout": true,
+      "head_repair": true
     }
   ],
   "purpose": "art_candidate"

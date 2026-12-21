@@ -108,3 +108,20 @@ facial landmarks, narrower alert projection and increased denoising. The
 head-region flat-color warning is deliberately restricted to draft output,
 not a general anime face classifier. All four 10.8/10.9 candidates were
 rejected for game art and training. See the run-specific review JSONs.
+
+### 10.11 feedback (actual SDXL run 50885157700)
+The face and framing improved. Dark elf: wrong hair/ears, exposed midriff,
+high heels; herbalist: open coat, light trousers, tall boots, residual ground
+shadow and speck. Both remain rejected, not eligible for LoRA. Emphasize
+original adult clothed designs, restrained cel shading, specific closed outfit,
+stable poses, practical shoes and isolated silhouettes. Keep technical QC and
+operator art approval separate.
+
+Latest operator feedback: the linework and shading of the original cartographer
+are close, but body proportions and fantasy genre are not the target. Retain
+the drawing direction, prefer compact adult characters (approximately 6–6.5
+head heights as a provisional guide, not an exact character measurement),
+slightly larger readable heads and shorter legs. Prefer original medieval
+fantasy tunics, fabric, leather, clasps and practical boots instead of modern
+travel jackets. Hold this cartographer out of LoRA style training pending revised
+art approval; local training permission is not revoked.

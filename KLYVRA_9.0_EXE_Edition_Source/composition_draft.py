@@ -4,9 +4,9 @@ This is a rough spatial guide, never finished art, anatomy detection, reference
 likeness or a LoRA training image. The model can deviate from the guide.
 """
 from PIL import Image, ImageDraw
-from pose_guides import joints
+from pose_guides import joints, HEAD_HEIGHT
 
-DRAFT_REVISION="original_clothed_layout_v2"
+DRAFT_REVISION="original_clothed_fantasy_layout_v3"
 DRAFT_VIEWS=("front","threequarter")
 DRAFT_POSES=("neutral","alert","seated")
 
@@ -62,10 +62,15 @@ def make_draft(size, view="front", pose="neutral"):
         joint(xy[side+"_wrist"],.13,skin)
     d.polygon([xy["r_shoulder"],xy["l_shoulder"],point((p["l_hip"][0]+.22,p["l_hip"][1]+.27)),
                point((p["r_hip"][0]-.22,p["r_hip"][1]+.27))],fill=coat,outline=ink)
+    # Readable fantasy tunic / waist belt cues, no copied garment design.
+    belt_y=2.78
+    belt_left=point((-.68,belt_y)); belt_right=point((.68,belt_y+.11))
+    d.rectangle([belt_left,belt_right], fill=shadow, outline=ink)
+    buckle=point((0,belt_y+.055));joint(buckle,.075,"#b6a287")
     # Neutral head/neck. No facial identity is encoded.
     joint(xy["neck"],.20,skin)
-    head=point((p["nose"][0],.50));joint(head,.46,hair)
-    joint(point((p["nose"][0],.64)),.35,skin)
+    head=point((p["nose"][0],.50));joint(head,HEAD_HEIGHT/2,hair)
+    joint(point((p["nose"][0],.64)),.37,skin)
     # Minimal readable facial landmarks (not an identity or final illustration).
     # The previous unmarked face became a blank mask in actual SDXL output.
     shift=.07 if view=="threequarter" else 0

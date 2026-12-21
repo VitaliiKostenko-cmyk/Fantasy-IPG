@@ -63,6 +63,22 @@ def readiness(records, root):
                     "source_sha256":record.get("prepared_sha256"),"reviewer":record.get("reviewer"),
                     "provenance":{"original_source_sha256":record.get("original_source_sha256"),
                                   "sample_id":key}}
+            preprocess=record.get("source_preprocess")
+            if preprocess:
+                if (not isinstance(preprocess,dict) or preprocess.get("method")!="transparent_margin_only"
+                    or preprocess.get("source_sha256")!=record.get("import_sha256")
+                    or preprocess.get("new_size")!=record.get("size")):
+                    raise ValueError("Original margin preparation provenance mismatch")
+                pad=preprocess.get("pad_pixels");size=preprocess.get("original_size")
+                if type(pad) is not int or pad<1 or not isinstance(size,list) or len(size)!=2 or any(type(n) is not int or n<1 for n in size):
+                    raise ValueError("Invalid original margin preparation")
+                if [size[0]+2*pad,size[1]+2*pad]!=record["size"]:
+                    raise ValueError("Original margin dimensions mismatch")
+                restored=rgba.crop((pad,pad,pad+size[0],pad+size[1]))
+                if hashlib.sha256(str(restored.size).encode()+restored.tobytes()).hexdigest()!=preprocess.get("original_pixel_sha256"):
+                    raise ValueError("Original pixels changed during margin preparation")
+                reject_known_bad_sample(preprocess["source_sha256"],preprocess["original_pixel_sha256"])
+                sample["provenance"]["source_preprocess"]=preprocess
             generated=record.get("generated_candidate")
             if generated is not None:
                 if not isinstance(generated,dict) or generated.get("raw_sha256")!=record.get("original_source_sha256") or generated.get("candidate_sha256")!=record.get("import_sha256"):

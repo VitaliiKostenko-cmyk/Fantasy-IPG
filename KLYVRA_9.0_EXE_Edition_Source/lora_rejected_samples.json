@@ -65,6 +65,38 @@
       "sha256": "8a4795022b6977ee10f4f29faf243dd042318670de45518eaad207a3f7d890f5",
       "pixel_sha256": "db22da83f037d9ec0ef2df7cfb384529414a10bdf610c44e386335fb634f4ed2",
       "reason": "Small subject, hand and footwear detail weak, minimal shading; incorrect trousers and missing detail."
+    },
+    {
+      "run": 50885157700,
+      "case": "original_dark_elf",
+      "kind": "raw",
+      "sha256": "3979c545d39fa5df92fd9a56c3596c27b31c6bf7a0f67ea7c5f4b132509b64ce",
+      "pixel_sha256": "484db02d98f690b54efa9b4b9c668439258d030ef2368fbe2a952b3de92b7599",
+      "reason": "Improved detailed face and silhouette; wrong hair/ears, open midriff instead of closed jacket, high heels instead of ankle boots; hands awkward. Reject as final art and training source."
+    },
+    {
+      "run": 50885157700,
+      "case": "original_dark_elf",
+      "kind": "matte",
+      "sha256": "f09038070b6ac9a1530bd15a33da821194f64f720631fbe062c318f0e5d7e940",
+      "pixel_sha256": "090439844b1ff2fc9c791a01726813ba036810ecc953bc0d8d8814e97344dedd",
+      "reason": "Improved detailed face and silhouette; wrong hair/ears, open midriff instead of closed jacket, high heels instead of ankle boots; hands awkward. Reject as final art and training source."
+    },
+    {
+      "run": 50885157700,
+      "case": "original_sage_independent",
+      "kind": "raw",
+      "sha256": "8ebe88917360868d76f46e58e016fa14adeec9784be2c506ae2ff0a01772bac7",
+      "pixel_sha256": "3f287f5a3c351820a4fa0e3ff6f181f0875f1d9895c0deec1bf5fff4b8d051b5",
+      "reason": "Improved face and cel shading; coat open, pale instead of dark trousers, tall boots, exaggerated wide stance, ground shadow and detached speck survive matte. Reject as final art and training source."
+    },
+    {
+      "run": 50885157700,
+      "case": "original_sage_independent",
+      "kind": "matte",
+      "sha256": "dfd365cabbd06e2057c73291e866cf1a78ffa9b7c98f8d7713d380a05b7e2a4e",
+      "pixel_sha256": "36009401ee7890cc7122ff10d5a6cf4f6e2606b35ed6ef6f8fbc5a1f82c01ec9",
+      "reason": "Improved face and cel shading; coat open, pale instead of dark trousers, tall boots, exaggerated wide stance, ground shadow and detached speck survive matte. Reject as final art and training source."
     }
   ]
 }

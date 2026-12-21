@@ -2,6 +2,7 @@
 import json
 from pathlib import Path
 from uuid import uuid4
+from PIL import Image
 from studio_assets import atomic_json,digest,stamp
 from local_engine import open_image
 from lora_dataset import RIGHTS,prepare,reject_known_bad_sample
@@ -31,9 +32,26 @@ class TrainingStudio:
         for r in rows:
             if r.get('import_sha256')==sha:return r
         im=open_image(source)
-        qc=inspect_sprite(im)
-        if not qc['passed'] or looks_like_filled_panel(im.getchannel('A')):raise ValueError('Потрібен окремий прозорий спрайт без технічного браку.')
         import hashlib
+        original_pixels=hashlib.sha256(str(im.size).encode()+im.tobytes()).hexdigest()
+        reject_known_bad_sample(sha,original_pixels)
+        qc=inspect_sprite(im);preprocess=None
+        # Manual originals may lack breathing room although the whole solid
+        # silhouette is inside the frame. Pad without cropping/resampling.
+        # Never rehabilitate a clipped or rejected generation this way.
+        if ((seed_record is None or seed_record.get("allow_margin_padding") is True) and candidate_source is None and
+            set(qc["issues"])=={"clipped_or_no_margin"} and not qc["frame_contact"]
+            and not looks_like_filled_panel(im.getchannel("A")) and not raw_edge_evidence(im)):
+            pad=max(16,round(min(im.size)*.04))
+            size=(im.width+2*pad,im.height+2*pad)
+            if size[0]*size[1]>16000000:raise ValueError("Оригінал завеликий після додавання відступів.")
+            padded=Image.new("RGBA",size);padded.paste(im,(pad,pad))
+            if padded.crop((pad,pad,pad+im.width,pad+im.height)).tobytes()!=im.tobytes():
+                raise RuntimeError("Під час додавання відступів змінено пікселі.")
+            preprocess={"method":"transparent_margin_only","pad_pixels":pad,"original_size":list(im.size),
+                        "source_sha256":sha,"original_pixel_sha256":original_pixels,"new_size":list(size)}
+            im=padded;qc=inspect_sprite(im)
+        if not qc['passed'] or looks_like_filled_panel(im.getchannel('A')):raise ValueError('Потрібен окремий прозорий спрайт без технічного браку.')
         pixels=hashlib.sha256(str(im.size).encode()+im.tobytes()).hexdigest()
         reject_known_bad_sample(sha,pixels)
         if any(r.get('pixel_sha256')==pixels for r in rows):raise ValueError('Ті самі пікселі вже у наборі; дублікати не допускаються.')
@@ -48,6 +66,7 @@ class TrainingStudio:
                  'source_family':group,'role':'original_single_character','rights_confirmed':False,
                  'rights':None,'permission_note':'','approved_for_training':False,'reviewer':'',
                  'staged_at':stamp(),'technical':qc}
+            if preprocess:row['source_preprocess']=preprocess
             if seed_record:
                 if seed_record.get('approved_for_training') is not True or seed_record.get('rights') not in RIGHTS or not seed_record.get('permission_note') or not seed_record.get('reviewer'):
                     raise ValueError('Немає явного дозволу для референсу.')
@@ -71,7 +90,7 @@ class TrainingStudio:
         generation=report.get('generation') or {}
         condition=row.get('conditioning') or {}
         scales=generation.get('adapter_scales') or {}
-        if (row.get('parent') or row.get('references') or any(condition.get(k) for k in ('reference','identity','control','style','guided','draft'))
+        if (report.get("auto_head_repair") or row.get('parent') or row.get('references') or any(condition.get(k) for k in ('reference','identity','control','style','guided','draft'))
             or generation.get('mode')!='text' or not all(k in scales for k in ('identity','control','lora'))
             or any(scales.get(k) is not None for k in ('identity','control','lora'))):
             raise ValueError('Ця команда лише для незалежного текстового спрайта без референсу, правок і LoRA. Пов’язані роботи додавайте в одне сімейство.')
@@ -90,6 +109,24 @@ class TrainingStudio:
         rec=json.loads((self.reference_root/'approved_training.json').read_text(encoding='utf-8'))
         if rec.get('schema')!=1 or rec.get('file')!='approved.png':raise ValueError('Некоректний запис дозволу.')
         return self.stage(self.reference_root/'approved.png',rec['source_family'],rec['caption'],seed_record=rec)
+    def seed_all(self):
+        first=self.seed()
+        rows=[first] if first is not None else []
+        if not self.reference_root:return rows
+        path=self.reference_root/"approved_additional_training.json"
+        if not path.exists():return rows
+        spec=json.loads(path.read_text(encoding="utf-8"))
+        entries=spec.get("references")
+        if spec.get("schema")!=1 or not isinstance(entries,list) or not 1<=len(entries)<=16:
+            raise ValueError("Некоректний реєстр додаткових дозволених референсів.")
+        for rec in entries:
+            name=rec.get("file")
+            if not isinstance(name,str) or Path(name).name!=name or name=="approved.png":
+                raise ValueError("Некоректний шлях додаткового референсу.")
+            if rec.get("role")!="original_single_character" or rec.get("sha256")!=rec.get("original_source_sha256"):
+                raise ValueError("Некоректне походження додаткового референсу.")
+            rows.append(self.stage(self.reference_root/name,rec["source_family"],rec["caption"],seed_record=rec))
+        return rows
     def review(self,selector,rights,note):
         if rights not in RIGHTS or not note.strip():raise ValueError('Потрібні тип прав та явне підтвердження дозволу на навчання.')
         rows=self.load(); matches=[r for r in rows if r['sample_id'].startswith(selector)]
