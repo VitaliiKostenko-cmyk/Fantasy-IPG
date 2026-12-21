@@ -13,7 +13,7 @@
   "cases": [
     {
       "id": "original_dark_elf",
-      "prompt": "Adult dark elf woman, lilac ponytail, brown skin, crimson eyes, pointed ears, closed violet medieval tunic, dark trousers, flat ankle boots, empty hands",
+      "prompt": "Adult dark elf woman, empty hands, lilac ponytail, brown skin, crimson eyes, pointed ears, closed violet medieval tunic, dark trousers, flat ankle boots",
       "seeds": [
         137
       ],
@@ -26,11 +26,11 @@
         "guidance_scale": 6.5,
         "single_character": true,
         "framing_retry": true,
-        "negative_detail": "long legs, corset, tall boots, high heels, exposed midriff, giant shoulder armor, weapons , chibi, childlike body",
+        "negative_detail": "sword, dagger, blade, weapons, tall boots, high heels, exposed midriff, corset, long legs, chibi, childlike body",
         "view": "threequarter",
         "pose": "neutral",
         "draft": true,
-        "strength": 0.84
+        "strength": 0.8
       },
       "matte": true,
       "layout": true,
@@ -38,7 +38,7 @@
     },
     {
       "id": "original_sage_independent",
-      "prompt": "Adult human herbalist woman, auburn curls, amber eyes, freckles, closed teal fantasy tunic, bronze leaf clasp, herb pouch, dark trousers, flat brown boots, empty hands",
+      "prompt": "Adult human herbalist woman, empty hands, auburn curls, amber eyes, freckles, closed teal fantasy tunic, bronze leaf clasp, herb pouch, dark trousers, flat brown boots",
       "seeds": [
         193
       ],
@@ -51,11 +51,11 @@
         "guidance_scale": 6.5,
         "single_character": true,
         "framing_retry": true,
-        "negative_detail": "sword, torch, weapons, staff, open coat, white trousers, tall boots, ground shadow , chibi, childlike body",
+        "negative_detail": "white trousers, tall boots, high heels, sword, weapons, staff, open coat, hands on hips, long legs, chibi, childlike body",
         "view": "front",
         "pose": "alert",
         "draft": true,
-        "strength": 0.84
+        "strength": 0.8
       },
       "matte": true,
       "layout": true,

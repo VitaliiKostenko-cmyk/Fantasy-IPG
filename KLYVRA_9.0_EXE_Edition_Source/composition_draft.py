@@ -7,9 +7,9 @@ from PIL import Image, ImageDraw
 from pose_guides import joints, HEAD_HEIGHT
 from math import hypot
 
-DRAFT_REVISION="original_clothed_fantasy_layout_v5"
+DRAFT_REVISION="original_clothed_fantasy_layout_v6"
 DRAFT_STRENGTH=.88
-DRAFT_RETRY_STRENGTH=.84
+DRAFT_RETRY_STRENGTH=.80
 DRAFT_VIEWS=("front","threequarter")
 DRAFT_POSES=("neutral","alert","seated")
 
@@ -34,7 +34,7 @@ def make_draft(size, view="front", pose="neutral", *, wide_margin=False):
     p={k:project(q) for k,q in p.items()}
     # Include head, hair, hands and footwear in bounds BEFORE calculating scale.
     # Enough margin even on alert poses with wide arms. Do not crop the guide.
-    minx=min(x for x,y in p.values())-.47; maxx=max(x for x,y in p.values())+.47
+    minx=min(x for x,y in p.values())-.53; maxx=max(x for x,y in p.values())+.53
     miny=min(0,min(y for x,y in p.values())-.42);maxy=max(y for x,y in p.values())+.45
     if type(wide_margin) is not bool:raise ValueError("wide_margin must be boolean")
     width_budget,height_budget=(.75,.78) if wide_margin else (.80,.86)
@@ -46,8 +46,8 @@ def make_draft(size, view="front", pose="neutral", *, wide_margin=False):
     # Softly tapered, anatomically readable silhouettes instead of a
     # cylindrical mannequin. Neutral palette is deliberately NOT an identity
     # or a particular garment colour specification.
-    ink="#514850";coat="#a69c98";shadow="#827779";pants="#827e87"
-    pants_dark="#676370";skin="#dec9b5";skin_dark="#bfa38f";hair="#776c70"
+    ink="#514850";coat="#a69c98";shadow="#827779";pants="#585761"
+    pants_dark="#41414b";skin="#dec9b5";skin_dark="#bfa38f";hair="#776c70"
     def poly(points,fill,outline=ink):
         d.polygon(points,fill=fill,outline=outline,width=max(1,round(.014*scale)))
     def shape(coords,fill,outline=ink):
@@ -81,7 +81,8 @@ def make_draft(size, view="front", pose="neutral", *, wide_margin=False):
         def boot(dx,dy):return (round(x+sign*dx*scale),round(y+dy*scale))
         poly([boot(-.14,-.28),boot(.14,-.28),boot(.15,.03),
               boot(.34,.16),boot(.36,.28),boot(.27,.34),boot(-.20,.34),boot(-.21,.14)],
-             "#655960")
+             "#8d7060")
+        d.line([boot(-.14,-.20),boot(.14,-.20)],fill=ink,width=max(1,round(.022*scale)))
         d.line([boot(-.17,.26),boot(.32,.26)],fill=ink,width=max(1,round(.03*scale)))
     # Natural upper/lower arm widths and one continuous sleeve silhouette.
     for side in ("r","l"):
@@ -94,10 +95,13 @@ def make_draft(size, view="front", pose="neutral", *, wide_margin=False):
         def hand(along,across):
             return (round(x+(along*ux+across*nx)*scale),
                     round(y+(along*uy+across*ny)*scale))
-        poly([hand(-.06,-.10),hand(.12,-.125),hand(.27,-.075),
-              hand(.28,.055),hand(.17,.12),hand(.01,.11)],skin)
-        d.line([hand(.11,-.075),hand(.19,-.05),hand(.19,.04)],fill=skin_dark,
-               width=max(1,round(.016*scale)))
+        poly([hand(-.06,-.09),hand(.13,-.12),hand(.21,-.17),
+              hand(.28,-.13),hand(.23,-.065),hand(.41,-.075),
+              hand(.45,-.025),hand(.43,.075),hand(.34,.12),hand(.12,.12),
+              hand(-.03,.085)],skin)
+        for across in (-.025,.035,.085):
+            d.line([hand(.28,across),hand(.39,across)],fill=skin_dark,
+                   width=max(1,round(.012*scale)))
     # Original closed fantasy tunic: shoulder slope, waist, flared lower
     # fabric, collar, belt and an offset closure, without a copied design.
     # The seated guide keeps the lower hem clear of the projected knees.

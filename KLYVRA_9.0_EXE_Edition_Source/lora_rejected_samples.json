@@ -193,6 +193,70 @@
       "sha256": "5e6483306fe4064308aac3abb52a9b667bebecf1819705e55f4678dfd0c5ce84",
       "pixel_sha256": "c57e52f585a18cf13898b0571fbdea1b44b345c58835a9a22c2166f052a8115f",
       "reason": "Readable face and improved feminine fantasy costume, but near-zero top/bottom breathing room (5 px), overly long legs, tall boots and white trousers instead of dark trousers. One hand holds a leaf rather than remaining empty. Reject."
+    },
+    {
+      "run": 50905010819,
+      "case": "original_dark_elf",
+      "kind": "raw",
+      "sha256": "f1a088db4e9f55c43945075b5bb9dba88cb64725f65c057f526beff1e0be5a4c",
+      "pixel_sha256": "8a3fc4d39d5434354b6982dbf054fccc8d78d0b4b16ff981b0be4121d998838d",
+      "reason": "Unwanted sword and tall boots; pale instead of requested brown skin, elongated legs, incorrect hair and costume; enclosed white side/hair gaps."
+    },
+    {
+      "run": 50905010819,
+      "case": "original_dark_elf",
+      "kind": "matte",
+      "sha256": "a505a0117fa64e894332e1c58949acea90c47669d22b4a996f2582b228d3c83b",
+      "pixel_sha256": "5e85bd41839d3a4f731bc0f508a3a1e34131c6e92627cf6f530475e7f8e68d47",
+      "reason": "Unwanted sword and tall boots; pale instead of requested brown skin, elongated legs, incorrect hair and costume; enclosed white side/hair gaps."
+    },
+    {
+      "run": 50905010819,
+      "case": "original_dark_elf",
+      "kind": "layout",
+      "sha256": "5b4107bdf2cf47cb68a6b462bfad0ff972a4260383a8902a200159d9edaae8bd",
+      "pixel_sha256": "9a99bca8caedf047710d878425c1060c2cd07d08576333a03ef10de9c2e01981",
+      "reason": "Unwanted sword and tall boots; pale instead of requested brown skin, elongated legs, incorrect hair and costume; enclosed white side/hair gaps."
+    },
+    {
+      "run": 50905010819,
+      "case": "original_dark_elf",
+      "kind": "gap_cleaned_matte",
+      "sha256": "7529d2a72728e95eed375ab9bb59295b8fdd0d1b42694c95b4b81b67306bc800",
+      "pixel_sha256": "f4f2258a700db6e987a7c450fcc96a784cde8b6e927743e6ff6ca6cb4a606834",
+      "reason": "Unwanted sword and tall boots; pale instead of requested brown skin, elongated legs, incorrect hair and costume; enclosed white side/hair gaps."
+    },
+    {
+      "run": 50905010819,
+      "case": "original_sage_independent",
+      "kind": "raw",
+      "sha256": "b8e5ff44ff96329a74b9888bce4652017fff552c1d46fb04fb5e2d1d6a2ce162",
+      "pixel_sha256": "51cbe8b2e98e33ae66001ea96313096acaaabc6205bf4c1410e3eec60c6e00f8",
+      "reason": "Readable face but cream instead of dark trousers, tall boots, broad pose and malformed fingers, enclosed white arm gaps."
+    },
+    {
+      "run": 50905010819,
+      "case": "original_sage_independent",
+      "kind": "matte",
+      "sha256": "dc53ed4ea76d07b118e1f95e532f9865b668bde7956a17adfbaa76644a611e64",
+      "pixel_sha256": "604e2ba6f9fb76a1b378b485a9500f10d17c4fc70f0c97f72e873d3e664b1468",
+      "reason": "Readable face but cream instead of dark trousers, tall boots, broad pose and malformed fingers, enclosed white arm gaps."
+    },
+    {
+      "run": 50905010819,
+      "case": "original_sage_independent",
+      "kind": "layout",
+      "sha256": "e97d6c19e81a628b6d31869761470f46f5cd5b83583ef6be8d246dbe191bfca0",
+      "pixel_sha256": "9927f61cf659b5b4c5b800995585a582dd83c899fd61bb6cc08e5a91a43b8bb4",
+      "reason": "Readable face but cream instead of dark trousers, tall boots, broad pose and malformed fingers, enclosed white arm gaps."
+    },
+    {
+      "run": 50905010819,
+      "case": "original_sage_independent",
+      "kind": "gap_cleaned_matte",
+      "sha256": "59efbaeac1bc5243b17279be68e234c6105b994773dde131a9862d62404376dc",
+      "pixel_sha256": "14ea6908c994a114f4526285b861a5c109154ed9815620d75604276c6188dd0e",
+      "reason": "Readable face but cream instead of dark trousers, tall boots, broad pose and malformed fingers, enclosed white arm gaps."
     }
   ]
 }

@@ -1,7 +1,7 @@
 ﻿[Setup]
 AppId=KLYVRA.LocalStudio
 AppName=KLYVRA
-AppVersion=10.13
+AppVersion=10.14
 DefaultDirName={localappdata}\Programs\KLYVRA
 UsePreviousAppDir=no
 DisableDirPage=no
@@ -10,7 +10,7 @@ PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir=..\release
-OutputBaseFilename=KLYVRA_10.13_Setup_x64
+OutputBaseFilename=KLYVRA_10.14_Setup_x64
 Compression=lzma2
 SolidCompression=yes
 DisableProgramGroupPage=yes

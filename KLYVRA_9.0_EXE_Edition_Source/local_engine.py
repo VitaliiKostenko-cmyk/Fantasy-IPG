@@ -107,6 +107,19 @@ def fit_subject_prompt(tokenizer, prefix, subject, suffix="", *, tail_priority=F
     return result
 
 
+def fit_negative_clauses(tokenizer,*groups):
+    """Keep complete, unique negative constraints within each encoder budget."""
+    selected=[]
+    limit=None if tokenizer is None else tokenizer.model_max_length-tokenizer.num_special_tokens_to_add(pair=False)
+    for group in groups:
+        for clause in (x.strip() for x in group.split(",") if x.strip()):
+            if clause.casefold() in {x.casefold() for x in selected}:continue
+            candidate=", ".join(selected+[clause])
+            if limit is None or len(tokenizer.encode(candidate,add_special_tokens=False))<=limit:
+                selected.append(clause)
+    return ", ".join(selected)
+
+
 def bounded_prompts(pipe, prompt, sprite, single_character=False, negative_detail="", framing_retry=False, *, view=None, pose=None, draft=False):
     tok = getattr(pipe,"tokenizer",None)
     tok2 = getattr(pipe,"tokenizer_2",None)
@@ -125,7 +138,7 @@ def bounded_prompts(pipe, prompt, sprite, single_character=False, negative_detai
         # Shorter direction leaves real CLIP tokens for identity and outfit.
         # The original posed geometry separately expresses the stance.
         structured=", ".join(x for x in ({"front":"front view","threequarter":"three-quarter view"}.get(view),
-             {"neutral":"relaxed stance","alert":"ready stance, bent elbows","seated":"seated, feet visible"}.get(pose)) if x)
+             {"neutral":"relaxed stance","alert":"relaxed ready stance, bent elbows","seated":"seated, feet visible"}.get(pose)) if x)
     # Keep view/pose and opaque adult costume ahead of long descriptions. Leave
     # portrait/edit/legacy non-single generation semantics unchanged.
     direction = (structured + ", ") if structured else ""
@@ -172,9 +185,9 @@ def bounded_prompts(pipe, prompt, sprite, single_character=False, negative_detai
         # constraints on encoder 2, without overflowing both CLIP budgets.
         defects="blank face, mannequin, rough sketch, cast shadow, ground shadow, elongated legs, modern streetwear"
         framing_defects="cropped head, cropped feet, multiple views, background panels, extra limbs, malformed hands"
-        args["negative_prompt"]=fit_prompt(tok,framing_defects+", "+defects,negative_detail+", "+ART_NEGATIVE_CORE if negative_detail else ART_NEGATIVE_CORE)
+        args["negative_prompt"]=fit_negative_clauses(tok,framing_defects,defects,negative_detail,ART_NEGATIVE_CORE)
         if tok2 is not None:
-            args["negative_prompt_2"]=fit_prompt(tok2,", ".join(x for x in (defects,negative_detail,framing_defects) if x),ART_NEGATIVE_CORE)
+            args["negative_prompt_2"]=fit_negative_clauses(tok2,negative_detail,defects,framing_defects,ART_NEGATIVE_CORE)
     return args
 
 
@@ -338,6 +351,7 @@ def qc_retry_negative(issues):
       "possible_background_panels":"background panels, striped backdrop, rectangular background",
       "possible_inset_or_extra_subject":"inset portrait, character sheet, detached head, second subject",
       "raw_frame_contact":"cropped head, cropped boots, figure touching frame",
+      "possible_enclosed_background":"white spaces between body and arms, enclosed background pockets",
       "possible_ground_shadow":"ground shadow, floor, stray signature, isolated background",
     }
     return ", ".join(dict.fromkeys(hints[k] for k in issues if k in hints))[:500]
@@ -891,7 +905,7 @@ class LocalEngine:
             # Only an original unreferenced draft, no identity-conditioned
             # art or existing alpha. Keep the pre-cleanup raw frame intact.
             if (generation.get("composition_draft") and
-                (generation.get("adapter_scales") or {}).get("identity") is None and
+                all((generation.get("adapter_scales") or {}).get(k) is None for k in ("identity","control","lora")) and
                 set(report["issues"])=={"possible_ground_shadow"}):
                 from ground_shadow_repair import repair_ground_shadow
                 cleaned,_,_,audit=repair_ground_shadow(best,matte_info["background_rgb"],
@@ -900,6 +914,21 @@ class LocalEngine:
                     best=cleaned;method="border_connected_color+flat_ground_shadow"
                     report=inspect(best)
                 report["ground_shadow_repair"]=audit
+            if (report["passed"] and generation.get("composition_draft") and
+                all((generation.get("adapter_scales") or {}).get(k) is None for k in ("identity","control","lora"))):
+                from enclosed_gap_repair import repair_enclosed_gaps
+                cleaned,gap_qc,_,audit=repair_enclosed_gaps(best,matte_info["background_rgb"],
+                    pose=generation.get("requested_pose"),raw_edges=raw_edges)
+                if audit["applied"]:
+                    shadow_audit=report.get("ground_shadow_repair")
+                    best=cleaned;method+="+enclosed_pockets"
+                    report=inspect(best)
+                    if shadow_audit is not None:report["ground_shadow_repair"]=shadow_audit
+                report["enclosed_gap_repair"]=audit
+                if "possible_enclosed_background" in gap_qc["issues"]:
+                    report["issues"].append("possible_enclosed_background")
+                    report["passed"]=False
+                    return best,method,report,errors
             if report["passed"]:return best,method,report,errors
             if "draft_low_head_detail" in report["issues"]:
                 return best,method,report,errors

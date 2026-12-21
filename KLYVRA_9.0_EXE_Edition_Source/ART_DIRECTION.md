@@ -208,3 +208,6 @@ checks enforce held style status even with a stale approval flag, and the
 trainer refuses datasets marked HOLD_STYLE_REVIEW. Rejected source hashes
 are checked through provenance, not just prepared image bytes. One eligible
 independent family is not sufficient to train a generalizable style LoRA.
+
+### 10.14 — actual SDXL run 50905010819
+Both 640×960 drafts passed 10.13 technical checks, but the elf has an unwanted sword, incorrect skin/hair and tall boots; the herbalist has light trousers, tall boots, broad stance and weak hand anatomy. Both have enclosed white pockets. Neither is approved. Original raw/matte/layout and locally modified candidates are excluded from training by hash. The independent alpha-only pocket heuristic removed 2776 and 6615 pixels respectively without modifying RGB, and both corrected drafts pass technical QC. It is conservative but not semantic clothing/anatomy recognition; visual review remains mandatory. Revised original 6.1-head standing guide, quieter stance, distinct short boots and darker trousers, longer hand guides, complete deduplicated negative clauses and .80 quality-trial strength are proposed fixes pending actual new SDXL results. User rejected the separately generated archivist on style/proportions; no additional training permission or eligible sample. No artistic LoRA training was performed.

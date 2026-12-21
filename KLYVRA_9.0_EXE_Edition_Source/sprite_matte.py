@@ -136,8 +136,26 @@ def save_candidate(source, output, tolerance=28, *, mask=None, draft_pose=None):
                 report.update(inspect_sprite(im))
                 report.update(method="border_connected_color+flat_ground_shadow",
                               substantial_regions=significant_components(im.getchannel("A")))
+            from enclosed_gap_repair import repair_enclosed_gaps
+            cleaned,gap_qc,removal,gap_audit=repair_enclosed_gaps(im,report["background_rgb"],
+                pose=draft_pose,raw_edges=raw_edge_evidence(open_image(source)))
+            report["enclosed_gap_repair"]=gap_audit
+            if gap_audit["applied"]:
+                before_path=output.with_suffix(".before_gaps.png")
+                mask_path=output.with_suffix(".gap_mask.png")
+                if before_path.exists() or mask_path.exists():raise FileExistsError("Gap audit output already exists")
+                im.save(before_path);removal.save(mask_path)
+                gap_audit.update(before_file=before_path.name,mask_file=mask_path.name,
+                      before_sha256=hashlib.sha256(before_path.read_bytes()).hexdigest(),
+                      mask_sha256=hashlib.sha256(mask_path.read_bytes()).hexdigest())
+                im=cleaned
+                report.update(inspect_sprite(im))
+                report.update(method=report["method"]+"+enclosed_pockets",
+                              substantial_regions=significant_components(im.getchannel("A")))
+            if "possible_enclosed_background" in gap_qc["issues"]:
+                report["enclosed_gap_qc_issue"]=True
     else:
-        if draft_pose is not None:raise ValueError("Ground shadow repair requires an automatic original draft matte")
+        if draft_pose is not None:raise ValueError("Draft repairs require an automatic original draft matte")
         mask=Path(mask).resolve()
         if mask==output:
             raise ValueError("Mask and output must be different files")

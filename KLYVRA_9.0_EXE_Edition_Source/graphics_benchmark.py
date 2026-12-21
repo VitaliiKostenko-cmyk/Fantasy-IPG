@@ -189,7 +189,7 @@ def run_manifest(manifest_path, output, factory=LocalEngine, status=print, *, ma
                                 row["raw_edge_evidence"]=raw_edges
                             try:
                                 matte_name=Path(name).stem+"_matte.png"
-                                draft_pose=opts.get("pose") if opts.get("draft") and not any(k in opts for k in ASSET_KEYS) else None
+                                draft_pose=opts.get("pose") if opts.get("draft") and not cfg.lora and not any(k in opts for k in ASSET_KEYS) else None
                                 row["matte"]=save_candidate(folder/name,folder/matte_name,draft_pose=draft_pose)
                                 row["matte"]["image"]=matte_name
                                 if opts.get("single_character"):
@@ -200,6 +200,9 @@ def run_manifest(manifest_path, output, factory=LocalEngine, status=print, *, ma
                                             from studio_sprite_qc import apply_draft_detail_gate
                                             apply_draft_detail_gate(candidate,row["studio_qc"])
                                         row["studio_qc"]["raw_edge_evidence"]=raw_edges
+                                        if row["matte"].get("enclosed_gap_qc_issue"):
+                                            row["studio_qc"]["issues"].append("possible_enclosed_background")
+                                            row["studio_qc"]["passed"]=False
                                         if raw_edges:
                                             row["studio_qc"]["issues"].append("raw_frame_contact")
                                             row["studio_qc"]["passed"]=False
