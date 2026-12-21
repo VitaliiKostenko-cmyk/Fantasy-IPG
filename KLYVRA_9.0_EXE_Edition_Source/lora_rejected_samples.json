@@ -145,6 +145,54 @@
       "sha256": "7f25275108382f2632d4a8ce0e9959a644eef417adcaac1df029eca19fdd11f1",
       "pixel_sha256": "989f1b13c846dda9d92877e5108f182a05db2eb1febc0846d6c39ab7fc09a860",
       "reason": "More compact adult fantasy character and readable face, but image deviates from planned herbalist: masculine presentation, torch and sword not requested, open coat and pale trousers. Alpha cleanup does not fix identity/outfit/pose; reject artwork for game and LoRA."
+    },
+    {
+      "run": 50902292366,
+      "case": "original_dark_elf",
+      "kind": "raw",
+      "sha256": "67ba1b82ef97a2d3673858f44a289210b5d80018a61b631e13f528c780c0d3e8",
+      "pixel_sha256": "d907dfb2238481da043c6e33fdba072ebd3832098fc5041f7c13f022fbc7e97f",
+      "reason": "Readable face and coherent purple medieval outfit, but missing pointed ears and requested lilac ponytail/crimson eyes; tall boots, elongated legs and overly long sleeves. Pale cast shadow and enclosed white gaps falsely passed 10.12 technical gate."
+    },
+    {
+      "run": 50902292366,
+      "case": "original_dark_elf",
+      "kind": "matte",
+      "sha256": "b3d78aaf730cf3789c66cffd65665ce79cc3f66dbb2dc1c917187e65725c4409",
+      "pixel_sha256": "64db67388152a54b47520cb00d833c719750985057a6277ad3a64c131f836283",
+      "reason": "Readable face and coherent purple medieval outfit, but missing pointed ears and requested lilac ponytail/crimson eyes; tall boots, elongated legs and overly long sleeves. Pale cast shadow and enclosed white gaps falsely passed 10.12 technical gate."
+    },
+    {
+      "run": 50902292366,
+      "case": "original_dark_elf",
+      "kind": "layout",
+      "sha256": "f22d71225ac183e85d1dc0e035e8f1d00dea06e9e771758f5d60cd127809b027",
+      "pixel_sha256": "89d001cd8e01a75170e4003d6a6b52c896efd1bb124444b7c99cada075937cf4",
+      "reason": "Readable face and coherent purple medieval outfit, but missing pointed ears and requested lilac ponytail/crimson eyes; tall boots, elongated legs and overly long sleeves. Pale cast shadow and enclosed white gaps falsely passed 10.12 technical gate."
+    },
+    {
+      "run": 50902292366,
+      "case": "original_dark_elf",
+      "kind": "shadow_cleaned_v2",
+      "sha256": "63302392c8c968ba304ba051bf227cb2eb6078430203bd466926eddab9b18e6f",
+      "pixel_sha256": "a7bf78dae67f42e77882b893f2c72b7e6ba4c9374ff38b5402e14f2b99611120",
+      "reason": "Readable face and coherent purple medieval outfit, but missing pointed ears and requested lilac ponytail/crimson eyes; tall boots, elongated legs and overly long sleeves. Pale cast shadow and enclosed white gaps falsely passed 10.12 technical gate."
+    },
+    {
+      "run": 50902292366,
+      "case": "original_sage_independent",
+      "kind": "raw",
+      "sha256": "4045452257a59af9c473eff8b32d780e127bd37e0510e2c705d63d15dca63e17",
+      "pixel_sha256": "9f2834f7325d55c1d1f1e59575a76d80f640c451023835bb9c25cbf7047c651e",
+      "reason": "Readable face and improved feminine fantasy costume, but near-zero top/bottom breathing room (5 px), overly long legs, tall boots and white trousers instead of dark trousers. One hand holds a leaf rather than remaining empty. Reject."
+    },
+    {
+      "run": 50902292366,
+      "case": "original_sage_independent",
+      "kind": "matte",
+      "sha256": "5e6483306fe4064308aac3abb52a9b667bebecf1819705e55f4678dfd0c5ce84",
+      "pixel_sha256": "c57e52f585a18cf13898b0571fbdea1b44b345c58835a9a22c2166f052a8115f",
+      "reason": "Readable face and improved feminine fantasy costume, but near-zero top/bottom breathing room (5 px), overly long legs, tall boots and white trousers instead of dark trousers. One hand holds a leaf rather than remaining empty. Reject."
     }
   ]
 }

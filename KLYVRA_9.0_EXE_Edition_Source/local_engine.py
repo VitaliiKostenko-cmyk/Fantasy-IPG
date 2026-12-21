@@ -97,7 +97,14 @@ def fit_subject_prompt(tokenizer, prefix, subject, suffix="", *, tail_priority=F
     order=range(len(clauses)-1,0,-1) if tail_priority else range(1,len(clauses))
     for i in order:
         if fits(assemble(selected|{i})):selected.add(i)
-    return fit_prompt(tokenizer,assemble(selected),suffix)
+    # Do not leave dangling suffix words ("coherent", "warm") when all
+    # available tokens are consumed by the actual subject. Prefer complete
+    # descriptors independent of how many tokens a phrase uses.
+    result=assemble(selected)
+    for clause in (v.strip() for v in suffix.split(",") if v.strip()):
+        candidate=", ".join((result,clause))
+        if fits(candidate):result=candidate
+    return result
 
 
 def bounded_prompts(pipe, prompt, sprite, single_character=False, negative_detail="", framing_retry=False, *, view=None, pose=None, draft=False):
@@ -112,8 +119,13 @@ def bounded_prompts(pipe, prompt, sprite, single_character=False, negative_detai
         # suppress anatomy or art constraints from both 75-token budgets.
         neg = ", ".join(x for x in (SINGLE_NEGATIVE, ANATOMY_NEGATIVE, negative_detail, ART_NEGATIVE_CORE, "blurry, low quality") if x)
     if draft:
-        framing="one full-body character, head to boots, white background, "
+        framing="one full-body sprite, white background, clear margins, "
     structured = direction_text(view, pose)
+    if draft:
+        # Shorter direction leaves real CLIP tokens for identity and outfit.
+        # The original posed geometry separately expresses the stance.
+        structured=", ".join(x for x in ({"front":"front view","threequarter":"three-quarter view"}.get(view),
+             {"neutral":"relaxed stance","alert":"ready stance, bent elbows","seated":"seated, feet visible"}.get(pose)) if x)
     # Keep view/pose and opaque adult costume ahead of long descriptions. Leave
     # portrait/edit/legacy non-single generation semantics unchanged.
     direction = (structured + ", ") if structured else ""
@@ -121,7 +133,7 @@ def bounded_prompts(pipe, prompt, sprite, single_character=False, negative_detai
     if single_character and sprite:
         style = ", ".join(x for x in (STYLE_CORE, STYLE_DETAIL, FACE_DETAIL if view != "back" else "") if x)
         primary = framing + direction + CLOTHING
-        if draft: primary += ", finished cel shading, " + PROPORTION_CORE
+        if draft: primary = framing+direction+"adult, medieval fantasy, finished cel shading, shorter legs, larger head"
     else:
         primary = framing + prompt
     args = {"prompt":fit_subject_prompt(tok,primary,prompt,style) if single_character and sprite else fit_prompt(tok,primary,style if sprite else ""),
@@ -134,7 +146,7 @@ def bounded_prompts(pipe, prompt, sprite, single_character=False, negative_detai
         # Keep this alternate anchor compact so distinctive costume details still fit.
         style_frame = ("clean ink, two-tone cel shading, distant full-body view, blank margins"
                        if framing_retry else "clean ink, two-tone cel shading, zoomed out full body")
-        if draft: style_frame="cel-shaded fantasy RPG art, full body, white background"
+        if draft: style_frame="cel-shaded fantasy RPG, full body, white background, clean ink"
         if single_character and sprite:
             # Token budgets prioritize the pose, art and face cues on encoder 2.
             # For rear view no contradictory "expressive eyes" instruction.
@@ -142,7 +154,8 @@ def bounded_prompts(pipe, prompt, sprite, single_character=False, negative_detai
             details = ", ".join(x for x in ("warm outlines", FACE_DETAIL if view != "back" else "", STYLE_DETAIL) if x)
             if draft:
                 # Reserve token budget for identity and outfit in both encoders.
-                anchor = ", ".join(x for x in (style_frame, direction.rstrip(", "), "fully clothed adult, compact adult proportions") if x)
+                anchor = ", ".join(x for x in (style_frame, direction.rstrip(", "), "clothed adult, compact proportions") if x)
+                details = "expressive eyes, flat colors, graphic highlights"
             elif structured:
                 # For an explicit directed shot, reserve artist cues even for long
                 # descriptions. Encoder 1 still gives subject details priority.
@@ -157,7 +170,7 @@ def bounded_prompts(pipe, prompt, sprite, single_character=False, negative_detai
     if draft:
         # Keep framing/anatomy on encoder 1 and the caller's actual costume
         # constraints on encoder 2, without overflowing both CLIP budgets.
-        defects="blank face, mannequin, rough sketch, ground shadow, elongated legs, modern streetwear"
+        defects="blank face, mannequin, rough sketch, cast shadow, ground shadow, elongated legs, modern streetwear"
         framing_defects="cropped head, cropped feet, multiple views, background panels, extra limbs, malformed hands"
         args["negative_prompt"]=fit_prompt(tok,framing_defects+", "+defects,negative_detail+", "+ART_NEGATIVE_CORE if negative_detail else ART_NEGATIVE_CORE)
         if tok2 is not None:
@@ -735,7 +748,7 @@ class LocalEngine:
                 if draft:
                     from composition_draft import make_draft,DRAFT_REVISION
                     draft_revision=DRAFT_REVISION
-                    sketch=make_draft(size,view,pose)
+                    sketch=make_draft(size,view,pose,wide_margin=framing_retry)
                     draft_hash=hashlib.sha256(sketch.tobytes()).hexdigest()
                     kwargs.update(image=sketch,strength=strength)
                     kwargs.pop("width");kwargs.pop("height")
@@ -803,6 +816,7 @@ class LocalEngine:
                                      art_revision=ART_REVISION if single_character and sprite else None,
                                      requested_view=view, requested_pose=pose,
                                      composition_draft=draft, draft_pixel_sha256=draft_hash, draft_revision=draft_revision,
+                                     draft_wide_margin=bool(draft and framing_retry),
                                      img2img_strength=strength if mode in ("edit","mask") else None,
                                      control_model=(self.config.control_model or CONTROL_MODELS[self.config.family]) if guide is not None else None,
                                      control_image_sha256=hashlib.sha256(guide.tobytes()).hexdigest() if guide is not None else None,
@@ -921,7 +935,7 @@ class LocalEngine:
         validate_direction(view, pose)
         if type(guided) is not bool or type(draft) is not bool:
             raise ValueError("guided and draft must be boolean")
-        from composition_draft import DRAFT_VIEWS, DRAFT_POSES, DRAFT_STRENGTH
+        from composition_draft import DRAFT_VIEWS, DRAFT_POSES, DRAFT_STRENGTH, DRAFT_RETRY_STRENGTH
         if draft and (guided or self.config.family!="sdxl" or view not in DRAFT_VIEWS or pose not in DRAFT_POSES or reference is not None or control is not None):
             raise ValueError("Draft requires SDXL front/threequarter with an explicit pose and no edit/control input")
         if type(candidates) is not int or not 1<=candidates<=3:
@@ -955,11 +969,12 @@ class LocalEngine:
             feedback=""
             framing_retry=False
             draft_retry=draft
+            prior_draft=False
             for idx in range(candidates):
                 current_seed=randbits(63) if seed is None else (seed+idx)%2**63
                 status(f"Кандидат {idx+1}/{candidates}; seed {current_seed}")
                 image=self.render(prompt,status,reference=reference,control=control,identity=identity,
-                                  strength=DRAFT_STRENGTH if draft_retry else strength,seed=current_seed,sprite=True,single_character=True,view=view,pose=pose,draft=draft_retry,
+                                  strength=(DRAFT_RETRY_STRENGTH if prior_draft and framing_retry else DRAFT_STRENGTH) if draft_retry else strength,seed=current_seed,sprite=True,single_character=True,view=view,pose=pose,draft=draft_retry,
                                   preserve_alpha=reference is not None,stop=stop,negative_detail=feedback,framing_retry=framing_retry,
                                   steps=(30 if draft_retry else 24) if self.config.family=="sdxl" else None,
                                   guidance_scale=6.5 if self.config.family=="sdxl" else None)
@@ -1005,6 +1020,7 @@ class LocalEngine:
                 feedback=qc_retry_negative(qc["issues"])
                 framing_retry=bool(reference is None and control is None and
                     set(qc["issues"]) & {"clipped_or_no_margin","visible_border","raw_frame_contact","possible_background_panels","possible_inset_or_extra_subject"})
+                prior_draft=draft_retry
                 if framing_retry and self.config.family=="sdxl" and view in DRAFT_VIEWS and pose in DRAFT_POSES:
                     draft_retry=True
                 if idx+1<candidates and framing_retry:

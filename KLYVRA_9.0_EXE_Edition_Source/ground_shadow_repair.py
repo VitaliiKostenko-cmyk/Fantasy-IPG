@@ -33,7 +33,7 @@ def repair_ground_shadow(source, background, *, pose=None, raw_edges=None):
     im=source.convert("RGBA")
     before=apply_draft_detail_gate(im,inspect_sprite(im))
     mask=Image.new("L",im.size)
-    audit={"attempted":False,"applied":False,"method":"flat_ground_shadow_v1",
+    audit={"attempted":False,"applied":False,"method":"flat_ground_shadow_v2",
            "before_pixel_sha256":_hash(im),"approved_for_game":False,
            "approved_for_training":False,"requires_human_review":True}
     def fail(reason):
@@ -53,7 +53,7 @@ def repair_ground_shadow(source, background, *, pose=None, raw_edges=None):
     colors=arr[:,:,:3].astype(np.float32)
     solid=arr[:,:,3]>=128
     chroma=colors.max(2)-colors.min(2); lum=colors.mean(2)
-    near_neutral=solid & (chroma<=24) & (lum>=65) & (lum<=232)
+    near_neutral=solid & (chroma<=32) & (lum>=65) & (lum<=240)
     best=(0,0,0,0)
     for row in range(max(0,Y-round(height*.16)-top),Y-top):
         transitions=np.diff(np.pad(near_neutral[row].astype(np.int8),(1,1)))
@@ -63,8 +63,25 @@ def repair_ground_shadow(source, background, *, pose=None, raw_edges=None):
     if length<max(16,round(width*.45)):return fail("no_wide_shadow_seed")
     line=colors[row,left:right]
     center=np.median(line,axis=0)
-    if np.max(center)-np.min(center)>25 or np.any(np.percentile(abs(line-center),85,axis=0)>9):
-        return fail("shadow_seed_not_uniform")
+    seedx=(left+right)//2
+    if np.max(center)-np.min(center)>33 or np.any(np.percentile(abs(line-center),85,axis=0)>9):
+        # A broad tinted shadow may include the dark toe of a boot and
+        # fade toward white at the opposite end. Only use a sufficiently
+        # long homogeneous sub-run; require the same connected geometry
+        # guard below, not global color-keying.
+        span=max(16,round(length*.36))
+        candidates=[]
+        for i in range(0,length-span+1,max(1,span//8)):
+            segment=line[i:i+span]
+            median=np.median(segment,axis=0)
+            spread=float(np.max(np.percentile(abs(segment-median),85,axis=0)))
+            if 130<=median.mean()<=232 and np.ptp(median)<=33 and spread<=7:
+                candidates.append((spread, float(median.mean()), i, median))
+        if not candidates:return fail("shadow_seed_not_uniform")
+        _,_,i,center=min(candidates,key=lambda c:(c[0],c[1]))
+        seedx=left+i+span//2
+        audit["seed_subrun"]=[int(left+i),int(left+i+span)]
+
     bg=np.array(background,dtype=np.float32)
     direction=bg-center; denom=float(np.dot(direction,direction))
     if denom<28**2:return fail("low_contrast_seed")
@@ -74,8 +91,7 @@ def repair_ground_shadow(source, background, *, pose=None, raw_edges=None):
     delta=colors-center
     t=(delta*direction).sum(2)/denom
     residual=np.max(abs(delta-t[:,:,None]*direction),axis=2)
-    match=solid & (t>=-.17) & (t<=.52) & (residual<=9)
-    seedx=(left+right)//2
+    match=solid & (t>=-.17) & (t<=.88) & (residual<=9)
     if not match[row,seedx]:return fail("shadow_seed_not_connected")
     component=Image.fromarray((match*255).astype(np.uint8)).copy()
     ImageDraw.floodfill(component,(seedx,row),128)
@@ -195,7 +211,7 @@ def repair_ground_shadow(source, background, *, pose=None, raw_edges=None):
             ey,ex=coords.T
             n=len(coords);gap_w=ex.max()-ex.min()+1;gap_h=ey.max()-ey.min()+1
             pix=source_pixels[ey,ex]
-            if (.004*foreground<=n<=.055*foreground and gap_h>=gap_w*1.5 and
+            if (.004*foreground<=n<=.055*foreground and (gap_h>=gap_w*1.5 or (gap_h>=gap_w*1.05 and abs(ex.mean()-central_x)>=body_width*.18)) and
                 ey.min()>=y+height*.20 and ey.max()<=y+height*.76 and
                 abs(ex.mean()-central_x)>=body_width*.10 and
                 np.max(abs(np.median(pix,axis=0)-np.array(background)))<=3 and

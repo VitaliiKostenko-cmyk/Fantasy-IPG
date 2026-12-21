@@ -171,3 +171,40 @@ without the low-denoising failure seen in 10.9. This is a new hypothesis, not a
 measured SDXL improvement yet. Compact benchmark prompts explicitly specify
 closed costumes, flat boots and empty hands. Real rendered proportions still
 require human visual confirmation.
+
+## 10.13 — actual review of SDXL run 50902292366
+
+The pretrained run produced two 640 × 960 single-character frames. Both had
+readable faces and recognizable medieval fantasy costumes, without the
+previous unwanted sword/torch. Neither met the approved artistic direction.
+The elf still had long legs, tall boots, long sleeves and no reliably
+requested elven ear/hair details. The herbalist had tall boots and pale
+trousers, and only five pixels of head/foot margin. The elf's pale warm
+ground shadow and enclosed white gaps had incorrectly passed technical QC.
+The v2 shadow screen covers the wider low-chroma tinted band; the repair
+can choose a stable sub-run of a gradient and is restricted to a thin
+exposed connected ground patch. On the same real source, alpha-only repair
+removed 31,423 pixels, including the leg gap and two side gaps; RGB remained
+byte-identical. Fine light edge fringes and all artistic defects still need
+review. Both raw frames, mattes, generated layout and cleaned elf remain
+rejected for game art and LoRA.
+
+Original composition draft v5 uses tapered limbs, better jaw and eye cues,
+a continuous opaque tunic with belt, collar and folds, and explicit flat
+short boots. The alert projection no longer compresses unrelated joints.
+A frame retry shrinks the draft's canvas occupancy and, for repeat draft
+generation, uses .84 rather than .88 denoising strength. Selected benchmark
+cases use the revised .84 draft; reduced denoising may retain geometric cues
+but risks mannequin-like render, requiring verification. Shorter positive
+anchors reserve more CLIP tokens for costume and identity; style suffixes
+are packed as complete clauses rather than truncating a final phrase.
+These are hypotheses until the next full-weight run is inspected.
+
+LoRA review: local permissions on the previously approved exact original are
+unchanged. The previous cartographer remains on art hold. An independent
+new original herbalist was explicitly not approved for the target
+proportions/style; keep it local and excluded from training. Readiness
+checks enforce held style status even with a stale approval flag, and the
+trainer refuses datasets marked HOLD_STYLE_REVIEW. Rejected source hashes
+are checked through provenance, not just prepared image bytes. One eligible
+independent family is not sufficient to train a generalizable style LoRA.

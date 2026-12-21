@@ -37,6 +37,8 @@ def readiness(records, root):
             reasons.append("training_rights_not_confirmed")
         if record.get("approved_for_training") is not True or not str(record.get("reviewer") or "").strip():
             reasons.append("art_training_review_pending")
+        if record.get("style_review_status") not in (None,"approved"):
+            reasons.append("style_revision_review_pending")
         family=record.get("source_family")
         if not isinstance(family,str) or not family.strip():
             reasons.append("source_family_missing")
@@ -87,6 +89,8 @@ def readiness(records, root):
             source_hash=record.get("original_source_sha256")
             if not isinstance(source_hash,str) or len(source_hash)!=64 or any(c not in "0123456789abcdef" for c in source_hash):
                 raise ValueError("Original source hash missing or invalid")
+            reject_known_bad_sample(source_hash,"")
+            if record.get("style_review_status") is not None:sample["style_review_status"]=record["style_review_status"]
         except (KeyError, OSError, TypeError, ValueError) as exc:
             reasons.append("invalid_staged_asset: "+str(exc))
         if not reasons and sample is not None:

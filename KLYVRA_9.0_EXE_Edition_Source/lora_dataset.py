@@ -34,6 +34,8 @@ def plan_dataset(manifest, root, validation_fraction=.2, seed=42):
     for entry in manifest:
         if "approved_for_training" in entry and entry["approved_for_training"] is not True:
             raise ValueError("Pending or rejected candidate is not authorized for training")
+        if entry.get("style_review_status") not in (None,"approved"):
+            raise ValueError("Style revision is still pending review")
         if entry.get("rights") not in RIGHTS or not str(entry.get("permission_note", "")).strip():
             raise ValueError("Explicit rights and permission note required for each sample")
         group, caption = entry.get("group"), entry.get("caption")
@@ -50,6 +52,7 @@ def plan_dataset(manifest, root, validation_fraction=.2, seed=42):
         provenance=entry.get("provenance") or {}
         original=provenance.get("original_source_sha256") if isinstance(provenance,dict) else None
         if original:
+            reject_known_bad_sample(original,"")
             if original in original_groups and original_groups[original]!=group:
                 raise ValueError("Related original_source_sha256 must use one dataset group")
             original_groups[original]=group
@@ -125,7 +128,7 @@ def prepare(manifest_path, output, validation_fraction=.2, seed=42, resolution=1
                           "source_family": entry.get("source_family"),
                           "pixel_sha256": digest,
                           "caption_sha256": hashlib.sha256(entry["caption"].encode("utf-8")).hexdigest(),
-                          "review": {k: entry[k] for k in ("source_sha256","style_profile","reviewer","scores","art_scores","generation","provenance") if k in entry},
+                          "review": {k: entry[k] for k in ("source_sha256","style_profile","reviewer","scores","art_scores","generation","provenance","style_review_status") if k in entry},
                           "prepared_sha256": hashlib.sha256((folder/name).read_bytes()).hexdigest()})
         (folder/"metadata.jsonl").write_text("".join(json.dumps(x,ensure_ascii=False)+"\n" for x in metadata), encoding="utf-8")
         counts[split] = len(metadata)

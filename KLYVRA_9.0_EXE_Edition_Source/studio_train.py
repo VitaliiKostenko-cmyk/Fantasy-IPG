@@ -3,7 +3,7 @@ import gc,json,math,random
 from pathlib import Path
 from uuid import uuid4
 from studio_assets import atomic_json,digest,stamp
-from lora_dataset import RIGHTS,within,dataset_canvas
+from lora_dataset import RIGHTS,within,dataset_canvas,reject_known_bad_sample
 from local_engine import GenerationCancelled,open_image
 
 STYLE_TRIGGER='klyvra_cel_rpg'
@@ -12,6 +12,7 @@ WEIGHTS='pytorch_lora_weights.safetensors'
 def checked_dataset(folder):
     """Verify prepared bytes and captions before exposing anything to a trainer."""
     folder=Path(folder).resolve()
+    if (folder/'HOLD_STYLE_REVIEW.txt').exists():raise ValueError('Dataset held for revised art approval; prepare a new dataset from current reviews')
     audit=json.loads((folder/'dataset_audit.json').read_text(encoding='utf-8'))
     resolution=audit['resolution']
     canvas=dataset_canvas(resolution,audit.get('canvas_mode','square'))
@@ -36,9 +37,14 @@ def checked_dataset(folder):
             if digest(path)!=e['prepared_sha256'] or open_image(path).size!=canvas:raise ValueError('Image modified or incorrect dimensions')
             if e['prepared_sha256'] in prepared_seen:raise ValueError('Duplicate prepared image')
             prepared_seen.add(e['prepared_sha256'])
-            provenance=e.get('review',{}).get('provenance')
+            review=e.get('review',{})
+            if review.get('style_review_status') not in (None,'approved'):raise ValueError('Dataset style review pending')
+            reject_known_bad_sample(review.get('source_sha256') or '', '')
+            provenance=review.get('provenance')
             original=provenance.get('original_source_sha256') if isinstance(provenance,dict) else None
-            if original:originals[split].add(original)
+            if original:
+                reject_known_bad_sample(original,'')
+                originals[split].add(original)
             if e['pixel_sha256'] in seen:raise ValueError('Duplicate image in training split')
             seen.add(e['pixel_sha256'])
             groups[split].add(e['group']);lineages[split].add(e.get('source_family') or e['group'])

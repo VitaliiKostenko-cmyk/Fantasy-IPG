@@ -110,7 +110,7 @@ def apply_draft_detail_gate(image,report):
     for offset in range(max(0,Y-round((Y-y)*.16)),Y):
         run=longest=0
         for r,g,b,a in im.crop((x,offset,X,offset+1)).getdata():
-            if a>=128 and max(r,g,b)-min(r,g,b)<=24 and 195<=r+g+b<=696:
+            if a>=128 and max(r,g,b)-min(r,g,b)<=32 and 195<=r+g+b<=720:
                 run+=1; longest=max(longest,run)
             else:run=0
         if longest>=max(16,round(width*.45)):band_rows.append(offset)

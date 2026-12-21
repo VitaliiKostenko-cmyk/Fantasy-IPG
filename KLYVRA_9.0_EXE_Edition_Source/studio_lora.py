@@ -139,11 +139,12 @@ class TrainingStudio:
         im=open_image(self.root/row['file'])
         import hashlib
         reject_known_bad_sample(row["import_sha256"],hashlib.sha256(str(im.size).encode()+im.tobytes()).hexdigest())
+        reject_known_bad_sample(row["original_source_sha256"],"")
         qc=inspect_sprite(im)
         if not qc['passed'] or looks_like_filled_panel(im.getchannel('A')):
             raise ValueError('Спрайт не пройшов актуальний технічний контроль.')
         row.update(rights=rights,rights_confirmed=True,permission_note=note.strip()[:2000],
-                   approved_for_training=True,reviewer='Локальний користувач: явне затвердження художньої якості та прав',reviewed_at=stamp())
+                   approved_for_training=True,style_review_status="approved",reviewer='Локальний користувач: явне затвердження художньої якості та прав',reviewed_at=stamp())
         self.save(rows);return row
     def status(self):
         return readiness(self.load(),self.root)

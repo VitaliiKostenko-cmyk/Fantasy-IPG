@@ -1,0 +1,231 @@
+{
+  "run": 50902292366,
+  "actual_model": "stabilityai/stable-diffusion-xl-base-1.0",
+  "device": "cpu",
+  "technical_passed_at_10_12": 1,
+  "art_approved": 0,
+  "reviewed": [
+    {
+      "case": "original_dark_elf",
+      "seed": 137,
+      "seconds": 214.743,
+      "actual_conditioning": {
+        "prompt": "one full - body character, head to boots, white background, three - quarter view, relaxed standing, separated feet, adult, opaque costume, medieval fantasy, finished cel shading, compact adult, slightly larger head, shorter legs, adult dark elf woman, lilac ponytail, brown skin, crimson eyes, pointed ears, closed violet medieval tunic, dark trousers, flat ankle boots",
+        "prompt_2": "cel - shaded fantasy rpg art, full body, white background, three - quarter view, relaxed standing, separated feet, fully clothed adult, compact adult proportions, adult dark elf woman, lilac ponytail, brown skin, crimson eyes, pointed ears, closed violet medieval tunic, dark trousers, flat ankle boots, empty hands, warm outlines, expressive eyes, clear face, coherent",
+        "negative_prompt": "cropped head, cropped feet, multiple views, background panels, extra limbs, malformed hands, blank face, mannequin, rough sketch, ground shadow, elongated legs, modern streetwear, long legs, corset, tall boots, high heels, exposed midriff, giant shoulder armor, weapons, 3 d render, photorealism, painterly texture, noisy outlines, text",
+        "negative_prompt_2": "blank face, mannequin, rough sketch, ground shadow, elongated legs, modern streetwear, long legs, corset, tall boots, high heels, exposed midriff, giant shoulder armor, weapons, cropped head, cropped feet, multiple views, background panels, extra limbs, malformed hands, 3 d render, photorealism, painterly texture, noisy outlines, text",
+        "guidance_scale": 6.5
+      },
+      "technical_at_10_12": {
+        "passed": true,
+        "issues": [],
+        "size": [
+          640,
+          960
+        ],
+        "transparent_fraction": 0.738,
+        "foreground_fraction": 0.262,
+        "low_alpha_fraction": 0.0,
+        "visible_border_fraction": 0.0,
+        "fragment_fraction": 0.0,
+        "frame_contact": false,
+        "margins": {
+          "left": 0.2687,
+          "top": 0.0646,
+          "right": 0.1547,
+          "bottom": 0.075
+        },
+        "bbox": [
+          172,
+          62,
+          541,
+          888
+        ],
+        "secondary_foreground_regions": [],
+        "panel_bands": [],
+        "major_regions": 1,
+        "requires_human_review": true,
+        "anatomy_verified": false,
+        "style_verified": false,
+        "draft_head_detail": {
+          "upper_region_pixels": 19653,
+          "dominant_color_fraction": 0.0551,
+          "dominant_fraction_of_foreground": 0.0067
+        },
+        "possible_ground_shadow": {
+          "wide_neutral_rows": 0,
+          "minimum_width_fraction": 0.45
+        },
+        "raw_edge_evidence": {}
+      },
+      "art_review": "rejected",
+      "reason": "Readable face and coherent purple medieval outfit, but missing pointed ears and requested lilac ponytail/crimson eyes; tall boots, elongated legs and overly long sleeves. Pale cast shadow and enclosed white gaps falsely passed 10.12 technical gate.",
+      "approved_for_training": false,
+      "approved_for_game": false,
+      "alpha_cleanup": {
+        "attempted": true,
+        "applied": true,
+        "method": "flat_ground_shadow_v2",
+        "before_pixel_sha256": "64db67388152a54b47520cb00d833c719750985057a6277ad3a64c131f836283",
+        "approved_for_game": false,
+        "approved_for_training": false,
+        "requires_human_review": true,
+        "seed_subrun": [
+          306,
+          372
+        ],
+        "seed_rgb": [
+          211,
+          194,
+          187
+        ],
+        "shadow_box": [
+          299,
+          832,
+          541,
+          881
+        ],
+        "removed_fraction_of_foreground": 0.04029,
+        "rim_background_fraction": 0.6599,
+        "opened_box": [
+          284,
+          517,
+          376,
+          833
+        ],
+        "opened_background_pixels": 20901,
+        "enclosed_side_gaps": [
+          {
+            "box": [
+              218,
+              292,
+              283,
+              366
+            ],
+            "pixels": 2667
+          },
+          {
+            "box": [
+              372,
+              308,
+              404,
+              378
+            ],
+            "pixels": 1248
+          }
+        ],
+        "removed_pixels": 31423,
+        "removed_detached_pixels": 2,
+        "after_pixel_sha256": "a7bf78dae67f42e77882b893f2c72b7e6ba4c9374ff38b5402e14f2b99611120",
+        "mask_pixel_sha256": "0ff83b25dff2d69d290e5798f7c03c51b6786d3de4e092e45c07fd6163587cf4",
+        "reason": "technical_candidate_only",
+        "before_file": "elf_10_13_alpha_cleanup.before_shadow.png",
+        "mask_file": "elf_10_13_alpha_cleanup.shadow_mask.png",
+        "before_sha256": "b3d78aaf730cf3789c66cffd65665ce79cc3f66dbb2dc1c917187e65725c4409",
+        "mask_sha256": "9766c70f6d7a31cb4ba8557d74a7fb38a362e84b11f5f9ac75f1a9e99ea3c5cd"
+      },
+      "technical_after_local_cleanup": {
+        "passed": true,
+        "issues": [],
+        "size": [
+          640,
+          960
+        ],
+        "transparent_fraction": 0.7892,
+        "foreground_fraction": 0.2108,
+        "low_alpha_fraction": 0.0,
+        "visible_border_fraction": 0.0,
+        "fragment_fraction": 0.0,
+        "frame_contact": false,
+        "margins": {
+          "left": 0.2687,
+          "top": 0.0646,
+          "right": 0.2812,
+          "bottom": 0.075
+        },
+        "bbox": [
+          172,
+          62,
+          460,
+          888
+        ],
+        "secondary_foreground_regions": [],
+        "panel_bands": [],
+        "major_regions": 1,
+        "requires_human_review": true,
+        "anatomy_verified": false,
+        "style_verified": false,
+        "draft_head_detail": {
+          "upper_region_pixels": 19653,
+          "dominant_color_fraction": 0.0551,
+          "dominant_fraction_of_foreground": 0.0084
+        },
+        "possible_ground_shadow": {
+          "wide_neutral_rows": 0,
+          "minimum_width_fraction": 0.45
+        }
+      }
+    },
+    {
+      "case": "original_sage_independent",
+      "seed": 193,
+      "seconds": 178.057,
+      "actual_conditioning": {
+        "prompt": "one full - body character, head to boots, white background, front view, facing viewer, balanced ready stance, bent elbows, stable footing, adult, opaque costume, medieval fantasy, finished cel shading, compact adult, slightly larger head, shorter legs, adult human herbalist woman, auburn curls, amber eyes, freckles, closed teal fantasy tunic, herb pouch",
+        "prompt_2": "cel - shaded fantasy rpg art, full body, white background, front view, facing viewer, balanced ready stance, bent elbows, stable footing, fully clothed adult, compact adult proportions, adult human herbalist woman, amber eyes, freckles, closed teal fantasy tunic, bronze leaf clasp, herb pouch, dark trousers, flat brown boots, empty hands, warm",
+        "negative_prompt": "cropped head, cropped feet, multiple views, background panels, extra limbs, malformed hands, blank face, mannequin, rough sketch, ground shadow, elongated legs, modern streetwear, sword, torch, weapons, staff, open coat, white trousers, tall boots, ground shadow, 3 d render, photorealism, painterly texture, noisy outlines, text, water",
+        "negative_prompt_2": "blank face, mannequin, rough sketch, ground shadow, elongated legs, modern streetwear, sword, torch, weapons, staff, open coat, white trousers, tall boots, ground shadow, cropped head, cropped feet, multiple views, background panels, extra limbs, malformed hands, 3 d render, photorealism, painterly texture, noisy outlines, text, water",
+        "guidance_scale": 6.5
+      },
+      "technical_at_10_12": {
+        "passed": false,
+        "issues": [
+          "clipped_or_no_margin"
+        ],
+        "size": [
+          640,
+          960
+        ],
+        "transparent_fraction": 0.7168,
+        "foreground_fraction": 0.2832,
+        "low_alpha_fraction": 0.0,
+        "visible_border_fraction": 0.0,
+        "fragment_fraction": 0.0003,
+        "frame_contact": false,
+        "margins": {
+          "left": 0.2125,
+          "top": 0.0052,
+          "right": 0.1734,
+          "bottom": 0.0052
+        },
+        "bbox": [
+          136,
+          5,
+          529,
+          955
+        ],
+        "secondary_foreground_regions": [],
+        "panel_bands": [],
+        "major_regions": 1,
+        "requires_human_review": true,
+        "anatomy_verified": false,
+        "style_verified": false,
+        "draft_head_detail": {
+          "upper_region_pixels": 33756,
+          "dominant_color_fraction": 0.0714,
+          "dominant_fraction_of_foreground": 0.0139
+        },
+        "possible_ground_shadow": {
+          "wide_neutral_rows": 0,
+          "minimum_width_fraction": 0.45
+        },
+        "raw_edge_evidence": {}
+      },
+      "art_review": "rejected",
+      "reason": "Readable face and improved feminine fantasy costume, but near-zero top/bottom breathing room (5 px), overly long legs, tall boots and white trousers instead of dark trousers. One hand holds a leaf rather than remaining empty. Reject.",
+      "approved_for_training": false,
+      "approved_for_game": false
+    }
+  ],
+  "note": "Actual run evaluated. Local alpha-only repair of prior frame, not new model inference. Next results need visual review."
+}
