@@ -100,7 +100,7 @@ def fit_subject_prompt(tokenizer, prefix, subject, suffix="", *, tail_priority=F
     return fit_prompt(tokenizer,assemble(selected),suffix)
 
 
-def bounded_prompts(pipe, prompt, sprite, single_character=False, negative_detail="", framing_retry=False, *, view=None, pose=None):
+def bounded_prompts(pipe, prompt, sprite, single_character=False, negative_detail="", framing_retry=False, *, view=None, pose=None, draft=False):
     tok = getattr(pipe,"tokenizer",None)
     tok2 = getattr(pipe,"tokenizer_2",None)
     neg = NEGATIVE + (", " + SPRITE_NEGATIVE if sprite else "")
@@ -111,6 +111,8 @@ def bounded_prompts(pipe, prompt, sprite, single_character=False, negative_detai
         # Distinct dual-encoder priorities: don't let a long negative retry
         # suppress anatomy or art constraints from both 75-token budgets.
         neg = ", ".join(x for x in (SINGLE_NEGATIVE, ANATOMY_NEGATIVE, negative_detail, ART_NEGATIVE_CORE, "blurry, low quality") if x)
+    if draft:
+        framing="one complete character, centered head to boots, plain white background, "
     structured = direction_text(view, pose)
     # Keep view/pose and opaque adult costume ahead of long descriptions. Leave
     # portrait/edit/legacy non-single generation semantics unchanged.
@@ -119,6 +121,7 @@ def bounded_prompts(pipe, prompt, sprite, single_character=False, negative_detai
     if single_character and sprite:
         style = ", ".join(x for x in (STYLE_CORE, STYLE_DETAIL, FACE_DETAIL if view != "back" else "") if x)
         primary = framing + direction + CLOTHING
+        if draft: primary += ", finished detailed illustration, expressive face"
     else:
         primary = framing + prompt
     args = {"prompt":fit_subject_prompt(tok,primary,prompt,style) if single_character and sprite else fit_prompt(tok,primary,style if sprite else ""),
@@ -131,6 +134,7 @@ def bounded_prompts(pipe, prompt, sprite, single_character=False, negative_detai
         # Keep this alternate anchor compact so distinctive costume details still fit.
         style_frame = ("clean ink, two-tone cel shading, distant full-body view, blank margins"
                        if framing_retry else "clean ink, two-tone cel shading, zoomed out full body")
+        if draft: style_frame="finished detailed cel-shaded illustration, full body, white background"
         if single_character and sprite:
             # Token budgets prioritize the pose, art and face cues on encoder 2.
             # For rear view no contradictory "expressive eyes" instruction.
@@ -147,6 +151,9 @@ def bounded_prompts(pipe, prompt, sprite, single_character=False, negative_detai
         if single_character and sprite:
             negative_style = ", ".join(x for x in (SINGLE_NEGATIVE, ART_NEGATIVE_CORE, negative_detail, ANATOMY_NEGATIVE) if x)
         args["negative_prompt_2"] = fit_prompt(tok2,negative_style,NEGATIVE) if sprite else fit_prompt(tok2,neg)
+    if draft:
+        for key,tokenizer in (("negative_prompt",tok),("negative_prompt_2",tok2)):
+            if key in args:args[key]=fit_prompt(tokenizer,"blank face, featureless mask, mannequin, rough sketch, "+args[key])
     return args
 
 
@@ -300,6 +307,7 @@ def qc_retry_negative(issues):
       "empty_foreground":"empty scene, absence of character",
       "clipped_or_no_margin":"close-up, cropped head, cropped boots, cut-off limbs",
       "subject_too_small":"distant subject, tiny figure, wide shot",
+      "draft_low_head_detail":"blank face, featureless mask, mannequin, unfinished sketch",
       "flat_foreground":"flat silhouette, monochrome shape, featureless face",
       "multiple_large_regions":"multiple people, detached objects, duplicated limbs",
       "possible_framed_scene":"rectangular illustration, poster frame, character card",
@@ -746,7 +754,7 @@ class LocalEngine:
                     cache_hit = self._key == (mode, guide is not None, ident is not None, policy, self.config)
                     pipe = self._pipeline(mode, guide is not None, ident is not None, policy, status)
                     load_seconds=perf_counter()-load_start
-                    kwargs.update(bounded_prompts(pipe,prompt,sprite,single_character,negative_detail,framing_retry,view=view,pose=pose))
+                    kwargs.update(bounded_prompts(pipe,prompt,sprite,single_character,negative_detail,framing_retry,view=view,pose=pose,draft=draft))
                     # Keep the actual conditioning strings for reproducible audit, even when
                     # the pipeline is called with embeddings instead of text.
                     conditioning = {k: kwargs[k] for k in ("prompt","prompt_2","negative_prompt","negative_prompt_2","guidance_scale") if k in kwargs}
@@ -837,6 +845,9 @@ class LocalEngine:
         raw_edges=raw_edge_evidence(image)
         def inspect(im):
             report=inspect_sprite(im)
+            if (self.last_run or {}).get("composition_draft"):
+                from studio_sprite_qc import apply_draft_detail_gate
+                apply_draft_detail_gate(im,report)
             if looks_like_filled_panel(im.getchannel("A")):
                 report["issues"].append("possible_framed_scene")
                 report["passed"]=False
@@ -854,6 +865,8 @@ class LocalEngine:
             best,_=matte_plain_background(source)
             method="border_connected_color";report=inspect(best)
             if report["passed"]:return best,method,report,errors
+            if "draft_low_head_detail" in report["issues"]:
+                return best,method,report,errors
             if report.get("frame_contact") or raw_edges:
                 errors.append("Foreground reaches original canvas boundary; regenerate, not rescale or erase the edge.")
                 return best,method,report,errors
@@ -924,7 +937,7 @@ class LocalEngine:
                 current_seed=randbits(63) if seed is None else (seed+idx)%2**63
                 status(f"Кандидат {idx+1}/{candidates}; seed {current_seed}")
                 image=self.render(prompt,status,reference=reference,control=control,identity=identity,
-                                  strength=.78 if draft_retry else strength,seed=current_seed,sprite=True,single_character=True,view=view,pose=pose,draft=draft_retry,
+                                  strength=.92 if draft_retry else strength,seed=current_seed,sprite=True,single_character=True,view=view,pose=pose,draft=draft_retry,
                                   preserve_alpha=reference is not None,stop=stop,negative_detail=feedback,framing_retry=framing_retry,
                                   steps=(30 if draft_retry else 24) if self.config.family=="sdxl" else None,
                                   guidance_scale=6.5 if self.config.family=="sdxl" else None)

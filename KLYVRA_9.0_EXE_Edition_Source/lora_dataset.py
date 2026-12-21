@@ -17,6 +17,13 @@ def within(root, value):
     return path
 
 
+def reject_known_bad_sample(sha,pixels):
+    ledger=json.loads(Path(__file__).with_name("lora_rejected_samples.json").read_text(encoding="utf-8"))
+    if ledger.get("schema")!=1:raise ValueError("Некоректний журнал відхилених спрайтів.")
+    if any(r.get("sha256")==sha or r.get("pixel_sha256")==pixels for r in ledger["samples"]):
+        raise ValueError("Спрайт відхилено під час художньої перевірки; не використовуйте для LoRA.")
+
+
 def plan_dataset(manifest, root, validation_fraction=.2, seed=42):
     root = Path(root).resolve()
     if not 0 < validation_fraction < 1:
@@ -54,6 +61,7 @@ def plan_dataset(manifest, root, validation_fraction=.2, seed=42):
         im = open_image(p)
         if min(im.size) < 128 or not im.getchannel("A").getbbox():
             raise ValueError("Empty or too small training image")
+        reject_known_bad_sample(hashlib.sha256(p.read_bytes()).hexdigest(),hashlib.sha256(str(im.size).encode()+im.convert("RGBA").tobytes()).hexdigest())
         # Pixel hash detects duplicates even with different filename/compression.
         canonical = flatten(im)
         h = hashlib.sha256(str(canonical.size).encode() + canonical.tobytes()).hexdigest()

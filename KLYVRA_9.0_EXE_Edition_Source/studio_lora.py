@@ -4,7 +4,7 @@ from pathlib import Path
 from uuid import uuid4
 from studio_assets import atomic_json,digest,stamp
 from local_engine import open_image
-from lora_dataset import RIGHTS,prepare
+from lora_dataset import RIGHTS,prepare,reject_known_bad_sample
 from lora_readiness import readiness
 from studio_sprite_qc import inspect_sprite
 from sprite_matte import looks_like_filled_panel
@@ -35,6 +35,7 @@ class TrainingStudio:
         if not qc['passed'] or looks_like_filled_panel(im.getchannel('A')):raise ValueError('Потрібен окремий прозорий спрайт без технічного браку.')
         import hashlib
         pixels=hashlib.sha256(str(im.size).encode()+im.tobytes()).hexdigest()
+        reject_known_bad_sample(sha,pixels)
         if any(r.get('pixel_sha256')==pixels for r in rows):raise ValueError('Ті самі пікселі вже у наборі; дублікати не допускаються.')
         if digest(source)!=sha:raise ValueError('Джерело змінилося під час читання.')
         sid=uuid4().hex; png=self.root/(sid+'.png'); txt=self.root/(sid+'.txt')
@@ -99,6 +100,8 @@ class TrainingStudio:
             p=(self.root/row[name]).resolve()
             if p.parent!=self.root or not p.is_file() or digest(p)!=row[sha]:raise ValueError('Роботу або опис змінено після додавання.')
         im=open_image(self.root/row['file'])
+        import hashlib
+        reject_known_bad_sample(row["import_sha256"],hashlib.sha256(str(im.size).encode()+im.tobytes()).hexdigest())
         qc=inspect_sprite(im)
         if not qc['passed'] or looks_like_filled_panel(im.getchannel('A')):
             raise ValueError('Спрайт не пройшов актуальний технічний контроль.')

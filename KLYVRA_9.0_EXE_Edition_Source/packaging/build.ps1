@@ -8,7 +8,7 @@ Check $LASTEXITCODE
 New-Item -ItemType Directory -Force payload | Out-Null
 Copy-Item dist/KLYVRA.exe payload/
 Get-ChildItem *.py | Where-Object { $_.Name -notlike "test_*" } | Copy-Item -Destination payload/
-Copy-Item requirements.txt,START_WINDOWS.ps1,README_FINAL_UA.txt,GRAPHICS_CONFIG.md,GRAPHICS_DEV.md,ART_DIRECTION.md payload/
+Copy-Item lora_rejected_samples.json,requirements.txt,START_WINDOWS.ps1,README_FINAL_UA.txt,GRAPHICS_CONFIG.md,GRAPHICS_DEV.md,ART_DIRECTION.md payload/
 Copy-Item game payload/ -Recurse -Force
 New-Item -ItemType Directory -Force payload/reference_assets | Out-Null
 Copy-Item reference_assets/approved.png,reference_assets/approved_edges.png,reference_assets/approved_training.json payload/reference_assets/
@@ -23,7 +23,7 @@ Check $p.ExitCode
 $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6/ISCC.exe'
 & $iscc packaging/KLYVRA.iss
 Check $LASTEXITCODE
-$setup = (Resolve-Path release/KLYVRA_10.9_Setup_x64.exe).Path
+$setup = (Resolve-Path release/KLYVRA_10.10_Setup_x64.exe).Path
 if ($env:RUNNER_TEMP) {
     $smoke = Join-Path $env:RUNNER_TEMP 'KLYVRA-install-smoke'
     $p = Start-Process -FilePath $setup -ArgumentList ('/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR="' + $smoke + '"') -Wait -PassThru

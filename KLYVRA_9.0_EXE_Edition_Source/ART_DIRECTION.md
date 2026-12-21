@@ -100,3 +100,11 @@ to pass the normal raw-frame, matte and studio QC gates and a human art review.
 Structured text-only generations may retry with the draft after a framing or
 panel failure; external references and ControlNet inputs are never silently
 replaced. Draft-derived outputs cannot enter the independent LoRA intake.
+
+## 10.10 Review-driven changes
+The actual 10.9 elf had a blank face despite passing the framing gate;
+the alert herbalist was too small. Use composition draft v2 with simple
+facial landmarks, narrower alert projection and increased denoising. The
+head-region flat-color warning is deliberately restricted to draft output,
+not a general anime face classifier. All four 10.8/10.9 candidates were
+rejected for game art and training. See the run-specific review JSONs.

@@ -30,7 +30,7 @@
         "view": "threequarter",
         "pose": "neutral",
         "draft": true,
-        "strength": 0.78
+        "strength": 0.92
       },
       "matte": true,
       "layout": true
@@ -54,7 +54,7 @@
         "view": "front",
         "pose": "alert",
         "draft": true,
-        "strength": 0.78
+        "strength": 0.92
       },
       "matte": true,
       "layout": true

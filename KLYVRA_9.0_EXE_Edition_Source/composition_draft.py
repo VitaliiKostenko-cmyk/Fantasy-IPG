@@ -6,7 +6,7 @@ likeness or a LoRA training image. The model can deviate from the guide.
 from PIL import Image, ImageDraw
 from pose_guides import joints
 
-DRAFT_REVISION="original_clothed_layout_v1"
+DRAFT_REVISION="original_clothed_layout_v2"
 DRAFT_VIEWS=("front","threequarter")
 DRAFT_POSES=("neutral","alert","seated")
 
@@ -22,6 +22,12 @@ def make_draft(size, view="front", pose="neutral"):
             hip=p[side+"_hip"];knee=p[side+"_knee"];ankle=p[side+"_ankle"]
             q=(hip[0]+(knee[0]-hip[0])*.30,hip[1]+.58)
             p[side+"_knee"]=q;p[side+"_ankle"]=(q[0]+ankle[0]-knee[0],q[1]+ankle[1]-knee[1])
+    if pose=="alert":
+        # Bring hands and feet toward the body so a wide stance does not force
+        # the entire character to shrink on a portrait canvas.
+        for side in ("r","l"):
+            for joint_name, factor in (("elbow",.85),("wrist",.72),("knee",.86),("ankle",.82)):
+                key=side+"_"+joint_name;x,y=p[key];p[key]=(x*factor,y)
     # Mild 3/4 projection, not a true 3D anatomical mesh.
     if view=="threequarter":
         p={k:(x*.76+(y-2.5)*.035,y) for k,(x,y) in p.items()}
@@ -29,7 +35,7 @@ def make_draft(size, view="front", pose="neutral"):
     # Enough margin even on alert poses with wide arms. Do not crop the guide.
     minx=min(x for x,y in p.values())-.47; maxx=max(x for x,y in p.values())+.47
     miny=min(0,min(y for x,y in p.values())-.42);maxy=max(y for x,y in p.values())+.45
-    scale=min(w*.76/(maxx-minx),h*.76/(maxy-miny))
+    scale=min(w*.80/(maxx-minx),h*.86/(maxy-miny))
     cx=(minx+maxx)/2;cy=(miny+maxy)/2
     def point(q):return (round(w/2+(q[0]-cx)*scale),round(h/2+(q[1]-cy)*scale))
     xy={k:point(q) for k,q in p.items()}
@@ -60,4 +66,14 @@ def make_draft(size, view="front", pose="neutral"):
     joint(xy["neck"],.20,skin)
     head=point((p["nose"][0],.50));joint(head,.46,hair)
     joint(point((p["nose"][0],.64)),.35,skin)
+    # Minimal readable facial landmarks (not an identity or final illustration).
+    # The previous unmarked face became a blank mask in actual SDXL output.
+    shift=.07 if view=="threequarter" else 0
+    nose=p["nose"][0]+shift
+    for x in (nose-.15,nose+.15):
+        a=point((x-.075,.55));b=point((x+.075,.55))
+        d.line([a,b],fill=ink,width=max(1,round(.023*scale)))
+        joint(point((x,.59)),.033,ink)
+    d.line([point((nose,.64)),point((nose-.035,.70)),point((nose+.018,.71))],fill="#aa9587",width=max(1,round(.015*scale)))
+    d.line([point((nose-.075,.79)),point((nose+.075,.79))],fill=ink,width=max(1,round(.018*scale)))
     return im

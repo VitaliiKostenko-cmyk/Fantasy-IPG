@@ -1,4 +1,4 @@
-# KLYVRA 10.9 — integrated SDXL graphics
+# KLYVRA 10.10 — integrated SDXL graphics
 
 The full tested graphics implementation from klyvra-graphics-sdxl is integrated into the
 Studio. Default family SDXL. The dialog generates up to two single-character candidates.
@@ -64,3 +64,13 @@ comparison of artistic quality. A portrait LoRA dataset preserves the whole
 visible sprite with padded margins and uses actual SDXL size conditioning.
 It is not an already trained artistic model. Real pretrained and GPU
 performance must be validated separately from small synthetic network tests.
+
+10.10: actual benchmark review of runs 50703609426 and 50704672413 found
+clipping and excess background in 10.8; the 10.9 draft eliminated edge
+contact but generated a featureless elf face and undersized herbalist.
+The v2 draft adds minimal face landmarks and a compact alert stance, and
+raises default img2img strength to .92. Draft-specific prompts no longer
+request a distant figure. A conservative dominant-color test rejects large
+flat areas in the upper silhouette; it does not certify face anatomy.
+Re-test both previous seeds at 640x960; no pass is claimed until measured.
+All four rejected candidates are recorded in the LoRA deny ledger.

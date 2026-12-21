@@ -1,0 +1,223 @@
+{
+  "run_id": 50704672413,
+  "review": [
+    {
+      "case": "original_dark_elf",
+      "seed": 137,
+      "seconds": 357.378,
+      "technical_gate": {
+        "status": "needs_review",
+        "reasons": [],
+        "large_components": 1,
+        "foreground_fraction": 0.17,
+        "approved_for_training": false,
+        "approved_for_game": false
+      },
+      "studio_qc": {
+        "passed": true,
+        "issues": [],
+        "size": [
+          640,
+          960
+        ],
+        "transparent_fraction": 0.8297,
+        "foreground_fraction": 0.1703,
+        "low_alpha_fraction": 0.0,
+        "visible_border_fraction": 0.0,
+        "fragment_fraction": 0.0,
+        "frame_contact": false,
+        "margins": {
+          "left": 0.3156,
+          "top": 0.1073,
+          "right": 0.3156,
+          "bottom": 0.101
+        },
+        "bbox": [
+          202,
+          103,
+          438,
+          863
+        ],
+        "secondary_foreground_regions": [],
+        "panel_bands": [],
+        "major_regions": 1,
+        "requires_human_review": true,
+        "anatomy_verified": false,
+        "style_verified": false,
+        "raw_edge_evidence": {}
+      },
+      "human_review": "Featureless pale face, coarse polygonal hair, no detailed costume; technical silhouette passed but artwork rejected.",
+      "art_approved": false,
+      "approved_for_training": false,
+      "approved_for_game": false,
+      "raw": {
+        "run": 50704672413,
+        "case": "original_dark_elf",
+        "kind": "raw",
+        "sha256": "643b48ff1fd37ad3735fe1add8c2697c7e1ab5fbe35abe2b1f682c5e60f9cdbe",
+        "pixel_sha256": "7bc22881459c4d96fef5ce7f49b1f099d4f37b78b83a4f5e1121e8aa810028ae",
+        "reason": "Featureless pale face, coarse polygonal hair, no detailed costume; technical silhouette passed but artwork rejected."
+      },
+      "matte": {
+        "run": 50704672413,
+        "case": "original_dark_elf",
+        "kind": "matte",
+        "sha256": "04ff6d845d1b536a714103f39484998e9989e5e2e54f3a5648b2ad83de526268",
+        "pixel_sha256": "19c40731f53a6f15240f28b7202f8055055d4eeb6c3b6ebb4ded892356bfbf9a",
+        "reason": "Featureless pale face, coarse polygonal hair, no detailed costume; technical silhouette passed but artwork rejected."
+      },
+      "new_draft_detail_gate": {
+        "passed": false,
+        "issues": [
+          "draft_low_head_detail"
+        ],
+        "size": [
+          640,
+          960
+        ],
+        "transparent_fraction": 0.8297,
+        "foreground_fraction": 0.1703,
+        "low_alpha_fraction": 0.0,
+        "visible_border_fraction": 0.0,
+        "fragment_fraction": 0.0,
+        "frame_contact": false,
+        "margins": {
+          "left": 0.3156,
+          "top": 0.1073,
+          "right": 0.3156,
+          "bottom": 0.101
+        },
+        "bbox": [
+          202,
+          103,
+          438,
+          863
+        ],
+        "secondary_foreground_regions": [],
+        "panel_bands": [],
+        "major_regions": 1,
+        "requires_human_review": true,
+        "anatomy_verified": false,
+        "style_verified": false,
+        "draft_head_detail": {
+          "upper_region_pixels": 22862,
+          "dominant_color_fraction": 0.4455,
+          "dominant_fraction_of_foreground": 0.0974
+        }
+      }
+    },
+    {
+      "case": "original_sage_independent",
+      "seed": 193,
+      "seconds": 317.215,
+      "technical_gate": {
+        "status": "rejected",
+        "reasons": [
+          "foreground_coverage",
+          "subject_too_small"
+        ],
+        "large_components": 1,
+        "foreground_fraction": 0.0882,
+        "approved_for_training": false,
+        "approved_for_game": false
+      },
+      "studio_qc": {
+        "passed": false,
+        "issues": [
+          "foreground_coverage",
+          "subject_too_small"
+        ],
+        "size": [
+          640,
+          960
+        ],
+        "transparent_fraction": 0.9119,
+        "foreground_fraction": 0.0881,
+        "low_alpha_fraction": 0.0,
+        "visible_border_fraction": 0.0,
+        "fragment_fraction": 0.0,
+        "frame_contact": false,
+        "margins": {
+          "left": 0.225,
+          "top": 0.2365,
+          "right": 0.2672,
+          "bottom": 0.2437
+        },
+        "bbox": [
+          144,
+          227,
+          469,
+          726
+        ],
+        "secondary_foreground_regions": [],
+        "panel_bands": [],
+        "major_regions": 1,
+        "requires_human_review": true,
+        "anatomy_verified": false,
+        "style_verified": false,
+        "raw_edge_evidence": {}
+      },
+      "human_review": "Small subject, hand and footwear detail weak, minimal shading; incorrect trousers and missing detail.",
+      "art_approved": false,
+      "approved_for_training": false,
+      "approved_for_game": false,
+      "raw": {
+        "run": 50704672413,
+        "case": "original_sage_independent",
+        "kind": "raw",
+        "sha256": "055edffcf1ddd04c0273b0299d156bfc934e67d293fdb12e0b359846ba465cb3",
+        "pixel_sha256": "b7efd6761f9015121582601e23c00c19d1a5530a348861092cfcf15d8a31177c",
+        "reason": "Small subject, hand and footwear detail weak, minimal shading; incorrect trousers and missing detail."
+      },
+      "matte": {
+        "run": 50704672413,
+        "case": "original_sage_independent",
+        "kind": "matte",
+        "sha256": "8a4795022b6977ee10f4f29faf243dd042318670de45518eaad207a3f7d890f5",
+        "pixel_sha256": "db22da83f037d9ec0ef2df7cfb384529414a10bdf610c44e386335fb634f4ed2",
+        "reason": "Small subject, hand and footwear detail weak, minimal shading; incorrect trousers and missing detail."
+      },
+      "new_draft_detail_gate": {
+        "passed": false,
+        "issues": [
+          "foreground_coverage",
+          "subject_too_small"
+        ],
+        "size": [
+          640,
+          960
+        ],
+        "transparent_fraction": 0.9119,
+        "foreground_fraction": 0.0881,
+        "low_alpha_fraction": 0.0,
+        "visible_border_fraction": 0.0,
+        "fragment_fraction": 0.0,
+        "frame_contact": false,
+        "margins": {
+          "left": 0.225,
+          "top": 0.2365,
+          "right": 0.2672,
+          "bottom": 0.2437
+        },
+        "bbox": [
+          144,
+          227,
+          469,
+          726
+        ],
+        "secondary_foreground_regions": [],
+        "panel_bands": [],
+        "major_regions": 1,
+        "requires_human_review": true,
+        "anatomy_verified": false,
+        "style_verified": false,
+        "draft_head_detail": {
+          "upper_region_pixels": 12573,
+          "dominant_color_fraction": 0.3181,
+          "dominant_fraction_of_foreground": 0.0739
+        }
+      }
+    }
+  ],
+  "training_performed": false
+}

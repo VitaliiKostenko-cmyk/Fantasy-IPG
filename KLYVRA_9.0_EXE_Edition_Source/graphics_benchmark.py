@@ -192,6 +192,9 @@ def run_manifest(manifest_path, output, factory=LocalEngine, status=print, *, ma
                                     with Image.open(folder/matte_name) as candidate:
                                         row["quality_gate"]=candidate_gate(candidate)
                                         row["studio_qc"]=studio_inspect_sprite(candidate)
+                                        if opts.get("draft"):
+                                            from studio_sprite_qc import apply_draft_detail_gate
+                                            apply_draft_detail_gate(candidate,row["studio_qc"])
                                         row["studio_qc"]["raw_edge_evidence"]=raw_edges
                                         if raw_edges:
                                             row["studio_qc"]["issues"].append("raw_frame_contact")

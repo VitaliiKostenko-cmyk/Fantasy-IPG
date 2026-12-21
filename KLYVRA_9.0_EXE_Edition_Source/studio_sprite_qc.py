@@ -80,3 +80,30 @@ def inspect_sprite(image):
             'bbox': list(box) if box else None, 'secondary_foreground_regions':secondary, 'panel_bands':panels, 'major_regions': sum(x>=max(16,areas[0]*.18) for x in areas),
             'requires_human_review': True,
             'anatomy_verified': False, 'style_verified': False}
+
+
+def apply_draft_detail_gate(image,report):
+    """Reject a very large flat colour patch in the upper silhouette of a draft.
+    Conservative, not a face detector or a proof of correct anatomy. Only used
+    on composition-draft output; a good score still requires art review.
+    """
+    from collections import Counter
+    from PIL import ImageFilter
+    im=image.convert("RGBA")
+    box=report.get("bbox")
+    if not box:return report
+    x,y,X,Y=box
+    head=im.crop((x,y,X,y+max(1,round((Y-y)*.24))))
+    mask=head.getchannel("A").point(lambda a:255 if a>=128 else 0)
+    if min(mask.size)>=5:mask=mask.filter(ImageFilter.MinFilter(5))
+    count=Counter(tuple(c//16 for c in pixel[:3]) for pixel,valid in zip(head.getdata(),mask.getdata()) if valid)
+    total=sum(count.values())
+    dominant=max(count.values(),default=0)
+    full=max(1,round(report["foreground_fraction"]*im.width*im.height))
+    evidence={"upper_region_pixels":total,"dominant_color_fraction":round(dominant/max(1,total),4),
+              "dominant_fraction_of_foreground":round(dominant/full,4)}
+    report["draft_head_detail"]=evidence
+    if total>=256 and dominant/total>.40 and dominant/full>.065:
+        if "draft_low_head_detail" not in report["issues"]:report["issues"].append("draft_low_head_detail")
+        report["passed"]=False
+    return report

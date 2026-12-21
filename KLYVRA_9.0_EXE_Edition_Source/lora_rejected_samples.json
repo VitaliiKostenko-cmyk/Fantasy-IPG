@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "note": "Rejected research samples, never independent approved training material. Exact byte and RGBA pixel hashes only.",
+  "samples": [
+    {
+      "run": 50703609426,
+      "case": "original_dark_elf",
+      "kind": "raw",
+      "sha256": "921036bfe46180a54bedb5dcb09dd59cf941763faad8cd5e86b75f42c63ae53d",
+      "pixel_sha256": "55b3f6d1b42a43058c752dc9c6e4b29563f72601830961715f27b952b5f472c1",
+      "reason": "Cropped hair and shoe; extra detached orb and extra arm-like form; costume differs from requested closed jacket."
+    },
+    {
+      "run": 50703609426,
+      "case": "original_dark_elf",
+      "kind": "matte",
+      "sha256": "eb9a7f8a149125722650f4eb126e762aa901358d9d8a069fce3576dbe11558af",
+      "pixel_sha256": "60f2503b605bedc22a6e10f39efb6b2f6597501e304b8b3b36f913f1aef0c6ff",
+      "reason": "Cropped hair and shoe; extra detached orb and extra arm-like form; costume differs from requested closed jacket."
+    },
+    {
+      "run": 50703609426,
+      "case": "original_sage_independent",
+      "kind": "raw",
+      "sha256": "ee499b4a18e2561e1ec0f3d235ac3fcfdc5d49759e134b30a9cb9a9887fac308",
+      "pixel_sha256": "4ebbb7bf19f9e6b6e008a11822b319a687adfe9fb632d41cd892106a8daaf92a",
+      "reason": "Boots touch bottom; decorative background disc and plants; coat/hair colors and pose not requested."
+    },
+    {
+      "run": 50703609426,
+      "case": "original_sage_independent",
+      "kind": "matte",
+      "sha256": "c05837af9cd81b4e39ce0582d57295162b3680bad9d303368c4b2471dd1ea841",
+      "pixel_sha256": "1ac7d96963aa42e3cbc4dea93e537ba1330fcf25f093ceda391b189bb8667485",
+      "reason": "Boots touch bottom; decorative background disc and plants; coat/hair colors and pose not requested."
+    },
+    {
+      "run": 50704672413,
+      "case": "original_dark_elf",
+      "kind": "raw",
+      "sha256": "643b48ff1fd37ad3735fe1add8c2697c7e1ab5fbe35abe2b1f682c5e60f9cdbe",
+      "pixel_sha256": "7bc22881459c4d96fef5ce7f49b1f099d4f37b78b83a4f5e1121e8aa810028ae",
+      "reason": "Featureless pale face, coarse polygonal hair, no detailed costume; technical silhouette passed but artwork rejected."
+    },
+    {
+      "run": 50704672413,
+      "case": "original_dark_elf",
+      "kind": "matte",
+      "sha256": "04ff6d845d1b536a714103f39484998e9989e5e2e54f3a5648b2ad83de526268",
+      "pixel_sha256": "19c40731f53a6f15240f28b7202f8055055d4eeb6c3b6ebb4ded892356bfbf9a",
+      "reason": "Featureless pale face, coarse polygonal hair, no detailed costume; technical silhouette passed but artwork rejected."
+    },
+    {
+      "run": 50704672413,
+      "case": "original_sage_independent",
+      "kind": "raw",
+      "sha256": "055edffcf1ddd04c0273b0299d156bfc934e67d293fdb12e0b359846ba465cb3",
+      "pixel_sha256": "b7efd6761f9015121582601e23c00c19d1a5530a348861092cfcf15d8a31177c",
+      "reason": "Small subject, hand and footwear detail weak, minimal shading; incorrect trousers and missing detail."
+    },
+    {
+      "run": 50704672413,
+      "case": "original_sage_independent",
+      "kind": "matte",
+      "sha256": "8a4795022b6977ee10f4f29faf243dd042318670de45518eaad207a3f7d890f5",
+      "pixel_sha256": "db22da83f037d9ec0ef2df7cfb384529414a10bdf610c44e386335fb634f4ed2",
+      "reason": "Small subject, hand and footwear detail weak, minimal shading; incorrect trousers and missing detail."
+    }
+  ]
+}

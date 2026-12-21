@@ -8,7 +8,7 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
-from lora_dataset import RIGHTS, plan_dataset, within
+from lora_dataset import RIGHTS, plan_dataset, within, reject_known_bad_sample
 from PIL import Image
 from studio_sprite_qc import inspect_sprite
 from sprite_matte import looks_like_filled_panel
@@ -49,6 +49,8 @@ def readiness(records, root):
             with Image.open(image) as im:
                 if list(im.size)!=record.get("size") or min(im.size)<128:
                     raise ValueError("Prepared image dimensions mismatch")
+                rgba=im.convert("RGBA")
+                reject_known_bad_sample(record.get("import_sha256") or sha(image),hashlib.sha256(str(rgba.size).encode()+rgba.tobytes()).hexdigest())
                 qc=inspect_sprite(im)
                 if not qc["passed"] or looks_like_filled_panel(im.convert("RGBA").getchannel("A")):
                     raise ValueError("Prepared sprite fails current technical QC: "+", ".join(qc["issues"]))
