@@ -2,13 +2,322 @@
   "run": 51113994077,
   "expected": 9,
   "artifact_sha256": {
+    "a": "cda6a7a1dfb43c059c73a7e4dd610093ae06da018fb281d114a06a6ccd0e9705",
     "b": "bbb9c769566a8b4b2a86a0a18ce02f99894d2790f5c1dd19e79834f66df1f49d"
   },
-  "rendered": 3,
+  "rendered": 6,
   "errors": 0,
-  "technical_pass": 2,
+  "technical_pass": 5,
   "art_approved": 0,
   "reviewed": [
+    {
+      "batch": "a",
+      "profile_id": "klyvra_dark_elf",
+      "case": "klyvra_dark_elf_costume_v8",
+      "seed": 137,
+      "seconds": 378.234,
+      "timing": {
+        "pipeline_reused": false,
+        "mode_weights_reused": false,
+        "load_seconds": 46.767,
+        "identity_embeddings_reused": null,
+        "identity_embedding_seconds": null,
+        "text_embeddings_reused": null,
+        "text_embedding_seconds": null,
+        "inference_seconds": 330.432,
+        "post_last_callback_seconds": 10.142
+      },
+      "old_quality_gate": {
+        "status": "needs_review",
+        "reasons": [],
+        "large_components": 1,
+        "foreground_fraction": 0.2191,
+        "approved_for_training": false,
+        "approved_for_game": false
+      },
+      "art_approved": false,
+      "reason": "Full figure isolated; face and rendering are semi-realistic rather than 2D ink/cel shading, warm beige skin instead of lavender, missing updo and gold trim, wrong boots and exposed long blade. Hands stiff. Not approved.",
+      "images": [
+        {
+          "run": 51113994077,
+          "case": "klyvra_dark_elf_costume_v8",
+          "kind": "raw",
+          "sha256": "cd359333e1c48cc27818a08c4ea42373563cfff63abf1fe632f18818dddad85f",
+          "pixel_sha256": "7331abf401d105190d4e7522b38b07c8ec914b77f997f86910d99f820b842107",
+          "reason": "Full figure isolated; face and rendering are semi-realistic rather than 2D ink/cel shading, warm beige skin instead of lavender, missing updo and gold trim, wrong boots and exposed long blade. Hands stiff. Not approved."
+        },
+        {
+          "run": 51113994077,
+          "case": "klyvra_dark_elf_costume_v8",
+          "kind": "matte",
+          "sha256": "919ec1d6795e485fa53f1aa6f32a9f52198ff8c1cecb617557f31937ac1bdfa4",
+          "pixel_sha256": "cd034ef06464f63edc72270a3beef2bf4edf9200378e64ecd019b65d4cbfa474",
+          "reason": "Full figure isolated; face and rendering are semi-realistic rather than 2D ink/cel shading, warm beige skin instead of lavender, missing updo and gold trim, wrong boots and exposed long blade. Hands stiff. Not approved."
+        },
+        {
+          "run": 51113994077,
+          "case": "klyvra_dark_elf_costume_v8",
+          "kind": "layout",
+          "sha256": "936d8edab8d1abf351f0f51f9fcc1c01fd7a3f36f6ab664fad66d804554680a9",
+          "pixel_sha256": "b5da818ded67d80086e29a25582dec5c213b8ac31563f1530f8ae8ea0c99b50e",
+          "reason": "Full figure isolated; face and rendering are semi-realistic rather than 2D ink/cel shading, warm beige skin instead of lavender, missing updo and gold trim, wrong boots and exposed long blade. Hands stiff. Not approved."
+        }
+      ],
+      "new_guide_advice": {
+        "method": "original_guide_geometry_palette_v1",
+        "advisory_only": true,
+        "anatomy_verified": false,
+        "identity_verified": false,
+        "style_verified": false,
+        "available": true,
+        "guide_revision": "original_clothed_fantasy_layout_v9",
+        "profile_id": "klyvra_dark_elf",
+        "view": "front",
+        "pose": "neutral",
+        "guide_aspect": 0.4271,
+        "candidate_aspect": 0.4231,
+        "aspect_ratio_relative": 0.9907,
+        "guide_band_widths": [
+          0.2812,
+          0.7734,
+          0.9141,
+          0.7578,
+          0.6562
+        ],
+        "candidate_band_widths": [
+          0.25,
+          0.7578,
+          0.957,
+          0.7578,
+          0.5898
+        ],
+        "band_width_absolute_deltas": [
+          0.0312,
+          0.0156,
+          0.0429,
+          0.0,
+          0.0664
+        ],
+        "broad_palette_support": {
+          "upper": 0.9707,
+          "middle": 0.9782,
+          "lower": 0.9964
+        },
+        "material_cues": {
+          "upper_center_warm_peach_fraction": 0.1422
+        },
+        "findings": [],
+        "note": "Five silhouette bands and three palette bands; check face, limbs, clothes and angles visually."
+      },
+      "new_profile_floor_qc": {
+        "passed": true,
+        "issues": []
+      }
+    },
+    {
+      "batch": "a",
+      "profile_id": "guard",
+      "case": "guard_costume_v8",
+      "seed": 137,
+      "seconds": 332.065,
+      "timing": {
+        "pipeline_reused": true,
+        "mode_weights_reused": false,
+        "load_seconds": 0.0,
+        "identity_embeddings_reused": null,
+        "identity_embedding_seconds": null,
+        "text_embeddings_reused": null,
+        "text_embedding_seconds": null,
+        "inference_seconds": 331.994,
+        "post_last_callback_seconds": 10.318
+      },
+      "old_quality_gate": {
+        "status": "needs_review",
+        "reasons": [],
+        "large_components": 1,
+        "foreground_fraction": 0.1992,
+        "approved_for_training": false,
+        "approved_for_game": false
+      },
+      "art_approved": false,
+      "reason": "Full silhouette with tiny isolated ground remnants, navy armor recognizable but head/hair wrong, no bun, shoulders mechanically broad, gloves/hand edges irregular, flat facial expression and uniform costume planes instead of cel-shaded detail. Not approved.",
+      "images": [
+        {
+          "run": 51113994077,
+          "case": "guard_costume_v8",
+          "kind": "raw",
+          "sha256": "66ee77cef9e4eda911e7c317e49e008b34b65b26ae70030ce5be0f1d481cf385",
+          "pixel_sha256": "ab98277a9644cf3dd74173b7807d6e519db582943a8c7bdb5b026a97da4caa63",
+          "reason": "Full silhouette with tiny isolated ground remnants, navy armor recognizable but head/hair wrong, no bun, shoulders mechanically broad, gloves/hand edges irregular, flat facial expression and uniform costume planes instead of cel-shaded detail. Not approved."
+        },
+        {
+          "run": 51113994077,
+          "case": "guard_costume_v8",
+          "kind": "matte",
+          "sha256": "dcc5abf551732c09799dc358481f37b2d1d8310dda66f8ed84f75ec985a02c8e",
+          "pixel_sha256": "a7412babe7b3e05f91b82cc45c2d8698e8f03e7cc8fde1bc3156feff52352ad1",
+          "reason": "Full silhouette with tiny isolated ground remnants, navy armor recognizable but head/hair wrong, no bun, shoulders mechanically broad, gloves/hand edges irregular, flat facial expression and uniform costume planes instead of cel-shaded detail. Not approved."
+        },
+        {
+          "run": 51113994077,
+          "case": "guard_costume_v8",
+          "kind": "layout",
+          "sha256": "49658d001dbc3be670ea895f230fbe967c7b05ced49ddfc3a7a1e1a0d74fb61d",
+          "pixel_sha256": "9da02400f59d68e87be16da2f3b0dd350685e7fef34513962443a1b1b16bd0c1",
+          "reason": "Full silhouette with tiny isolated ground remnants, navy armor recognizable but head/hair wrong, no bun, shoulders mechanically broad, gloves/hand edges irregular, flat facial expression and uniform costume planes instead of cel-shaded detail. Not approved."
+        }
+      ],
+      "new_guide_advice": {
+        "method": "original_guide_geometry_palette_v1",
+        "advisory_only": true,
+        "anatomy_verified": false,
+        "identity_verified": false,
+        "style_verified": false,
+        "available": true,
+        "guide_revision": "original_clothed_fantasy_layout_v9",
+        "profile_id": "guard",
+        "view": "front",
+        "pose": "neutral",
+        "guide_aspect": 0.4453,
+        "candidate_aspect": 0.5094,
+        "aspect_ratio_relative": 1.144,
+        "guide_band_widths": [
+          0.3281,
+          0.8281,
+          0.9258,
+          0.6328,
+          0.5859
+        ],
+        "candidate_band_widths": [
+          0.2852,
+          0.7188,
+          0.8203,
+          0.5938,
+          0.5
+        ],
+        "band_width_absolute_deltas": [
+          0.0429,
+          0.1093,
+          0.1055,
+          0.039,
+          0.0859
+        ],
+        "broad_palette_support": {
+          "upper": 0.9635,
+          "middle": 0.942,
+          "lower": 0.9518
+        },
+        "material_cues": {},
+        "findings": [],
+        "note": "Five silhouette bands and three palette bands; check face, limbs, clothes and angles visually."
+      },
+      "new_profile_floor_qc": {
+        "passed": true,
+        "issues": []
+      }
+    },
+    {
+      "batch": "a",
+      "profile_id": "forest_elf",
+      "case": "forest_elf_costume_v8",
+      "seed": 211,
+      "seconds": 332.438,
+      "timing": {
+        "pipeline_reused": true,
+        "mode_weights_reused": false,
+        "load_seconds": 0.0,
+        "identity_embeddings_reused": null,
+        "identity_embedding_seconds": null,
+        "text_embeddings_reused": null,
+        "text_embedding_seconds": null,
+        "inference_seconds": 332.383,
+        "post_last_callback_seconds": 9.635
+      },
+      "old_quality_gate": {
+        "status": "needs_review",
+        "reasons": [],
+        "large_components": 1,
+        "foreground_fraction": 0.1899,
+        "approved_for_training": false,
+        "approved_for_game": false
+      },
+      "art_approved": false,
+      "reason": "Full silhouette and ears, but orange braids instead of green hair, leaf shoulder panels oversized, tunic has jagged hem and missing intended costume details, flat coloring and irregular fingers. Not approved.",
+      "images": [
+        {
+          "run": 51113994077,
+          "case": "forest_elf_costume_v8",
+          "kind": "raw",
+          "sha256": "add9461329dd122fbe5db7cf27213994c00f9628b7603e8dd6949141c7d42afe",
+          "pixel_sha256": "19bd6de5bd542987d0f08f285b308de9e73ad27948118b16796217b1a4d60970",
+          "reason": "Full silhouette and ears, but orange braids instead of green hair, leaf shoulder panels oversized, tunic has jagged hem and missing intended costume details, flat coloring and irregular fingers. Not approved."
+        },
+        {
+          "run": 51113994077,
+          "case": "forest_elf_costume_v8",
+          "kind": "matte",
+          "sha256": "ce5eaf036f9120e33d7e71f4466877417efa55343d33a7293f80fcee43fd73d7",
+          "pixel_sha256": "da82db947f618680d8a7bbe64fa6071a393dc096ff35274056a309e98b1100d0",
+          "reason": "Full silhouette and ears, but orange braids instead of green hair, leaf shoulder panels oversized, tunic has jagged hem and missing intended costume details, flat coloring and irregular fingers. Not approved."
+        },
+        {
+          "run": 51113994077,
+          "case": "forest_elf_costume_v8",
+          "kind": "layout",
+          "sha256": "ee406f1c731f050d783b043d13a5dd325ec6cb7bff669569a8d05fd11316b5c3",
+          "pixel_sha256": "ca3191ec0a324055ff965ad28af7c2c664f625fe0a0f059f35214b129206d190",
+          "reason": "Full silhouette and ears, but orange braids instead of green hair, leaf shoulder panels oversized, tunic has jagged hem and missing intended costume details, flat coloring and irregular fingers. Not approved."
+        }
+      ],
+      "new_guide_advice": {
+        "method": "original_guide_geometry_palette_v1",
+        "advisory_only": true,
+        "anatomy_verified": false,
+        "identity_verified": false,
+        "style_verified": false,
+        "available": true,
+        "guide_revision": "original_clothed_fantasy_layout_v9",
+        "profile_id": "forest_elf",
+        "view": "front",
+        "pose": "neutral",
+        "guide_aspect": 0.4453,
+        "candidate_aspect": 0.4188,
+        "aspect_ratio_relative": 0.9405,
+        "guide_band_widths": [
+          0.3516,
+          0.8203,
+          0.9258,
+          0.6328,
+          0.5859
+        ],
+        "candidate_band_widths": [
+          0.3008,
+          0.8594,
+          0.9531,
+          0.6719,
+          0.6328
+        ],
+        "band_width_absolute_deltas": [
+          0.0508,
+          0.0391,
+          0.0273,
+          0.0391,
+          0.0469
+        ],
+        "broad_palette_support": {
+          "upper": 0.6109,
+          "middle": 0.8712,
+          "lower": 0.8417
+        },
+        "material_cues": {},
+        "findings": [],
+        "note": "Five silhouette bands and three palette bands; check face, limbs, clothes and angles visually."
+      },
+      "new_profile_floor_qc": {
+        "passed": true,
+        "issues": []
+      }
+    },
     {
       "batch": "b",
       "profile_id": "elf_blonde",
