@@ -441,14 +441,14 @@ def convert_plain_sdxl_mode(pipe, mode):
     """
     from diffusers import AutoPipelineForText2Image,AutoPipelineForImage2Image
     cls={"text":AutoPipelineForText2Image,"edit":AutoPipelineForImage2Image}[mode]
-    converted=cls.from_pipe(pipe)
+    converted=cls.from_pipe(pipe,add_watermarker=getattr(pipe,"watermark",None) is not None)
     for name in ("unet","vae","text_encoder","text_encoder_2"):
         if getattr(converted,name,None) is not getattr(pipe,name,None):
             raise RuntimeError("SDXL mode conversion did not reuse resident weights")
     # Isolate scheduler history/timesteps between invocations.
     converted.scheduler=type(pipe.scheduler).from_config(pipe.scheduler.config)
-    converted.enable_vae_slicing()
-    converted.enable_vae_tiling()
+    # The VAE is shared: preserve its existing slicing/tiling settings.
+    # The resident builder already enables both, but a custom pipeline may not.
     return converted
 
 

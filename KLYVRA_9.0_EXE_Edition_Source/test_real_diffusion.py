@@ -107,6 +107,8 @@ class ActualDiffusion(unittest.TestCase):
                 # tiny SDXL denoising (not a pretrained artistic result).
                 engine._mode_converter=convert_plain_sdxl_mode
                 resident_unet=engine.pipe.unet
+                resident_vae=engine.pipe.vae
+                vae_flags=(resident_vae.use_slicing,resident_vae.use_tiling)
                 draft=engine.render("a",draft=True,view="front",pose="neutral",single_character=True,
                                     size=(64,64),steps=2,strength=1.,seed=7)
                 self.assertEqual(draft.size,(64,64))
@@ -118,6 +120,9 @@ class ActualDiffusion(unittest.TestCase):
                 back=engine.render("a",sprite=False,size=(64,64),steps=2,seed=42)
                 self.assertTrue(engine.last_run["timing"]["mode_weights_reused"])
                 self.assertIs(engine.pipe.unet,resident_unet)
+                self.assertIs(engine.pipe.vae,resident_vae)
+                self.assertEqual((resident_vae.use_slicing,resident_vae.use_tiling),vae_flags)
+                self.assertIsNone(engine.pipe.watermark)
                 self.assertEqual(back.tobytes(),result.tobytes())
                 # Actual non-square VAE latent and SDXL size conditioning.
                 portrait=root/"portrait.png";Image.new("RGB",(64,96),"white").save(portrait)
