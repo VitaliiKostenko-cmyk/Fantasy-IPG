@@ -106,7 +106,7 @@ def run_manifest(manifest_path, output, factory=LocalEngine, status=print, *, ma
         if name in seen: raise ValueError("Duplicate case")
         seen.add(name)
         options = dict(case.get("options",{}))
-        if not set(options)<=set(ASSET_KEYS+("strength","size","steps","sprite","preserve_alpha","guidance_scale","single_character","negative_detail","framing_retry","view","pose","draft")):
+        if not set(options)<=set(ASSET_KEYS+("strength","size","steps","sprite","preserve_alpha","guidance_scale","single_character","negative_detail","framing_retry","view","pose","draft","profile_id")):
             raise ValueError("Unsupported generation option")
         for key in ASSET_KEYS:
             if key in options:
@@ -199,6 +199,8 @@ def run_manifest(manifest_path, output, factory=LocalEngine, status=print, *, ma
                                         if opts.get("draft"):
                                             from studio_sprite_qc import apply_draft_detail_gate
                                             apply_draft_detail_gate(candidate,row["studio_qc"])
+                                            from studio_sprite_qc import apply_floor_residue_gate
+                                            apply_floor_residue_gate(candidate,row["studio_qc"],pose=opts.get("pose"))
                                         row["studio_qc"]["raw_edge_evidence"]=raw_edges
                                         if row["matte"].get("enclosed_gap_qc_issue"):
                                             row["studio_qc"]["issues"].append("possible_enclosed_background")

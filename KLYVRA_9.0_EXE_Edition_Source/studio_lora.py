@@ -90,7 +90,7 @@ class TrainingStudio:
         generation=report.get('generation') or {}
         condition=row.get('conditioning') or {}
         scales=generation.get('adapter_scales') or {}
-        if (report.get("auto_head_repair") or (report.get("ground_shadow_repair") or {}).get("applied") or (report.get("enclosed_gap_repair") or {}).get("applied") or row.get('parent') or row.get('references') or any(condition.get(k) for k in ('reference','identity','control','style','guided','draft'))
+        if (report.get("auto_head_repair") or (report.get("ground_shadow_repair") or {}).get("applied") or (report.get("enclosed_gap_repair") or {}).get("applied") or condition.get("character_profile") or generation.get("character_profile") or row.get('parent') or row.get('references') or any(condition.get(k) for k in ('reference','identity','control','style','guided','draft'))
             or generation.get('mode')!='text' or not all(k in scales for k in ('identity','control','lora'))
             or any(scales.get(k) is not None for k in ('identity','control','lora'))):
             raise ValueError('Ця команда лише для незалежного текстового спрайта без референсу, правок і LoRA. Пов’язані роботи додавайте в одне сімейство.')

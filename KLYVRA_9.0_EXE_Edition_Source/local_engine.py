@@ -120,7 +120,7 @@ def fit_negative_clauses(tokenizer,*groups):
     return ", ".join(selected)
 
 
-def bounded_prompts(pipe, prompt, sprite, single_character=False, negative_detail="", framing_retry=False, *, view=None, pose=None, draft=False):
+def bounded_prompts(pipe, prompt, sprite, single_character=False, negative_detail="", framing_retry=False, *, view=None, pose=None, draft=False, profile_id=None):
     tok = getattr(pipe,"tokenizer",None)
     tok2 = getattr(pipe,"tokenizer_2",None)
     neg = NEGATIVE + (", " + SPRITE_NEGATIVE if sprite else "")
@@ -188,6 +188,21 @@ def bounded_prompts(pipe, prompt, sprite, single_character=False, negative_detai
         args["negative_prompt"]=fit_negative_clauses(tok,framing_defects,defects,negative_detail,ART_NEGATIVE_CORE)
         if tok2 is not None:
             args["negative_prompt_2"]=fit_negative_clauses(tok2,negative_detail,defects,framing_defects,ART_NEGATIVE_CORE)
+    if profile_id is not None:
+        from character_profiles import profile_prompt,profile_record
+        if prompt!=profile_prompt(profile_id,view,pose):raise ValueError("Profile prompt must preserve approved identity and wardrobe")
+        p=profile_record(profile_id)
+        identity=[x for x in p["identity"] if view!="back" or x!="magenta eyes"]
+        # Deliberately allocate both CLIP budgets to the same approved wardrobe
+        # instead of letting generic art suffixes displace distinctive costume.
+        core="one full-body sprite, white background, clear margins, "+structured+", adult medieval fantasy"
+        args["prompt"]=fit_negative_clauses(tok,core,", ".join(identity),", ".join(p["wardrobe"]),", ".join(p["style"]),", ".join(p["body"]))
+        if tok2 is not None:
+            args["prompt_2"]=fit_negative_clauses(tok2,"full body, plain white background, two-tone cel shading, "+structured,
+                   identity[0],", ".join(p["wardrobe"]),", ".join(identity[1:]),", ".join(p["body"]),", ".join(p["style"]))
+        negatives="wrong costume, short cape, ankle boots, modern streetwear, giant armor, long legs, chibi, cropped head, cropped feet, extra limbs, malformed hands, ground shadow"
+        args["negative_prompt"]=fit_negative_clauses(tok,negatives,negative_detail,ART_NEGATIVE_CORE)
+        if tok2 is not None:args["negative_prompt_2"]=fit_negative_clauses(tok2,negative_detail,negatives,ART_NEGATIVE_CORE)
     return args
 
 
@@ -352,6 +367,7 @@ def qc_retry_negative(issues):
       "possible_inset_or_extra_subject":"inset portrait, character sheet, detached head, second subject",
       "raw_frame_contact":"cropped head, cropped boots, figure touching frame",
       "possible_enclosed_background":"white spaces between body and arms, enclosed background pockets",
+      "possible_pale_floor_residue":"cast shadow, pale floor shadow, floor, shadow under feet",
       "possible_ground_shadow":"ground shadow, floor, stray signature, isolated background",
     }
     return ", ".join(dict.fromkeys(hints[k] for k in issues if k in hints))[:500]
@@ -648,7 +664,7 @@ class LocalEngine:
     def render(self, prompt, status=lambda s: None, *, reference=None, mask=None,
                control=None, identity=None, strength=.35, seed=None, sprite=True,
                preserve_alpha=True, size=None, steps=None, guidance_scale=None, single_character=False,
-               negative_detail="", framing_retry=False, view=None, pose=None, draft=False, stop=lambda:False):
+               negative_detail="", framing_retry=False, view=None, pose=None, draft=False, stop=lambda:False, profile_id=None):
         if stop(): raise GenerationCancelled("Генерацію зупинено.")
         requested_size = tuple(size) if size is not None else None
         if requested_size is not None and (len(requested_size) != 2 or any(
@@ -659,6 +675,10 @@ class LocalEngine:
         if type(single_character) is not bool or type(framing_retry) is not bool:
             raise ValueError("single_character and framing_retry must be boolean")
         validate_direction(view, pose)
+        if profile_id is not None:
+            from character_profiles import profile_prompt
+            if not sprite or not single_character or reference is not None or control is not None or mask is not None or self.config.lora or prompt!=profile_prompt(profile_id,view,pose):
+                raise ValueError("Profile generation requires approved prompt and no unrelated edits, control or LoRA.")
         if type(draft) is not bool:
             raise ValueError("draft must be boolean")
         if draft:
@@ -790,7 +810,7 @@ class LocalEngine:
                     cache_hit = self._key == (mode, guide is not None, ident is not None, policy, self.config)
                     pipe = self._pipeline(mode, guide is not None, ident is not None, policy, status)
                     load_seconds=perf_counter()-load_start
-                    kwargs.update(bounded_prompts(pipe,prompt,sprite,single_character,negative_detail,framing_retry,view=view,pose=pose,draft=draft))
+                    kwargs.update(bounded_prompts(pipe,prompt,sprite,single_character,negative_detail,framing_retry,view=view,pose=pose,draft=draft,profile_id=profile_id))
                     # Keep the actual conditioning strings for reproducible audit, even when
                     # the pipeline is called with embeddings instead of text.
                     conditioning = {k: kwargs[k] for k in ("prompt","prompt_2","negative_prompt","negative_prompt_2","guidance_scale") if k in kwargs}
@@ -829,6 +849,8 @@ class LocalEngine:
                                      style_profile=STYLE_ID if sprite else None,
                                      art_revision=ART_REVISION if single_character and sprite else None,
                                      requested_view=view, requested_pose=pose,
+                                     character_profile=profile_id,
+                                     character_profile_sha256=(__import__("character_profiles").profile_sha256(profile_id) if profile_id else None),
                                      composition_draft=draft, draft_pixel_sha256=draft_hash, draft_revision=draft_revision,
                                      draft_wide_margin=bool(draft and framing_retry),
                                      img2img_strength=strength if mode in ("edit","mask") else None,
@@ -929,6 +951,12 @@ class LocalEngine:
                     report["issues"].append("possible_enclosed_background")
                     report["passed"]=False
                     return best,method,report,errors
+            if generation.get("composition_draft") and report["passed"]:
+                from studio_sprite_qc import apply_floor_residue_gate
+                apply_floor_residue_gate(best,report,pose=generation.get("requested_pose"))
+                if "possible_pale_floor_residue" in report["issues"]:
+                    errors.append("Pale floor residue requires regeneration; never erase potentially valid footwear.")
+                    return best,method,report,errors
             if report["passed"]:return best,method,report,errors
             if "draft_low_head_detail" in report["issues"]:
                 return best,method,report,errors
@@ -956,12 +984,16 @@ class LocalEngine:
 
     def generate_checked(self, prompt, status=lambda s:None, *, reference=None,
                          control=None, identity=None, strength=.35, seed=None,
-                         stop=lambda:False, candidates=2, view=None, pose=None, guided=False, draft=False):
+                         stop=lambda:False, candidates=2, view=None, pose=None, guided=False, draft=False, profile_id=None):
         """User-facing single-sprite flow; raw output + technical candidate audit.
         The established render API remains available for benchmark and masked-edit tools.
         """
         import json
         validate_direction(view, pose)
+        if profile_id is not None:
+            from character_profiles import profile_prompt
+            if guided or reference is not None or control is not None or self.config.lora or prompt!=profile_prompt(profile_id,view,pose):
+                raise ValueError("Profile generation requires the canonical description.")
         if type(guided) is not bool or type(draft) is not bool:
             raise ValueError("guided and draft must be boolean")
         from composition_draft import DRAFT_VIEWS, DRAFT_POSES, DRAFT_STRENGTH, DRAFT_RETRY_STRENGTH
@@ -996,17 +1028,18 @@ class LocalEngine:
         with self.lock:
             last=None
             feedback=""
-            framing_retry=False
+            framing_retry=profile_id is not None
             draft_retry=draft
             prior_draft=False
             for idx in range(candidates):
                 current_seed=randbits(63) if seed is None else (seed+idx)%2**63
                 status(f"Кандидат {idx+1}/{candidates}; seed {current_seed}")
                 image=self.render(prompt,status,reference=reference,control=control,identity=identity,
-                                  strength=(DRAFT_RETRY_STRENGTH if prior_draft and framing_retry else DRAFT_STRENGTH) if draft_retry else strength,seed=current_seed,sprite=True,single_character=True,view=view,pose=pose,draft=draft_retry,
+                                  strength=(DRAFT_RETRY_STRENGTH if prior_draft and framing_retry else .84 if profile_id else DRAFT_STRENGTH) if draft_retry else strength,seed=current_seed,sprite=True,single_character=True,view=view,pose=pose,draft=draft_retry,
                                   preserve_alpha=reference is not None,stop=stop,negative_detail=feedback,framing_retry=framing_retry,
                                   steps=(30 if draft_retry else 24) if self.config.family=="sdxl" else None,
-                                  guidance_scale=6.5 if self.config.family=="sdxl" else None)
+                                  guidance_scale=6.5 if self.config.family=="sdxl" else None,
+                                  **({"profile_id":profile_id} if profile_id is not None else {}))
                 if stop(): raise GenerationCancelled("Генерацію зупинено.")
                 path=root/(uuid4().hex+".png")
                 raw=path.with_suffix(".raw.png")
@@ -1016,7 +1049,7 @@ class LocalEngine:
                 if stop(): raise GenerationCancelled("Генерацію зупинено.")
                 base_generation=self.last_run
                 repair_audit=None
-                if draft_retry and reference is None and control is None and identity is None:
+                if profile_id is None and draft_retry and reference is None and control is None and identity is None:
                     from head_detail_repair import repairable,repair_head
                     if repairable(qc):
                         previous=image.copy();previous_qc=qc
@@ -1040,6 +1073,9 @@ class LocalEngine:
                             matte_errors=matte_errors,source_sha256=hashlib.sha256(raw.read_bytes()).hexdigest(),
                             candidate_sha256=hashlib.sha256(path.read_bytes()).hexdigest(),retry_negative_detail=feedback,framing_retry=framing_retry,
                             art_review=art_checklist(view,pose))
+                if profile_id:
+                    report["profile_review"]={"id":profile_id,"required_wardrobe_match":None,"required_identity_match":None,
+                         "required_proportion_match":None,"status":"pending_human_review","verified":False}
                 path.with_suffix(".json").write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf-8")
                 if qc["passed"]:
                     status("Технічні перевірки пройдено; потрібне ручне затвердження анатомії та стилю.")

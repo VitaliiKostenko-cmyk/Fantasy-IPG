@@ -16,6 +16,7 @@ from studio_assets import SpriteLibrary, digest
 from studio_refine import refine_candidate, retry_mask
 from wardrobe_layers import export_wardrobe
 from character_art import validate_direction
+from character_profiles import PROFILE_ID, profile_record, profile_prompt, profile_sha256, ProfileReferences
 from studio_lora import TrainingStudio
 from studio_gpu import gpu_smoke
 from studio_train import train_pilot, checked_weights, STYLE_TRIGGER
@@ -51,11 +52,11 @@ class SimpleApp:
         self.refs=[];self.busy=False;self.q=queue.Queue();self.stop=threading.Event()
         self.previews=[];self.current=None;self.active_prompt=None;self.phase='Готово';self.started=0
         bg='#14201b'; panel='#24352c'; ink='#e9eee5'; muted='#a3b5a7'; accent='#b7d39c'
-        win.title('KLYVRA • Local Studio 10.14'); win.geometry('960x760'); win.minsize(480,480);win.configure(bg=bg)
+        win.title('KLYVRA • Local Studio 10.15'); win.geometry('960x760'); win.minsize(480,480);win.configure(bg=bg)
         win.protocol('WM_DELETE_WINDOW',self.close)
         header=tk.Frame(win,bg=bg);header.pack(fill='x',padx=26,pady=(18,8))
         tk.Label(header,text='✦  K L Y V R A',bg=bg,fg=accent,font=('Segoe UI',16,'bold')).pack(side='left')
-        tk.Label(header,text='LOCAL / 10.14',bg=bg,fg=muted,font=('Segoe UI',10)).pack(side='right')
+        tk.Label(header,text='LOCAL / 10.15',bg=bg,fg=muted,font=('Segoe UI',10)).pack(side='right')
         footer=tk.Frame(win,bg=bg);footer.pack(side='bottom',fill='x',padx=26,pady=(8,18))
         self.status=tk.Label(footer,text='Готово • напишіть «Допомога»',bg=bg,fg=muted,font=('Segoe UI',10),wraplength=720)
         self.status.pack(fill='x',pady=(0,6))
@@ -153,24 +154,41 @@ class SimpleApp:
                 logging.exception('Studio operation')
                 self.q.put(('error',str(exc)))
         threading.Thread(target=worker,daemon=True).start()
-    def generate(self,prompt,refs,status,*,style=False,parent=None,identity=None,reference=None,control=None,view=None,pose=None,guided=False,draft=False):
+    def generate(self,prompt,refs,status,*,style=False,parent=None,identity=None,reference=None,control=None,view=None,pose=None,guided=False,draft=False,profile_id=None,expected_reference_sha=None):
         if not prompt:raise ValueError('Опишіть потрібного персонажа або зміни.')
         validate_direction(view,pose)
         if len(refs)>2:raise ValueError('Максимум два файли.')
         if reference is None and refs:reference=Path(refs[0])
         if control is None and len(refs)==2:control=Path(refs[1])
         if identity is None:identity=reference or (approved_reference(ROOT) if style else None)
-        english=translate_prompt(prompt,status,self.stop.is_set)
+        if profile_id is not None:
+            if prompt!=profile_prompt(profile_id,view,pose) or refs or reference is not None or control is not None:
+                raise ValueError("Профіль фіксує одяг та ідентичність; змініть лише ракурс чи позу.")
+            if identity is not None and digest(identity)!=expected_reference_sha:
+                raise ValueError("Референс профілю змінився.")
+            english=prompt
+        else:
+            english=translate_prompt(prompt,status,self.stop.is_set)
         engine=self.get_engine()
+        if self.trial_lora_base and profile_id is not None:
+            raise ValueError("Вимкніть експериментальну LoRA перед генерацією затвердженого профілю.")
         if self.trial_lora_base:english=STYLE_TRIGGER+', '+english
         options={'reference':str(reference) if reference else None,'control':str(control) if control else None,'identity':str(identity) if identity else None,'style':style,'view':view,'pose':pose,'guided':guided,'draft':draft}
+        extra={}
+        if profile_id is not None:
+            options.update(character_profile=profile_id,profile_sha256=profile_sha256(profile_id),identity_sha256=expected_reference_sha)
+            extra["profile_id"]=profile_id
         try:
-            result=engine.generate_checked(english,status,reference=reference,identity=identity,control=control,stop=self.stop.is_set,view=view,pose=pose,guided=guided,draft=draft)
+            result=engine.generate_checked(english,status,reference=reference,identity=identity,control=control,stop=self.stop.is_set,view=view,pose=pose,guided=guided,draft=draft,**extra)
         except QualityRejected as exc:
+            if profile_id is not None and identity is not None and digest(identity)!=expected_reference_sha:
+                raise ValueError("Референс профілю змінився під час генерації; кандидат не зареєстровано.")
             if exc.path:
                 row=self.library.record(exc.path,prompt,references=refs,conditioning=options,parent=parent)
                 return 'Технічний брак '+row['id'][:12]+': '+', '.join(row['issues'])+'. Не можна затвердити. Напишіть «Доопрацюй спрайт '+row['id'][:12]+': ...».',Path(exc.path)
             raise
+        if profile_id is not None and identity is not None and digest(identity)!=expected_reference_sha:
+            raise ValueError("Референс профілю змінився під час генерації; кандидат не зареєстровано.")
         row=self.library.record(result,prompt,references=refs,conditioning=options,parent=parent)
         self.q.put(('refs_used',None))
         msg=f"Кандидат {row['id'][:12]} • технічна перевірка пройдена.\nЗбережено: {result}\nПеревірте стиль, обличчя, анатомію та одяг. Напишіть «Перевір спрайт {row['id'][:12]}» або «Затверджую спрайт {row['id'][:12]}»."
@@ -194,6 +212,9 @@ class SimpleApp:
         if ref and Path(ref).is_file():images.append(Path(ref))
         direction=row.get('conditioning',{})
         requested='Requested view: '+str(direction.get('view') or 'unspecified')+'; pose: '+str(direction.get('pose') or 'unspecified')+'. '
+        if direction.get("character_profile"):
+            p=profile_record(direction["character_profile"])
+            requested+="Expected identity and wardrobe: "+", ".join(p["identity"]+p["wardrobe"])+". Flag deviations rather than inventing hidden details. "
         result=vision(images,requested+'Review this original clothed adult fantasy RPG sprite. Check head and both feet inside the frame; one subject, no inset portrait or background panels; limb count, joints, hands and fingers, stable footwear, face (not visible for rear view), hair, costume, outlines and cel shading. Compare to authorized reference if supplied. Report concrete visible defects, locations, approximate repair regions and uncertainty in Ukrainian. Mark obscured details not assessable, never infer hidden anatomy. Return JSON; advisory only, do not approve.')
         self.library.store_vision(row['id'],result,row['sha256'])
         return result
@@ -214,6 +235,24 @@ class SimpleApp:
     def perform(self,action,args,refs,status):
         if action=='help':return HELP,None
         if action=='assets':return self.library.list_text(),None
+        if action=='character_profiles':
+            p=profile_record(PROFILE_ID)
+            attached=ProfileReferences(DATA/'CharacterProfiles').get(PROFILE_ID)
+            return (p["id"]+" • "+p["revision"]+"\nОдяг: "+", ".join(p["wardrobe"])+"\nРеференс: "+("збережено локально" if attached else "не імпортовано; текстова генерація"),None)
+        if action=='profile_reference':
+            if len(refs)!=1:raise ValueError("Прикріпіть один затверджений спрайт у костюмі.")
+            rec=ProfileReferences(DATA/'CharacterProfiles').attach(args[0],refs[0])
+            self.q.put(('refs_used',None))
+            return "Локальний референс збережено. SHA-256: "+rec["sha256"]+". Це не дозвіл на LoRA.",None
+        if action=='profile_sprite':
+            if refs:raise ValueError("Спочатку збережіть референс профілю окремою командою.")
+            profile_id,view,pose=args
+            prompt=profile_prompt(profile_id,view,pose)
+            attached=ProfileReferences(DATA/'CharacterProfiles').get(profile_id)
+            identity,sha=attached or (None,None)
+            if not attached:status("Модель використовує текстовий профіль без зображення; схожість потребує ручної перевірки.")
+            return self.generate(prompt,[],status,identity=identity,view=view,pose=pose,
+                draft=identity is None and view in ("front","threequarter"),profile_id=profile_id,expected_reference_sha=sha)
         if action=='generate':return self.generate(args[0],refs,status,style=args[1])
         if action=='draft_sprite':
             view,pose,prompt=args
@@ -237,10 +276,21 @@ class SimpleApp:
             return self.refine_local(args[0],args[-1],status,region=tuple(map(int,args[1:5])))
         if action=='refine':
             row,path,_=self.library.get(args[0])
+            if row.get("conditioning",{}).get("character_profile"):
+                raise ValueError("Для затвердженого профілю використайте локальну маску/область або повторіть генерацію профілю.")
             return self.generate(args[1],[],status,parent=row['id'],reference=path,identity=path)
         if action=='retry':
             row,_,_=self.library.get('')
             options=row.get('conditioning',{})
+            if options.get("character_profile"):
+                profile_id=options["character_profile"]
+                if profile_sha256(profile_id)!=options.get("profile_sha256"):
+                    raise ValueError("Версія профілю змінилася. Створіть нового кандидата явно.")
+                if options.get("identity") and (not Path(options["identity"]).is_file() or digest(options["identity"])!=options.get("identity_sha256")):
+                    raise ValueError("Попередній референс профілю змінився або відсутній.")
+                return self.generate(row["prompt"],[],status,parent=row["id"],identity=options.get("identity"),
+                    view=options["view"],pose=options["pose"],draft=bool(options.get("draft")),profile_id=profile_id,
+                    expected_reference_sha=options.get("identity_sha256"))
             if options.get('mode')=='masked_refine':
                 return self.refine_local(row['parent'],row['prompt'],status,mask=retry_mask(self.library,row))
             for name in ('reference','control','identity'):

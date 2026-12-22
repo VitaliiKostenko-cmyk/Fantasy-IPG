@@ -257,6 +257,70 @@
       "sha256": "59efbaeac1bc5243b17279be68e234c6105b994773dde131a9862d62404376dc",
       "pixel_sha256": "14ea6908c994a114f4526285b861a5c109154ed9815620d75604276c6188dd0e",
       "reason": "Readable face but cream instead of dark trousers, tall boots, broad pose and malformed fingers, enclosed white arm gaps."
+    },
+    {
+      "run": 50911144173,
+      "case": "original_dark_elf",
+      "kind": "raw",
+      "sha256": "5b5d149f65ca4a168663658c93af8401881b64a0b5a67ee4cb8ab9aeaee49cc4",
+      "pixel_sha256": "eea0d356eb147546afd0af396a1eb55779df7d01ef4d3934d021114992bee84c",
+      "reason": "No sword (improvement), but hair/skin color, face, cape and tall boots differ from request; adult pose rigid and leg proportions too long."
+    },
+    {
+      "run": 50911144173,
+      "case": "original_dark_elf",
+      "kind": "matte",
+      "sha256": "7a2ff410841bad10ad6f7655e137e5a9476384c1e93be9c688749f1b27281dee",
+      "pixel_sha256": "bbaa4d1d2bb5443e80e40debb06f8dd04d33ad7fcd7cc0684627201bd3c1bd35",
+      "reason": "No sword (improvement), but hair/skin color, face, cape and tall boots differ from request; adult pose rigid and leg proportions too long."
+    },
+    {
+      "run": 50911144173,
+      "case": "original_dark_elf",
+      "kind": "layout",
+      "sha256": "734ba65005e6416f03ba6cfa5c5e197b60878f3bf5a9e2a7573fa2549c68acba",
+      "pixel_sha256": "9cf53101f5f0d325cccd050bff4ee7d3f1e403ad8a4051a2a0a9e098c068a3d5",
+      "reason": "No sword (improvement), but hair/skin color, face, cape and tall boots differ from request; adult pose rigid and leg proportions too long."
+    },
+    {
+      "run": 50911144173,
+      "case": "original_dark_elf",
+      "kind": "before_gaps",
+      "sha256": "d7ead924a437cdc949e442ada25a79bb506aa6ee892d999f89c508c221753b96",
+      "pixel_sha256": "d5d68f516c9f53bd1ff13787520a4564489e82a31bb4c1b252980389523c4949",
+      "reason": "No sword (improvement), but hair/skin color, face, cape and tall boots differ from request; adult pose rigid and leg proportions too long."
+    },
+    {
+      "run": 50911144173,
+      "case": "original_sage_independent",
+      "kind": "raw",
+      "sha256": "b9496fce30420e6e36ace20cbe66ae9af79c065b6b856adc9202d8137ea5f69b",
+      "pixel_sha256": "b372796e99d37e87aee4bfc9f1861ad2ff7c0f092b27a5f63afce56cce75e54a",
+      "reason": "Dark trousers and enclosed gaps improved; hands on hips, sleeves and fingers remain defective; pale floor residue connected near both boots."
+    },
+    {
+      "run": 50911144173,
+      "case": "original_sage_independent",
+      "kind": "matte",
+      "sha256": "2872893a76624d3e69b7c5486b90d3d5402e475cc34596032b747b6a7b3fee61",
+      "pixel_sha256": "ebcf2186f30094604b438400e1fb3c8d05dc0dd9fa2633708068e50cfc65acf4",
+      "reason": "Dark trousers and enclosed gaps improved; hands on hips, sleeves and fingers remain defective; pale floor residue connected near both boots."
+    },
+    {
+      "run": 50911144173,
+      "case": "original_sage_independent",
+      "kind": "layout",
+      "sha256": "19c708824d468fcaa6408e497bb692185a8c12cc5dd97043ae5ea2a825cb807f",
+      "pixel_sha256": "595a42c1a18ea06f6bc4bcfd68f12715820c92593edbb3b422036181343d922a",
+      "reason": "Dark trousers and enclosed gaps improved; hands on hips, sleeves and fingers remain defective; pale floor residue connected near both boots."
+    },
+    {
+      "run": 50911144173,
+      "case": "original_sage_independent",
+      "kind": "before_gaps",
+      "sha256": "6283407a5148cf418f369dfcb7d858521b211c23de8afd11eb55743b5ca4dea9",
+      "pixel_sha256": "d8fe5a9a1d0e75a7641007ffc8ed5e19858387908618482c0a7f857e403f1526",
+      "reason": "Dark trousers and enclosed gaps improved; hands on hips, sleeves and fingers remain defective; pale floor residue connected near both boots."
     }
   ]
 }

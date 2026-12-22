@@ -123,3 +123,31 @@ def apply_draft_detail_gate(image,report):
         if "draft_low_head_detail" not in report["issues"]:report["issues"].append("draft_low_head_detail")
         report["passed"]=False
     return report
+
+
+def apply_floor_residue_gate(image,report,*,pose=None):
+    """Flag shallow pale horizontal regions near the soles of standing drafts.
+
+    Cast-shadow candidates can be connected to a boot and survive border matte
+    and the old wide-row check. Never erase footwear based on color alone.
+    """
+    if pose not in ("neutral","alert") or not report.get("bbox") or max(image.size)>1536:
+        return report
+    import numpy as np
+    from ground_shadow_repair import _components
+    x,y,X,Y=report["bbox"];w=X-x;h=Y-y
+    start=max(y,Y-round(h*.09))
+    ar=np.asarray(image.convert("RGBA").crop((x,start,X,Y))).astype(np.int16)
+    rgb=ar[:,:,:3];brightness=rgb.mean(axis=2)
+    pale=(ar[:,:,3]>=128)&(brightness>=165)&(brightness<=244)&((rgb.max(axis=2)-rgb.min(axis=2))<=40)
+    evidence=[]
+    for points in _components(pale):
+        if len(points)<max(24,w*h*.002):continue
+        yy,xx=points.T;pw=int(xx.max()-xx.min()+1);ph=int(yy.max()-yy.min()+1)
+        if pw>=w*.28 and ph<=h*.06 and pw>=4*ph and len(points)>=pw*ph*.22:
+            evidence.append({"box":[int(x+xx.min()),int(start+yy.min()),int(x+xx.max()+1),int(start+yy.max()+1)],"pixels":len(points)})
+    if evidence:
+        report["floor_residue_regions"]=evidence
+        report["issues"]=list(dict.fromkeys(report["issues"]+["possible_pale_floor_residue"]))
+        report["passed"]=False
+    return report

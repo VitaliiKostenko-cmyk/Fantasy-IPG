@@ -1,0 +1,41 @@
+{
+  "profiles": [
+    {
+      "id": "sdxl_quality",
+      "config": {
+        "family": "sdxl",
+        "cpu_dtype": "bfloat16",
+        "model_variant": "fp16",
+        "scheduler": "dpmpp_2m_karras"
+      }
+    }
+  ],
+  "cases": [
+    {
+      "id": "approved_elf_profile",
+      "prompt": "adult dark elf woman, lavender skin, magenta eyes, silver lilac updo, pointed ears, gold hoop earrings, plum gold-trimmed asymmetric long cape, fitted plum medieval bodice, dark leggings, thigh straps, tall laced purple boots, brown belt and pouch, sheathed dagger, compact adult body, natural joint alignment, balanced limbs, about six head heights excluding hair bun, clean dark ink, flat two-tone cel shading, graphic hair highlights, original 2D fantasy RPG sprite",
+      "seeds": [
+        137
+      ],
+      "options": {
+        "profile_id": "klyvra_dark_elf",
+        "size": [
+          640,
+          960
+        ],
+        "steps": 30,
+        "guidance_scale": 6.5,
+        "single_character": true,
+        "framing_retry": true,
+        "negative_detail": "wrong outfit, generic tunic, altered hair, tall fashion figure, ground shadow",
+        "view": "front",
+        "pose": "neutral",
+        "draft": true,
+        "strength": 0.84
+      },
+      "matte": true,
+      "layout": true
+    }
+  ],
+  "purpose": "art_candidate"
+}

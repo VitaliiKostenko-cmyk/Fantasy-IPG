@@ -1,0 +1,218 @@
+{
+  "run": 50911144173,
+  "actual_model": "stabilityai/stable-diffusion-xl-base-1.0",
+  "art_approved": 0,
+  "reviewed": [
+    {
+      "case": "original_dark_elf",
+      "seed": 137,
+      "seconds": 614.253,
+      "actual_conditioning": {
+        "prompt": "one full-body sprite, white background, clear margins, three-quarter view, relaxed stance, adult, medieval fantasy, finished cel shading, shorter legs, larger head, Adult dark elf woman, empty hands, lilac ponytail, brown skin, crimson eyes, pointed ears, closed violet medieval tunic, dark trousers, flat ankle boots, warm ink outlines, flat colors",
+        "prompt_2": "cel-shaded fantasy RPG, full body, white background, clean ink, three-quarter view, relaxed stance, clothed adult, compact proportions, Adult dark elf woman, empty hands, lilac ponytail, brown skin, crimson eyes, pointed ears, closed violet medieval tunic, dark trousers, flat ankle boots, expressive eyes, flat colors, graphic highlights",
+        "negative_prompt": "cropped head, cropped feet, multiple views, background panels, extra limbs, malformed hands, blank face, mannequin, rough sketch, cast shadow, ground shadow, elongated legs, modern streetwear, sword, dagger, blade, weapons, tall boots, high heels, exposed midriff, corset, long legs, chibi, childlike body, 3d render, text",
+        "negative_prompt_2": "sword, dagger, blade, weapons, tall boots, high heels, exposed midriff, corset, long legs, chibi, childlike body, blank face, mannequin, rough sketch, cast shadow, ground shadow, elongated legs, modern streetwear, cropped head, cropped feet, multiple views, background panels, extra limbs, malformed hands, 3d render, text",
+        "guidance_scale": 6.5
+      },
+      "technical_original": {
+        "passed": true,
+        "issues": [],
+        "size": [
+          640,
+          960
+        ],
+        "transparent_fraction": 0.8225,
+        "foreground_fraction": 0.1775,
+        "low_alpha_fraction": 0.0,
+        "visible_border_fraction": 0.0,
+        "fragment_fraction": 0.0005,
+        "frame_contact": false,
+        "margins": {
+          "left": 0.275,
+          "top": 0.1042,
+          "right": 0.2812,
+          "bottom": 0.1
+        },
+        "bbox": [
+          176,
+          100,
+          460,
+          864
+        ],
+        "secondary_foreground_regions": [],
+        "panel_bands": [],
+        "major_regions": 1,
+        "requires_human_review": true,
+        "anatomy_verified": false,
+        "style_verified": false,
+        "draft_head_detail": {
+          "upper_region_pixels": 18752,
+          "dominant_color_fraction": 0.1028,
+          "dominant_fraction_of_foreground": 0.0177
+        },
+        "possible_ground_shadow": {
+          "wide_neutral_rows": 0,
+          "minimum_width_fraction": 0.45
+        },
+        "raw_edge_evidence": {}
+      },
+      "technical_recheck": {
+        "passed": true,
+        "issues": [],
+        "size": [
+          640,
+          960
+        ],
+        "transparent_fraction": 0.8225,
+        "foreground_fraction": 0.1775,
+        "low_alpha_fraction": 0.0,
+        "visible_border_fraction": 0.0,
+        "fragment_fraction": 0.0005,
+        "frame_contact": false,
+        "margins": {
+          "left": 0.275,
+          "top": 0.1042,
+          "right": 0.2812,
+          "bottom": 0.1
+        },
+        "bbox": [
+          176,
+          100,
+          460,
+          864
+        ],
+        "secondary_foreground_regions": [],
+        "panel_bands": [],
+        "major_regions": 1,
+        "requires_human_review": true,
+        "anatomy_verified": false,
+        "style_verified": false,
+        "draft_head_detail": {
+          "upper_region_pixels": 18752,
+          "dominant_color_fraction": 0.1028,
+          "dominant_fraction_of_foreground": 0.0177
+        },
+        "possible_ground_shadow": {
+          "wide_neutral_rows": 0,
+          "minimum_width_fraction": 0.45
+        }
+      },
+      "art_review": "rejected",
+      "reason": "No sword (improvement), but hair/skin color, face, cape and tall boots differ from request; adult pose rigid and leg proportions too long.",
+      "approved_for_training": false,
+      "approved_for_game": false
+    },
+    {
+      "case": "original_sage_independent",
+      "seed": 193,
+      "seconds": 553.217,
+      "actual_conditioning": {
+        "prompt": "one full-body sprite, white background, clear margins, front view, relaxed ready stance, bent elbows, adult, medieval fantasy, finished cel shading, shorter legs, larger head, Adult human herbalist woman, empty hands, auburn curls, amber eyes, freckles, closed teal fantasy tunic, bronze leaf clasp, herb pouch, dark trousers, flat brown boots",
+        "prompt_2": "cel-shaded fantasy RPG, full body, white background, clean ink, front view, relaxed ready stance, bent elbows, clothed adult, compact proportions, Adult human herbalist woman, empty hands, auburn curls, amber eyes, freckles, closed teal fantasy tunic, bronze leaf clasp, herb pouch, dark trousers, flat brown boots, expressive eyes, flat colors",
+        "negative_prompt": "cropped head, cropped feet, multiple views, background panels, extra limbs, malformed hands, blank face, mannequin, rough sketch, cast shadow, ground shadow, elongated legs, modern streetwear, white trousers, tall boots, high heels, sword, weapons, staff, open coat, hands on hips, long legs, chibi, childlike body, 3d render",
+        "negative_prompt_2": "white trousers, tall boots, high heels, sword, weapons, staff, open coat, hands on hips, long legs, chibi, childlike body, blank face, mannequin, rough sketch, cast shadow, ground shadow, elongated legs, modern streetwear, cropped head, cropped feet, multiple views, background panels, extra limbs, malformed hands, 3d render",
+        "guidance_scale": 6.5
+      },
+      "technical_original": {
+        "passed": true,
+        "issues": [],
+        "size": [
+          640,
+          960
+        ],
+        "transparent_fraction": 0.8203,
+        "foreground_fraction": 0.1797,
+        "low_alpha_fraction": 0.0,
+        "visible_border_fraction": 0.0,
+        "fragment_fraction": 0.0056,
+        "frame_contact": false,
+        "margins": {
+          "left": 0.2156,
+          "top": 0.1156,
+          "right": 0.2297,
+          "bottom": 0.1271
+        },
+        "bbox": [
+          138,
+          111,
+          493,
+          838
+        ],
+        "secondary_foreground_regions": [],
+        "panel_bands": [],
+        "major_regions": 1,
+        "requires_human_review": true,
+        "anatomy_verified": false,
+        "style_verified": false,
+        "draft_head_detail": {
+          "upper_region_pixels": 20587,
+          "dominant_color_fraction": 0.118,
+          "dominant_fraction_of_foreground": 0.022
+        },
+        "possible_ground_shadow": {
+          "wide_neutral_rows": 0,
+          "minimum_width_fraction": 0.45
+        },
+        "raw_edge_evidence": {}
+      },
+      "technical_recheck": {
+        "passed": false,
+        "issues": [
+          "possible_pale_floor_residue"
+        ],
+        "size": [
+          640,
+          960
+        ],
+        "transparent_fraction": 0.8203,
+        "foreground_fraction": 0.1797,
+        "low_alpha_fraction": 0.0,
+        "visible_border_fraction": 0.0,
+        "fragment_fraction": 0.0056,
+        "frame_contact": false,
+        "margins": {
+          "left": 0.2156,
+          "top": 0.1156,
+          "right": 0.2297,
+          "bottom": 0.1271
+        },
+        "bbox": [
+          138,
+          111,
+          493,
+          838
+        ],
+        "secondary_foreground_regions": [],
+        "panel_bands": [],
+        "major_regions": 1,
+        "requires_human_review": true,
+        "anatomy_verified": false,
+        "style_verified": false,
+        "draft_head_detail": {
+          "upper_region_pixels": 20587,
+          "dominant_color_fraction": 0.118,
+          "dominant_fraction_of_foreground": 0.022
+        },
+        "possible_ground_shadow": {
+          "wide_neutral_rows": 0,
+          "minimum_width_fraction": 0.45
+        },
+        "floor_residue_regions": [
+          {
+            "box": [
+              312,
+              794,
+              468,
+              822
+            ],
+            "pixels": 1655
+          }
+        ]
+      },
+      "art_review": "rejected",
+      "reason": "Dark trousers and enclosed gaps improved; hands on hips, sleeves and fingers remain defective; pale floor residue connected near both boots.",
+      "approved_for_training": false,
+      "approved_for_game": false
+    }
+  ]
+}

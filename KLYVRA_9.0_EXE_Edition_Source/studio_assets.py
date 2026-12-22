@@ -63,6 +63,8 @@ class SpriteLibrary:
                 if (report.get("generation") or {}).get("composition_draft"):
                     from studio_sprite_qc import apply_draft_detail_gate
                     apply_draft_detail_gate(im,tech)
+                    from studio_sprite_qc import apply_floor_residue_gate
+                    apply_floor_residue_gate(im,tech,pose=(report.get("generation") or {}).get("requested_pose"))
                 if looks_like_filled_panel(im.convert('RGBA').getchannel('A')): raise ValueError('Спрайт схожий на прямокутну сцену.')
             if report.get('passed') is not True or not tech['passed']:
                 raise ValueError('Технічна перевірка не пройдена; затвердження заборонене.')

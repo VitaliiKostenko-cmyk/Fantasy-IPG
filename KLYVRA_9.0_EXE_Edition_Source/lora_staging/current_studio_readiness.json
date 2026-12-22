@@ -2,14 +2,13 @@
   "verified_reference_sha256": "ab46b9d5c61167f06c86896fc2d4b05f27066a6377d97786350b3cdd7b00d489",
   "reference_permission_confirmed": true,
   "bundled_approved_samples": 1,
-  "local_staged_samples": 3,
-  "eligible_sample_count": 1,
+  "local_staged_samples": 4,
+  "eligible_sample_count": 2,
   "independent_source_family_count": 1,
   "ready_for_training": false,
   "blockers": [
-    "at_least_two_approved_samples_required",
     "at_least_two_independent_source_families_required"
   ],
   "training_performed": false,
-  "note": "One prior approved original. Cartographer held after proportion/genre feedback; revised original herbalist not approved. Neither held reference is published or bundled. Newly generated original archivist also rejected by user on proportions/style; not staged or approved for training."
+  "note": "One prior approved original. Cartographer held after proportion/genre feedback; revised original herbalist not approved. Neither held reference is published or bundled. Newly generated original archivist also rejected by user on proportions/style; not staged or approved for training. User approved restored clothed original elf and local ML permission; staged locally as klyvra_dark_elf_design, same family as prior approved reference. The approved base-layer study is for visual proportion review only, no ML rights inferred. New image is not bundled/published."
 }
