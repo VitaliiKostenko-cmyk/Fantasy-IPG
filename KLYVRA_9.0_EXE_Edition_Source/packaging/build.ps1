@@ -23,7 +23,7 @@ Check $p.ExitCode
 $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6/ISCC.exe'
 & $iscc packaging/KLYVRA.iss
 Check $LASTEXITCODE
-$setup = (Resolve-Path release/KLYVRA_10.19_Setup_x64.exe).Path
+$setup = (Resolve-Path release/KLYVRA_10.20_Setup_x64.exe).Path
 if ($env:RUNNER_TEMP) {
     $smoke = Join-Path $env:RUNNER_TEMP 'KLYVRA-install-smoke'
     $p = Start-Process -FilePath $setup -ArgumentList ('/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR="' + $smoke + '"') -Wait -PassThru

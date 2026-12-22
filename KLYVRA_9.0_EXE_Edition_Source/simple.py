@@ -52,11 +52,11 @@ class SimpleApp:
         self.refs=[];self.busy=False;self.q=queue.Queue();self.stop=threading.Event()
         self.previews=[];self.current=None;self.active_prompt=None;self.phase='Готово';self.started=0
         bg='#14201b'; panel='#24352c'; ink='#e9eee5'; muted='#a3b5a7'; accent='#b7d39c'
-        win.title('KLYVRA • Local Studio 10.19'); win.geometry('960x760'); win.minsize(480,480);win.configure(bg=bg)
+        win.title('KLYVRA • Local Studio 10.20'); win.geometry('960x760'); win.minsize(480,480);win.configure(bg=bg)
         win.protocol('WM_DELETE_WINDOW',self.close)
         header=tk.Frame(win,bg=bg);header.pack(fill='x',padx=26,pady=(18,8))
         tk.Label(header,text='✦  K L Y V R A',bg=bg,fg=accent,font=('Segoe UI',16,'bold')).pack(side='left')
-        tk.Label(header,text='LOCAL / 10.19',bg=bg,fg=muted,font=('Segoe UI',10)).pack(side='right')
+        tk.Label(header,text='LOCAL / 10.20',bg=bg,fg=muted,font=('Segoe UI',10)).pack(side='right')
         footer=tk.Frame(win,bg=bg);footer.pack(side='bottom',fill='x',padx=26,pady=(8,18))
         self.status=tk.Label(footer,text='Готово • напишіть «Допомога»',bg=bg,fg=muted,font=('Segoe UI',10),wraplength=720)
         self.status.pack(fill='x',pady=(0,6))
@@ -197,6 +197,11 @@ class SimpleApp:
             palette=report.get("profile_review",{}).get("palette_advice") or {}
             if palette.get("possible_color_drift"):
                 msg+='\nМожлива невідповідність палітри референсу; перевірте кольори вручну.'
+            advice=report.get("profile_review",{}).get("guide_advice") or {}
+            if "possible_silhouette_drift" in advice.get("findings",[]):
+                msg+='\nПомітна різниця силуету з композиційним шаблоном. Перевірте пропорції та позу вручну.'
+            if any(v in advice.get("findings",[]) for v in ("possible_material_palette_drift","possible_lavender_complexion_drift")):
+                msg+='\nМожлива невідповідність кольорів матеріалів костюма. Перевірте одяг вручну.'
         # Automatic advisory vision only when already installed; no surprise 7B download.
         try:
             from vision_agent import MODEL
@@ -384,11 +389,14 @@ class SimpleApp:
             report=studio.status()
             rows=studio.load(); eligible={r['sample_id'] for r in report['reviews'] if r['eligible']}
             lines=[r['sample_id'][:12]+' — '+r['source_family']+' — '+('дозволено' if r['sample_id'] in eligible else 'очікує перевірки') for r in rows]
+            coverage=report.get("roster_reference_coverage",[])
+            missing=[r["label"] for r in coverage if not r["eligible"]]
+            roster_line="\nПрофілі без дозволеного оригіналу: "+(", ".join(missing) if missing else "немає")
             weights=self.get_engine().config.lora
             return ('Робіт: '+str(report['sample_count'])+'; дозволено: '+str(report['eligible_sample_count'])+
                     '; незалежних сімейств: '+str(report['independent_source_family_count'])+
                     '\n'+ '\n'.join(lines)+'\nГотовність структури: '+str(report['ready_for_training'])+
-                    '\nОбмеження: '+', '.join(report['blockers'])+
+                    '\nОбмеження: '+', '.join(report['blockers'])+roster_line+
                     '\n'+('Підключені ваги: '+weights if weights else 'Художні ваги не навчені й не підключені.')),None
         if action=='gpu_smoke':
             folder=Path(os.getenv('KLYVRA_DIAGNOSTICS_DIR',str(DATA/'diagnostics')))

@@ -221,6 +221,9 @@ def run_manifest(manifest_path, output, factory=LocalEngine, status=print, *, ma
                                             row["quality_gate"]["status"]="rejected"
                                             row["quality_gate"]["reasons"]=list(dict.fromkeys(
                                                 row["quality_gate"]["reasons"]+row["studio_qc"]["issues"]))
+                                        if opts.get("profile_id"):
+                                            from profile_review import guide_advice
+                                            row["profile_guide_advice"]=guide_advice(candidate,opts["profile_id"],opts.get("view"),opts.get("pose"))
                                         if opts.get("identity"):
                                             row["reference_metrics"] = compare_reference(opts["identity"], candidate)
                             except (ValueError,OSError) as exc:

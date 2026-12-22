@@ -125,7 +125,18 @@ def readiness(records, root):
             plan_dataset(approved,root)
         except ValueError as exc:
             blockers.append(str(exc))
-    return {"sample_count":len(records),"eligible_sample_count":len(approved),
+    # Show what is still missing for each canonical design; a held or duplicate
+    # example must never be represented as a new independent training family.
+    from character_profiles import profile_ids,profile_record,PROFILE_LABELS
+    roster=[]
+    for key in profile_ids():
+        family=profile_record(key)["source_family"]
+        staged=sum(r.get("source_family")==family for r in records)
+        accepted=sum(r["source_family"]==family for r in approved)
+        roster.append({"profile_id":key,"label":PROFILE_LABELS[key],"source_family":family,
+                       "staged":staged,"eligible":accepted,
+                       "status":"eligible_reference" if accepted else "pending_review" if staged else "independent_original_needed"})
+    return {"roster_reference_coverage":roster,"sample_count":len(records),"eligible_sample_count":len(approved),
             "independent_source_family_count":len(groups),"ready_for_training":not blockers,
             "blockers":blockers,"reviews":results,
             "training_manifest":approved if not blockers else [],

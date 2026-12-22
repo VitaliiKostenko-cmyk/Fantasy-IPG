@@ -197,20 +197,25 @@ def bounded_prompts(pipe, prompt, sprite, single_character=False, negative_detai
         # a wardrobe slot for footwear, then add other complete descriptors.
         pose_text= {"neutral":"standing", "alert":"ready stance", "seated":"seated"}[pose]
         view_text= {"front":"front view", "threequarter":"three-quarter view", "side":"side profile", "back":"rear view"}[view]
-        background="plain pale blue-gray background" if profile_id==PROFILE_ID else "plain light background"
+        background="plain pale blue-gray background" if profile_id in (PROFILE_ID,"elf_blonde") else "plain light background"
         core=f"full-body, solo adult woman, {view_text}, {pose_text}, {background}, cel shading, fully clothed"
         shoes=next((v for v in p["wardrobe"] if "boots" in v),"")
         primary=", ".join(identity[:4])
-        art="compact adult proportions, fine ink contours, medieval fantasy"
-        args["prompt"]=fit_negative_clauses(tok,core,primary,p["wardrobe"][0],shoes,art,", ".join(identity[4:]),"expressive face, graphic hair highlights",", ".join(p["wardrobe"][1:]))
+        art="compact adult proportions, fine ink contours, soft secondary shadows, medieval fantasy"
+        args["prompt"]=fit_negative_clauses(tok,core,primary,p["wardrobe"][0],shoes,art,", ".join(identity[4:]),"expressive face, natural shoulders, detailed hands" if view!="back" else "natural shoulders, detailed hands",", ".join(p["wardrobe"][1:]))
         if tok2 is not None:
-            args["prompt_2"]=fit_negative_clauses(tok2,core,identity[0],p["wardrobe"][0],shoes,art,", ".join(p["wardrobe"][1:]),", ".join(identity[1:]),"expressive face, graphic hair highlights")
+            args["prompt_2"]=fit_negative_clauses(tok2,core,identity[0],p["wardrobe"][0],shoes,art,"natural shoulders, graphic hair highlights",", ".join(p["wardrobe"][1:]),", ".join(identity[1:]),"expressive face, detailed hands" if view!="back" else "detailed hands")
         negatives="wrong costume, cropped head, cropped feet, extra limbs, malformed hands, chibi, ground shadow, pedestal, floor ornament, decorative border, magic circle, modern streetwear"
         specific="white fur collar, pale human skin, short cape, ankle boots, stiletto heels" if profile_id==PROFILE_ID else "gray tunic, drawn sword, helmet, pillars, archway, architecture" if profile_id=="guard" else ""
+        if profile_id not in (PROFILE_ID,"guard"):
+            specific=fit_negative_clauses(None,specific,"sword, weapon, oversized shoulder armor")
+        elif profile_id==PROFILE_ID:
+            specific=fit_negative_clauses(None,specific,"drawn blade")
         identity_defects="male character, beard, mustache"
+        detail_defects="oversized shoulders, rigid mannequin, featureless shading, malformed fingers"
         scene_defects="cast shadow, architecture, archway, pillars, scenery, picture frame"
-        args["negative_prompt"]=fit_negative_clauses(tok,negatives,scene_defects,identity_defects,specific,negative_detail,ART_NEGATIVE_CORE)
-        if tok2 is not None:args["negative_prompt_2"]=fit_negative_clauses(tok2,identity_defects,specific,scene_defects,negative_detail,negatives,ART_NEGATIVE_CORE)
+        args["negative_prompt"]=fit_negative_clauses(tok,negatives,scene_defects,identity_defects,specific,negative_detail,detail_defects,ART_NEGATIVE_CORE)
+        if tok2 is not None:args["negative_prompt_2"]=fit_negative_clauses(tok2,identity_defects,specific,scene_defects,detail_defects,negative_detail,negatives,ART_NEGATIVE_CORE)
     return args
 
 
@@ -378,6 +383,7 @@ def qc_retry_negative(issues):
       "possible_enclosed_background":"white spaces between body and arms, enclosed background pockets",
       "possible_pale_floor_residue":"cast shadow, pale floor shadow, floor, shadow under feet",
       "possible_profile_floor_ornament":"floor ornament, magic circle, ground ribbon, pedestal",
+      "possible_profile_floor_line":"ground line, floor stroke, cast shadow",
       "possible_profile_shadow_fragment":"cast shadow, floor shadow, detached gray fragment, floor ornament",
       "possible_ground_shadow":"ground shadow, floor, stray signature, isolated background",
     }
@@ -504,6 +510,10 @@ class LocalEngine:
         self._identity_cache = None
         self._text_cache = None
         self._auto_profile = None
+        # The CPU ONNX segmenter is sizeable too. Drop it when releasing
+        # the pipeline or replacing incompatible weights, before RAM preflight.
+        # Warm same-mode draws still reuse it, and no CUDA policy is weakened.
+        self._matte_session = None
         if pipe is not None:
             try:
                 if hasattr(pipe, "remove_all_hooks"):
@@ -1142,6 +1152,8 @@ class LocalEngine:
                     from character_profiles import STYLE_LOCK
                     report["profile_review"]={"id":profile_id,"style_lock":STYLE_LOCK,"reference_conditioned":identity is not None,"required_wardrobe_match":None,"required_identity_match":None,
                          "required_proportion_match":None,"status":"pending_human_review","verified":False}
+                    from profile_review import guide_advice
+                    report["profile_review"]["guide_advice"]=guide_advice(image,profile_id,view,pose)
                     if identity is not None:
                         from profile_review import palette_advice
                         try:report["profile_review"]["palette_advice"]=palette_advice(identity,image)

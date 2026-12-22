@@ -7,7 +7,7 @@ from PIL import Image, ImageDraw
 from pose_guides import joints, HEAD_HEIGHT
 from math import hypot
 
-DRAFT_REVISION="original_clothed_fantasy_layout_v8"
+DRAFT_REVISION="original_clothed_fantasy_layout_v9"
 DRAFT_STRENGTH=.88
 DRAFT_RETRY_STRENGTH=.80
 DRAFT_VIEWS=("front","threequarter")
@@ -16,7 +16,7 @@ DRAFT_POSES=("neutral","alert","seated")
 # Original material/color guides, not reference likeness or training images.
 # The generic geometry is unchanged; named profiles also add costume geometry.
 PROFILE_PALETTES={
- "elf_blonde":("#bc925f","#916b47","#505738","#364027","#e1bc9f","#be967e","#d9ad61","#f3d38f","#79563d","#c18c41","#f8f1e7"),
+ "elf_blonde":("#bc925f","#916b47","#505738","#364027","#e1bc9f","#be967e","#d9ad61","#f3d38f","#79563d","#c18c41","#dce7ec"),
  "guard":("#485371","#303a55","#353a48","#252a36","#dfbba1","#b99080","#323950","#687292","#33313f","#bdab85","#f2efe7"),
  "klyvra_dark_elf":("#78506e","#543751","#47354c","#362b40","#bf97b9","#9a7295","#d8c0df","#f0daed","#513b53","#d4aa58","#e0e8ec"),
  "witch":("#6e486f","#50364f","#4a4657","#363141","#e2bfae","#ba968c","#b7a0c7","#dfc7e4","#48414f","#b58c66","#f4f0e6"),
@@ -44,6 +44,11 @@ def make_draft(size, view="front", pose="neutral", *, wide_margin=False,profile_
     # A mild 3/4 projection is an illustration guide, not a 3D mesh.
     def project(q):
         x,y=q
+        # Reduce the exaggerated shoulder/upper-arm silhouette of the named
+        # costume guides, without changing the separate canonical joint rig.
+        if profile_id is not None and profile_id!="guard":
+            weight=max(0.,min(1.,(y-.90)/.28,(2.85-y)/.60))
+            x*=1-.10*weight
         return (x*.76+(y-2.5)*.035,y) if view=="threequarter" else q
     p={k:project(q) for k,q in p.items()}
     # Include head, hair, hands and footwear in bounds BEFORE calculating scale.
@@ -132,7 +137,7 @@ def make_draft(size, view="front", pose="neutral", *, wide_margin=False,profile_
         d.line([boot(-.17,.26),boot(.32,.26)],fill=ink,width=max(1,round(.03*scale)))
     # Natural upper/lower arm widths and one continuous sleeve silhouette.
     for side in ("r","l"):
-        tapered(side+"_shoulder",side+"_elbow",.215,.135,coat,shadow)
+        tapered(side+"_shoulder",side+"_elbow",.185 if profile_id and profile_id!="guard" else .215,.135,coat,shadow)
         tapered(side+"_elbow",side+"_wrist",.145,.10,coat,shadow)
         x,y=xy[side+"_wrist"]
         X,Y=xy[side+"_elbow"];length=max(1,hypot(x-X,y-Y))

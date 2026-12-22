@@ -29,6 +29,82 @@ def palette_advice(reference,candidate):
             "advisory_only":True,"identity_verified":False,"style_verified":False,
             "note":"Pose/light/occlusion affect this heuristic; compare the actual image and reference."}
 
+def guide_advice(candidate, profile_id, view, pose):
+    """Compare isolated geometry and broad material colors with the original
+    guide, not with a copied artwork. Measurements are advisory, not joint,
+    garment, anatomy or identity detections. Never approve or modify pixels.
+    """
+    import numpy as np
+    from PIL import ImageColor
+    from composition_draft import make_draft, PROFILE_PALETTES, DRAFT_VIEWS, DRAFT_POSES, DRAFT_REVISION
+    profile_record(profile_id)
+    result={"method":"original_guide_geometry_palette_v1","advisory_only":True,
+            "anatomy_verified":False,"identity_verified":False,"style_verified":False}
+    if view not in DRAFT_VIEWS or pose not in DRAFT_POSES:
+        return dict(result,available=False,reason="no_matching_geometric_guide")
+    im=candidate.convert("RGBA")
+    def describe(image):
+        mask=image.getchannel("A").point(lambda a:255 if a>=128 else 0)
+        box=mask.getbbox()
+        if not box:raise ValueError("Empty silhouette")
+        x,y,X,Y=box
+        if mask.getextrema()==(255,255):raise ValueError("Not an isolated silhouette")
+        norm=np.asarray(image.crop(box).resize((128,192),Image.Resampling.NEAREST))
+        m=norm[:,:,3]>=128
+        width=[]
+        for lo,hi in ((0,38),(38,77),(77,115),(115,154),(154,192)):
+            widths=[]
+            for row in m[lo:hi]:
+                cols=np.flatnonzero(row)
+                if len(cols):widths.append((int(cols[-1])-int(cols[0])+1)/128)
+            width.append(round(float(np.median(widths)),4) if widths else 0.)
+        return (X-x)/(Y-y),width,norm,m
+    try:
+        guide=make_draft((320,512),view,pose,wide_margin=True,profile_id=profile_id)
+        rgb=np.asarray(guide)
+        bg=np.asarray(ImageColor.getrgb(PROFILE_PALETTES[profile_id][-1]))
+        alpha=(np.any(rgb!=bg,axis=2)*255).astype(np.uint8)
+        guide=guide.convert("RGBA");guide.putalpha(Image.fromarray(alpha))
+        gr,gw,gn,gm=describe(guide)
+        cr,cw,cn,cm=describe(im)
+    except ValueError as exc:
+        return dict(result,available=False,reason=str(exc))
+    # Broad silhouette metrics relative to same-pose costume guide, independent
+    # of padding and scale. Bands are not anatomical landmarks.
+    deltas=[round(abs(a-b),4) for a,b in zip(gw,cw)]
+    ratio=cr/gr
+    findings=[]
+    if not .72<=ratio<=1.38 or sum(deltas)/5>.18:
+        findings.append("possible_silhouette_drift")
+    colors=np.asarray([ImageColor.getrgb(c) for c in PROFILE_PALETTES[profile_id][:-1]],dtype=np.int32)
+    def support(arr,mask):
+        values=arr[:,:,:3][mask].astype(np.int32)
+        if not len(values):return 0.
+        return round(float((np.min(np.sum((values[:,None,:]-colors[None,:,:])**2,axis=2),axis=1)<=55**2).mean()),4)
+    supports={}
+    for name,lo,hi in (("upper",0,64),("middle",64,128),("lower",128,192)):
+        supports[name]=support(cn[lo:hi],cm[lo:hi])
+    if min(supports.values())<.30:findings.append("possible_material_palette_drift")
+    material_cues={}
+    if profile_id=="klyvra_dark_elf":
+        # Lavender face/neck/ear design, never a skin or face detector. A
+        # large bright warm-peach patch in the upper middle contradicts the
+        # intended mauve material cue; hair and jewelry can affect this aid.
+        roi=cn[10:46,35:93,:3].astype(np.int16)
+        valid=cm[10:46,35:93]
+        rr,gg,bb=roi[:,:,0],roi[:,:,1],roi[:,:,2]
+        warm=(rr-bb>=26)&(gg-bb>=8)&(rr>=160)
+        warm_fraction=round(float(warm[valid].mean()),4) if valid.any() else None
+        material_cues["upper_center_warm_peach_fraction"]=warm_fraction
+        if warm_fraction is not None and warm_fraction>.18:
+            findings.append("possible_lavender_complexion_drift")
+    return dict(result,available=True,guide_revision=DRAFT_REVISION,profile_id=profile_id,view=view,pose=pose,
+                guide_aspect=round(gr,4),candidate_aspect=round(cr,4),aspect_ratio_relative=round(ratio,4),
+                guide_band_widths=gw,candidate_band_widths=cw,band_width_absolute_deltas=deltas,
+                broad_palette_support=supports,material_cues=material_cues,findings=findings,
+                note="Five silhouette bands and three palette bands; check face, limbs, clothes and angles visually.")
+
+
 def profile_progress(library,profile_id):
     """Count only hash-bound, canonical, human-approved current candidates.
     The journal is not a proof that views are drawn accurately."""

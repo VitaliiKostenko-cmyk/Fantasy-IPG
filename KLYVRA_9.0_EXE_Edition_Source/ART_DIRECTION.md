@@ -295,3 +295,28 @@ priority on encoder 2 complements identity on encoder 1. Three CI batches
 cover all nine original clothed designs with one 640x960 seed each.
 No external screenshot, guide, or rejected benchmark image is a training
 reference. Local LoRA remains blocked by the independent-family gate.
+
+### 10.20 — original costume geometry and review evidence
+
+V9 narrows the over-wide upper silhouette of the unarmored profile guides
+without altering the canonical rig or profile records. The blonde elf now
+uses a cool pale blue-gray backing to separate light facial/garment pixels.
+Both encoders request secondary cel shadows; the second prioritizes natural
+shoulders and costume, with explicit negative weapons for peaceful designs.
+The nine matched seeds retain previous dimensions, steps, strength and
+guidance for controlled comparison. The change is experimental, not a
+guarantee of precise anatomy, likeness, style or transparency.
+
+Guide advice records five normalized silhouette widths, aspect ratio and
+three approximate palette bands, with a dark-elf warm-peach cue. It never
+changes pixels or grants an automatic approval. The local LoRA readiness
+report now tracks all nine canonical source families separately. Runtime
+release drops the CPU ONNX matte session as well as diffusion and embeddings;
+warm compatible generation still reuses the same resident models.
+The first available 10.19 batch (51113994077/b) yielded three full renders,
+two technical passes and no artistic approvals. Blonde matte had 1,925
+unstable upper-region pixels and two thin colored ground traces, which the
+new profile floor-line gate now detects without pixel removal. Witch and
+noblewoman had coarse anatomy/costume deviations; the latter gained a sword
+not requested by the canonical design. Exact output variants enter the
+rejected-training ledger. Other batches are recorded only on retrieval.

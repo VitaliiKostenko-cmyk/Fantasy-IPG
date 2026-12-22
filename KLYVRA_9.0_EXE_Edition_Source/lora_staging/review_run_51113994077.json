@@ -1,0 +1,335 @@
+{
+  "run": 51113994077,
+  "expected": 9,
+  "artifact_sha256": {
+    "b": "bbb9c769566a8b4b2a86a0a18ce02f99894d2790f5c1dd19e79834f66df1f49d"
+  },
+  "rendered": 3,
+  "errors": 0,
+  "technical_pass": 2,
+  "art_approved": 0,
+  "reviewed": [
+    {
+      "batch": "b",
+      "profile_id": "elf_blonde",
+      "case": "elf_blonde_costume_v8",
+      "seed": 301,
+      "seconds": 185.304,
+      "timing": {
+        "pipeline_reused": false,
+        "mode_weights_reused": false,
+        "load_seconds": 40.984,
+        "identity_embeddings_reused": null,
+        "identity_embedding_seconds": null,
+        "text_embeddings_reused": null,
+        "text_embedding_seconds": null,
+        "inference_seconds": 143.453,
+        "post_last_callback_seconds": 4.511
+      },
+      "old_quality_gate": {
+        "status": "rejected",
+        "reasons": [
+          "possible_upper_matte_loss"
+        ],
+        "large_components": 1,
+        "foreground_fraction": 0.2433,
+        "approved_for_training": false,
+        "approved_for_game": false
+      },
+      "art_approved": false,
+      "reason": "Full figure and recognizable pointed ears/braids, but orange instead of honey blond hair, oversized shoulder pads, simplified face and hands, and warm backdrop near skin. Upper matte instability (1925-pixel connected region); raw shadow lines remain. Not approved.",
+      "images": [
+        {
+          "run": 51113994077,
+          "case": "elf_blonde_costume_v8",
+          "kind": "raw",
+          "sha256": "030a0971350f716c4d0bdaf94dfe495b7d3f39fea75594feb3dd471b0ffa2941",
+          "pixel_sha256": "d0df0c0408ae69344dcc85196bbd5dcf6e1b04c68313d06f6c831efc184e7d5c",
+          "reason": "Full figure and recognizable pointed ears/braids, but orange instead of honey blond hair, oversized shoulder pads, simplified face and hands, and warm backdrop near skin. Upper matte instability (1925-pixel connected region); raw shadow lines remain. Not approved."
+        },
+        {
+          "run": 51113994077,
+          "case": "elf_blonde_costume_v8",
+          "kind": "matte",
+          "sha256": "1fc2f40feae1e73486976dc2cc2370cfbefb58754000de8211a3a8abe681a5b8",
+          "pixel_sha256": "1e5d122ae18b777d478bc3ed67f601272980e8d5661787e34d7f57a78da508e8",
+          "reason": "Full figure and recognizable pointed ears/braids, but orange instead of honey blond hair, oversized shoulder pads, simplified face and hands, and warm backdrop near skin. Upper matte instability (1925-pixel connected region); raw shadow lines remain. Not approved."
+        }
+      ],
+      "new_guide_advice": {
+        "method": "original_guide_geometry_palette_v1",
+        "advisory_only": true,
+        "anatomy_verified": false,
+        "identity_verified": false,
+        "style_verified": false,
+        "available": true,
+        "guide_revision": "original_clothed_fantasy_layout_v9",
+        "profile_id": "elf_blonde",
+        "view": "front",
+        "pose": "neutral",
+        "guide_aspect": 0.4453,
+        "candidate_aspect": 0.5529,
+        "aspect_ratio_relative": 1.2417,
+        "guide_band_widths": [
+          0.3516,
+          0.8203,
+          0.9258,
+          0.6328,
+          0.5859
+        ],
+        "candidate_band_widths": [
+          0.2656,
+          0.625,
+          0.7422,
+          0.5,
+          0.4297
+        ],
+        "band_width_absolute_deltas": [
+          0.086,
+          0.1953,
+          0.1836,
+          0.1328,
+          0.1562
+        ],
+        "broad_palette_support": {
+          "upper": 0.9116,
+          "middle": 0.8423,
+          "lower": 0.5227
+        },
+        "material_cues": {},
+        "findings": [],
+        "note": "Five silhouette bands and three palette bands; check face, limbs, clothes and angles visually."
+      },
+      "new_profile_floor_qc": {
+        "passed": false,
+        "issues": [
+          "possible_profile_floor_line"
+        ],
+        "profile_floor_line_regions": [
+          {
+            "box": [
+              120,
+              827,
+              201,
+              829
+            ]
+          },
+          {
+            "box": [
+              444,
+              834,
+              522,
+              836
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "batch": "b",
+      "profile_id": "witch",
+      "case": "witch_costume_v8",
+      "seed": 311,
+      "seconds": 143.98,
+      "timing": {
+        "pipeline_reused": true,
+        "mode_weights_reused": false,
+        "load_seconds": 0.0,
+        "identity_embeddings_reused": null,
+        "identity_embedding_seconds": null,
+        "text_embeddings_reused": null,
+        "text_embedding_seconds": null,
+        "inference_seconds": 143.923,
+        "post_last_callback_seconds": 4.55
+      },
+      "old_quality_gate": {
+        "status": "needs_review",
+        "reasons": [],
+        "large_components": 1,
+        "foreground_fraction": 0.2185,
+        "approved_for_training": false,
+        "approved_for_game": false
+      },
+      "art_approved": false,
+      "reason": "Full isolated figure; identity and robe roughly recognizable, but flat harsh purple rendering, oversize shoulder puffs, stiff pose, faceted hands and incorrect robe/waist details. Not approved.",
+      "images": [
+        {
+          "run": 51113994077,
+          "case": "witch_costume_v8",
+          "kind": "raw",
+          "sha256": "6f44512d7274acb69210424ef1bb164f98991122d1a7e63abfd56b625d0c1866",
+          "pixel_sha256": "a7a7bb498ee447cca44172b537292d2af4fc57a38f1f5de2131054d1deb8c47e",
+          "reason": "Full isolated figure; identity and robe roughly recognizable, but flat harsh purple rendering, oversize shoulder puffs, stiff pose, faceted hands and incorrect robe/waist details. Not approved."
+        },
+        {
+          "run": 51113994077,
+          "case": "witch_costume_v8",
+          "kind": "matte",
+          "sha256": "adc1a543e2c39c045b84928f78abce2249051d69e4d6188ca742c98bbd485338",
+          "pixel_sha256": "8382fb31df3f4ef5ed1631da6131ed681dcf2da61c39b0eb7c9970e3a2e0e8f6",
+          "reason": "Full isolated figure; identity and robe roughly recognizable, but flat harsh purple rendering, oversize shoulder puffs, stiff pose, faceted hands and incorrect robe/waist details. Not approved."
+        },
+        {
+          "run": 51113994077,
+          "case": "witch_costume_v8",
+          "kind": "layout",
+          "sha256": "421a89e375b3d6c5e2b81c5e5bdffbcdea13785424a977243cf6da071ade7956",
+          "pixel_sha256": "e57d9ba878eddf70b9f2ca48e7f08a5c43acc431d3b38fdec355f2244d982d7d",
+          "reason": "Full isolated figure; identity and robe roughly recognizable, but flat harsh purple rendering, oversize shoulder puffs, stiff pose, faceted hands and incorrect robe/waist details. Not approved."
+        }
+      ],
+      "new_guide_advice": {
+        "method": "original_guide_geometry_palette_v1",
+        "advisory_only": true,
+        "anatomy_verified": false,
+        "identity_verified": false,
+        "style_verified": false,
+        "available": true,
+        "guide_revision": "original_clothed_fantasy_layout_v9",
+        "profile_id": "witch",
+        "view": "front",
+        "pose": "neutral",
+        "guide_aspect": 0.4453,
+        "candidate_aspect": 0.4212,
+        "aspect_ratio_relative": 0.9459,
+        "guide_band_widths": [
+          0.3516,
+          0.8203,
+          0.9258,
+          0.6484,
+          0.5859
+        ],
+        "candidate_band_widths": [
+          0.3438,
+          0.7891,
+          0.9453,
+          0.6406,
+          0.5156
+        ],
+        "band_width_absolute_deltas": [
+          0.0078,
+          0.0312,
+          0.0195,
+          0.0078,
+          0.0703
+        ],
+        "broad_palette_support": {
+          "upper": 0.9163,
+          "middle": 0.8815,
+          "lower": 0.8174
+        },
+        "material_cues": {},
+        "findings": [],
+        "note": "Five silhouette bands and three palette bands; check face, limbs, clothes and angles visually."
+      },
+      "new_profile_floor_qc": {
+        "passed": true,
+        "issues": []
+      }
+    },
+    {
+      "batch": "b",
+      "profile_id": "noblewoman",
+      "case": "noblewoman_costume_v8",
+      "seed": 321,
+      "seconds": 143.964,
+      "timing": {
+        "pipeline_reused": true,
+        "mode_weights_reused": false,
+        "load_seconds": 0.0,
+        "identity_embeddings_reused": null,
+        "identity_embedding_seconds": null,
+        "text_embeddings_reused": null,
+        "text_embedding_seconds": null,
+        "inference_seconds": 143.906,
+        "post_last_callback_seconds": 4.595
+      },
+      "old_quality_gate": {
+        "status": "needs_review",
+        "reasons": [],
+        "large_components": 1,
+        "foreground_fraction": 0.2142,
+        "approved_for_training": false,
+        "approved_for_game": false
+      },
+      "art_approved": false,
+      "reason": "Full isolated figure, copper rolled hair and wine jacket; unrequested sword, wrong costume layering, stiff hands and heavy shoulders. Not approved.",
+      "images": [
+        {
+          "run": 51113994077,
+          "case": "noblewoman_costume_v8",
+          "kind": "raw",
+          "sha256": "99cf08b64c82ef3058e4c178405d3a4de6f0c39e165231258d3fbca87469fc3c",
+          "pixel_sha256": "e93962f33f15218a95e02565441637953f08d15da29fcc41e2d6f6b1e3327a2c",
+          "reason": "Full isolated figure, copper rolled hair and wine jacket; unrequested sword, wrong costume layering, stiff hands and heavy shoulders. Not approved."
+        },
+        {
+          "run": 51113994077,
+          "case": "noblewoman_costume_v8",
+          "kind": "matte",
+          "sha256": "2a3da4ea8c70e04d40ed5f573893ef61f09fdfd344d404d2a8a61ed4bfb37f41",
+          "pixel_sha256": "7d88aeb972265c8f1a86da250f89b333ccbcefb6fae3081b128b7943558ff5a3",
+          "reason": "Full isolated figure, copper rolled hair and wine jacket; unrequested sword, wrong costume layering, stiff hands and heavy shoulders. Not approved."
+        },
+        {
+          "run": 51113994077,
+          "case": "noblewoman_costume_v8",
+          "kind": "layout",
+          "sha256": "df8f022c060d73489c7b3b2cd8cdbdba3fe33b71d8de0b7f66f798265d4d24e1",
+          "pixel_sha256": "6f169c5b0809066718715345356b5f8bd57eba3d7c8a40c9977085217d42138f",
+          "reason": "Full isolated figure, copper rolled hair and wine jacket; unrequested sword, wrong costume layering, stiff hands and heavy shoulders. Not approved."
+        }
+      ],
+      "new_guide_advice": {
+        "method": "original_guide_geometry_palette_v1",
+        "advisory_only": true,
+        "anatomy_verified": false,
+        "identity_verified": false,
+        "style_verified": false,
+        "available": true,
+        "guide_revision": "original_clothed_fantasy_layout_v9",
+        "profile_id": "noblewoman",
+        "view": "front",
+        "pose": "neutral",
+        "guide_aspect": 0.4217,
+        "candidate_aspect": 0.4559,
+        "aspect_ratio_relative": 1.0812,
+        "guide_band_widths": [
+          0.293,
+          0.7812,
+          0.9219,
+          0.6719,
+          0.5859
+        ],
+        "candidate_band_widths": [
+          0.293,
+          0.7656,
+          0.9453,
+          0.7891,
+          0.7812
+        ],
+        "band_width_absolute_deltas": [
+          0.0,
+          0.0156,
+          0.0234,
+          0.1172,
+          0.1953
+        ],
+        "broad_palette_support": {
+          "upper": 0.8197,
+          "middle": 0.8475,
+          "lower": 0.8314
+        },
+        "material_cues": {},
+        "findings": [],
+        "note": "Five silhouette bands and three palette bands; check face, limbs, clothes and angles visually."
+      },
+      "new_profile_floor_qc": {
+        "passed": true,
+        "issues": []
+      }
+    }
+  ],
+  "unreviewed": [],
+  "complete": false
+}

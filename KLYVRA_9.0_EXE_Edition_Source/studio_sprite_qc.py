@@ -186,6 +186,25 @@ def apply_profile_floor_gate(image,report,*,profile_id=None,pose=None):
         report["profile_shadow_fragments"]=fragments
         report["issues"]=list(dict.fromkeys(report["issues"]+["possible_profile_shadow_fragment"]))
         report["passed"]=False
+    # Thin ground strokes may be coloured and attached to a boot, so the
+    # old gray/shallow-component checks miss them. Require vertically
+    # unsupported long runs at the foot level on two overlapping rows.
+    alpha=np.asarray(image.convert("RGBA").getchannel("A"))>=128
+    k=max(3,round(h*.01));previous=[];lines=[]
+    for yy in range(max(y+k,Y-round(h*.12)),Y-k):
+        thin=alpha[yy,x:X]&~alpha[yy-k,x:X]&~alpha[yy+k,x:X]
+        edges=np.flatnonzero(np.diff(np.r_[False,thin,False]))
+        runs=[(int(a+x),int(b+x)) for a,b in zip(edges[::2],edges[1::2]) if b-a>=max(24,w*.15)]
+        for a,b in runs:
+            for c,d in previous:
+                if min(b,d)-max(a,c)>=max(18,w*.10):
+                    lines.append({"box":[min(a,c),yy-1,max(b,d),yy+1]})
+                    break
+        previous=runs
+    if lines:
+        report["profile_floor_line_regions"]=lines
+        report["issues"]=list(dict.fromkeys(report["issues"]+["possible_profile_floor_line"]))
+        report["passed"]=False
     if profile_id!="klyvra_dark_elf":return report
     top=Y-round(h*.23)
     a=np.asarray(image.convert("RGBA").crop((x,top,X,Y))).astype(np.int16)

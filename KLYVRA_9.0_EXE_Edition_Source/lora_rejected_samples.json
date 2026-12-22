@@ -481,6 +481,70 @@
       "sha256": "57f2bb50807620aebfbc974456869b10cd3945aa7f22319ed27ad074e4b6283c",
       "pixel_sha256": "ab71aeb1db874a16fd94092748f1fa348e89801793590d62769e5421e7b97037",
       "reason": "Clean matte but angular understated face, inconsistent pose, exposed shoulder design diverges from closed fitted medieval tunic with embroidered cuffs; insufficient original style/identity."
+    },
+    {
+      "run": 51113994077,
+      "case": "elf_blonde_costume_v8",
+      "kind": "raw",
+      "sha256": "030a0971350f716c4d0bdaf94dfe495b7d3f39fea75594feb3dd471b0ffa2941",
+      "pixel_sha256": "d0df0c0408ae69344dcc85196bbd5dcf6e1b04c68313d06f6c831efc184e7d5c",
+      "reason": "Full figure and recognizable pointed ears/braids, but orange instead of honey blond hair, oversized shoulder pads, simplified face and hands, and warm backdrop near skin. Upper matte instability (1925-pixel connected region); raw shadow lines remain. Not approved."
+    },
+    {
+      "run": 51113994077,
+      "case": "elf_blonde_costume_v8",
+      "kind": "matte",
+      "sha256": "1fc2f40feae1e73486976dc2cc2370cfbefb58754000de8211a3a8abe681a5b8",
+      "pixel_sha256": "1e5d122ae18b777d478bc3ed67f601272980e8d5661787e34d7f57a78da508e8",
+      "reason": "Full figure and recognizable pointed ears/braids, but orange instead of honey blond hair, oversized shoulder pads, simplified face and hands, and warm backdrop near skin. Upper matte instability (1925-pixel connected region); raw shadow lines remain. Not approved."
+    },
+    {
+      "run": 51113994077,
+      "case": "witch_costume_v8",
+      "kind": "raw",
+      "sha256": "6f44512d7274acb69210424ef1bb164f98991122d1a7e63abfd56b625d0c1866",
+      "pixel_sha256": "a7a7bb498ee447cca44172b537292d2af4fc57a38f1f5de2131054d1deb8c47e",
+      "reason": "Full isolated figure; identity and robe roughly recognizable, but flat harsh purple rendering, oversize shoulder puffs, stiff pose, faceted hands and incorrect robe/waist details. Not approved."
+    },
+    {
+      "run": 51113994077,
+      "case": "witch_costume_v8",
+      "kind": "matte",
+      "sha256": "adc1a543e2c39c045b84928f78abce2249051d69e4d6188ca742c98bbd485338",
+      "pixel_sha256": "8382fb31df3f4ef5ed1631da6131ed681dcf2da61c39b0eb7c9970e3a2e0e8f6",
+      "reason": "Full isolated figure; identity and robe roughly recognizable, but flat harsh purple rendering, oversize shoulder puffs, stiff pose, faceted hands and incorrect robe/waist details. Not approved."
+    },
+    {
+      "run": 51113994077,
+      "case": "witch_costume_v8",
+      "kind": "layout",
+      "sha256": "421a89e375b3d6c5e2b81c5e5bdffbcdea13785424a977243cf6da071ade7956",
+      "pixel_sha256": "e57d9ba878eddf70b9f2ca48e7f08a5c43acc431d3b38fdec355f2244d982d7d",
+      "reason": "Full isolated figure; identity and robe roughly recognizable, but flat harsh purple rendering, oversize shoulder puffs, stiff pose, faceted hands and incorrect robe/waist details. Not approved."
+    },
+    {
+      "run": 51113994077,
+      "case": "noblewoman_costume_v8",
+      "kind": "raw",
+      "sha256": "99cf08b64c82ef3058e4c178405d3a4de6f0c39e165231258d3fbca87469fc3c",
+      "pixel_sha256": "e93962f33f15218a95e02565441637953f08d15da29fcc41e2d6f6b1e3327a2c",
+      "reason": "Full isolated figure, copper rolled hair and wine jacket; unrequested sword, wrong costume layering, stiff hands and heavy shoulders. Not approved."
+    },
+    {
+      "run": 51113994077,
+      "case": "noblewoman_costume_v8",
+      "kind": "matte",
+      "sha256": "2a3da4ea8c70e04d40ed5f573893ef61f09fdfd344d404d2a8a61ed4bfb37f41",
+      "pixel_sha256": "7d88aeb972265c8f1a86da250f89b333ccbcefb6fae3081b128b7943558ff5a3",
+      "reason": "Full isolated figure, copper rolled hair and wine jacket; unrequested sword, wrong costume layering, stiff hands and heavy shoulders. Not approved."
+    },
+    {
+      "run": 51113994077,
+      "case": "noblewoman_costume_v8",
+      "kind": "layout",
+      "sha256": "df8f022c060d73489c7b3b2cd8cdbdba3fe33b71d8de0b7f66f798265d4d24e1",
+      "pixel_sha256": "6f169c5b0809066718715345356b5f8bd57eba3d7c8a40c9977085217d42138f",
+      "reason": "Full isolated figure, copper rolled hair and wine jacket; unrequested sword, wrong costume layering, stiff hands and heavy shoulders. Not approved."
     }
   ]
 }
