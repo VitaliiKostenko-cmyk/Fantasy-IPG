@@ -7,7 +7,7 @@ from dataclasses import replace
 import tempfile
 import unittest
 from PIL import Image
-from local_engine import LocalEngine, EngineConfig, configure_scheduler
+from local_engine import LocalEngine, EngineConfig, configure_scheduler, convert_plain_sdxl_mode
 
 
 class ActualDiffusion(unittest.TestCase):
@@ -105,12 +105,20 @@ class ActualDiffusion(unittest.TestCase):
                 self.assertEqual(engine.last_run["conditioning"]["prompt"],"a")
                 # Exercise the new original geometric img2img draft with actual
                 # tiny SDXL denoising (not a pretrained artistic result).
+                engine._mode_converter=convert_plain_sdxl_mode
+                resident_unet=engine.pipe.unet
                 draft=engine.render("a",draft=True,view="front",pose="neutral",single_character=True,
                                     size=(64,64),steps=2,strength=1.,seed=7)
                 self.assertEqual(draft.size,(64,64))
                 self.assertTrue(engine.last_run["composition_draft"])
                 self.assertEqual(engine.last_run["mode"],"edit")
+                self.assertTrue(engine.last_run["timing"]["mode_weights_reused"])
+                self.assertIs(engine.pipe.unet,resident_unet)
                 self.assertEqual(len(engine.last_run["draft_pixel_sha256"]),64)
+                back=engine.render("a",sprite=False,size=(64,64),steps=2,seed=42)
+                self.assertTrue(engine.last_run["timing"]["mode_weights_reused"])
+                self.assertIs(engine.pipe.unet,resident_unet)
+                self.assertEqual(back.tobytes(),result.tobytes())
                 # Actual non-square VAE latent and SDXL size conditioning.
                 portrait=root/"portrait.png";Image.new("RGB",(64,96),"white").save(portrait)
                 rec=encode_records(torch,base,{"train":[(portrait,"a")]},64,"cpu",lambda _:None,lambda:False)["train"][0]

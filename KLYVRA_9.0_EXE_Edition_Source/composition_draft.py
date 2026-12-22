@@ -7,13 +7,27 @@ from PIL import Image, ImageDraw
 from pose_guides import joints, HEAD_HEIGHT
 from math import hypot
 
-DRAFT_REVISION="original_clothed_fantasy_layout_v6"
+DRAFT_REVISION="original_clothed_fantasy_layout_v7"
 DRAFT_STRENGTH=.88
 DRAFT_RETRY_STRENGTH=.80
 DRAFT_VIEWS=("front","threequarter")
 DRAFT_POSES=("neutral","alert","seated")
 
-def make_draft(size, view="front", pose="neutral", *, wide_margin=False):
+# Original material/color guides, not reference likeness or training images.
+# The generic geometry is unchanged; these are only spatial color hints.
+PROFILE_PALETTES={
+ "elf_blonde":("#bc925f","#916b47","#505738","#364027","#e1bc9f","#be967e","#d9ad61","#f3d38f","#79563d","#c18c41","#f8f1e7"),
+ "guard":("#485371","#303a55","#353a48","#252a36","#dfbba1","#b99080","#323950","#687292","#33313f","#bdab85","#f2efe7"),
+ "klyvra_dark_elf":("#78506e","#543751","#47354c","#362b40","#bf97b9","#9a7295","#d8c0df","#f0daed","#513b53","#d4aa58","#e0e8ec"),
+ "witch":("#6e486f","#50364f","#4a4657","#363141","#e2bfae","#ba968c","#b7a0c7","#dfc7e4","#48414f","#b58c66","#f4f0e6"),
+ "forest_elf":("#8b9b69","#62754e","#6e5546","#4f3e34","#debe9e","#b69675","#526345","#91a170","#544239","#cfad65","#f5eee2"),
+ "noblewoman":("#8c5264","#61374b","#6e4c69","#4d354c","#e4c3a8","#c09986","#a57642","#deb578","#4b3d48","#c3aa83","#edf1ec"),
+ "bartender":("#8b4a49","#6b3437","#785c4b","#524033","#e5b79b","#c18d77","#a24839","#d7774f","#544039","#cba16c","#edf1ed"),
+ "rabbitfolk":("#54878b","#3b656d","#765d4b","#524136","#dec0a7","#ba9383","#c99480","#e5b39c","#4d4b50","#bb9364","#f6eee7"),
+ "catfolk":("#53535e","#383744","#4a414b","#342d37","#d5ab93","#ad8272","#4d3040","#966478","#3b313e","#bd895e","#f3ede6"),
+}
+
+def make_draft(size, view="front", pose="neutral", *, wide_margin=False,profile_id=None):
     w,h=size
     if any(type(v) is not int or v<64 or v>1536 or v%64 for v in size) or h<w:
         raise ValueError("Composition draft needs a portrait canvas of 64–1536 pixels, multiples of 64")
@@ -42,12 +56,16 @@ def make_draft(size, view="front", pose="neutral", *, wide_margin=False):
     cx=(minx+maxx)/2;cy=(miny+maxy)/2
     def point(q):return (round(w/2+(q[0]-cx)*scale),round(h/2+(q[1]-cy)*scale))
     xy={k:point(q) for k,q in p.items()}
-    im=Image.new("RGB",size,"white");d=ImageDraw.Draw(im)
+    bg="white";boot_color="#8d7060";highlight="#a3999b";metal="#c0a98a"
+    if profile_id is not None and profile_id not in PROFILE_PALETTES:raise ValueError("Unknown profile palette")
     # Softly tapered, anatomically readable silhouettes instead of a
     # cylindrical mannequin. Neutral palette is deliberately NOT an identity
     # or a particular garment colour specification.
     ink="#514850";coat="#a69c98";shadow="#827779";pants="#585761"
     pants_dark="#41414b";skin="#dec9b5";skin_dark="#bfa38f";hair="#776c70"
+    if profile_id is not None:
+        coat,shadow,pants,pants_dark,skin,skin_dark,hair,highlight,boot_color,metal,bg=PROFILE_PALETTES[profile_id]
+    im=Image.new("RGB",size,bg);d=ImageDraw.Draw(im)
     def poly(points,fill,outline=ink):
         d.polygon(points,fill=fill,outline=outline,width=max(1,round(.014*scale)))
     def shape(coords,fill,outline=ink):
@@ -81,7 +99,7 @@ def make_draft(size, view="front", pose="neutral", *, wide_margin=False):
         def boot(dx,dy):return (round(x+sign*dx*scale),round(y+dy*scale))
         poly([boot(-.14,-.28),boot(.14,-.28),boot(.15,.03),
               boot(.34,.16),boot(.36,.28),boot(.27,.34),boot(-.20,.34),boot(-.21,.14)],
-             "#8d7060")
+             boot_color)
         d.line([boot(-.14,-.20),boot(.14,-.20)],fill=ink,width=max(1,round(.022*scale)))
         d.line([boot(-.17,.26),boot(.32,.26)],fill=ink,width=max(1,round(.03*scale)))
     # Natural upper/lower arm widths and one continuous sleeve silhouette.
@@ -120,7 +138,7 @@ def make_draft(size, view="front", pose="neutral", *, wide_margin=False):
            width=max(1,round(.017*scale)))
     belt_y=2.55
     shape([(-.51,belt_y),(.51,belt_y),(.55,belt_y+.16),(-.55,belt_y+.16)],"#655960")
-    oval(point(project((.05,belt_y+.08))),.07,.065,"#c0a98a",ink)
+    oval(point(project((.05,belt_y+.08))),.07,.065,metal,ink)
     # Head: tapered jaw, subtle expressive facial marks, broad hair locks.
     # Face is not copied from any reference; no character likeness encoded.
     center=p["nose"][0]
@@ -133,7 +151,7 @@ def make_draft(size, view="front", pose="neutral", *, wide_margin=False):
     poly([head(dx,yy) for dx,yy in ((-.44,.40),(-.41,.17),(-.28,.07),(.08,.035),(.35,.13),
            (.43,.37),(.27,.29),(.12,.17),(-.06,.35),(-.20,.28),(-.34,.48))],hair)
     poly([head(dx,yy) for dx,yy in ((-.33,.17),(-.10,.10),(.10,.09),(-.07,.18),(-.27,.24))],
-         "#a3999b",None)
+         highlight,None)
     shift=.065 if view=="threequarter" else 0
     for x in (shift-.15,shift+.15):
         poly([head(x-.10,.49),head(x+.09,.49),head(x+.09,.57),head(x,.61),head(x-.09,.57)],

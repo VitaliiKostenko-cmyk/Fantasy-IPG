@@ -197,7 +197,8 @@ def bounded_prompts(pipe, prompt, sprite, single_character=False, negative_detai
         # a wardrobe slot for footwear, then add other complete descriptors.
         pose_text= {"neutral":"standing", "alert":"ready stance", "seated":"seated"}[pose]
         view_text= {"front":"front view", "threequarter":"three-quarter view", "side":"side profile", "back":"rear view"}[view]
-        core=f"full-body, solo adult woman, {view_text}, {pose_text}, white background, cel shading, fully clothed"
+        background="plain pale blue-gray background" if profile_id==PROFILE_ID else "plain light background"
+        core=f"full-body, solo adult woman, {view_text}, {pose_text}, {background}, cel shading, fully clothed"
         shoes=next((v for v in p["wardrobe"] if "boots" in v),"")
         primary=", ".join(identity[:4])
         art="compact adult proportions, fine ink contours, medieval fantasy, graphic hair highlights"
@@ -205,7 +206,7 @@ def bounded_prompts(pipe, prompt, sprite, single_character=False, negative_detai
         if tok2 is not None:
             args["prompt_2"]=fit_negative_clauses(tok2,core,primary,p["wardrobe"][0],shoes,art,", ".join(p["wardrobe"][1:]),", ".join(identity[4:]))
         negatives="wrong costume, cropped head, cropped feet, extra limbs, malformed hands, chibi, ground shadow, pedestal, floor ornament, decorative border, magic circle, modern streetwear"
-        specific="purple hair, pale human skin, short cape, ankle boots" if profile_id==PROFILE_ID else "gray tunic, drawn sword, helmet" if profile_id=="guard" else ""
+        specific="white fur collar, pale human skin, short cape, ankle boots" if profile_id==PROFILE_ID else "gray tunic, drawn sword, helmet" if profile_id=="guard" else ""
         identity_defects="male character, beard, mustache"
         args["negative_prompt"]=fit_negative_clauses(tok,negatives,identity_defects,specific,negative_detail,ART_NEGATIVE_CORE)
         if tok2 is not None:args["negative_prompt_2"]=fit_negative_clauses(tok2,identity_defects,specific,negatives,ART_NEGATIVE_CORE,negative_detail)
@@ -358,6 +359,7 @@ def check_offload_memory(config, controlled=False, ip=False, available=None):
 def qc_retry_negative(issues):
     hints={
       "insufficient_transparency":"detailed background, busy scenery, patterned backdrop",
+      "possible_upper_matte_loss":"pale collar blending with backdrop, white fur collar, low contrast silhouette",
       "foreground_coverage":"extreme zoom, tiny distant figure, oversized character",
       "empty_foreground":"empty scene, absence of character",
       "clipped_or_no_margin":"close-up, cropped head, cropped boots, cut-off limbs",
@@ -433,11 +435,29 @@ class QualityRejected(RuntimeError):
     def __init__(self,message,path=None):
         super().__init__(message); self.path=path
 
+def convert_plain_sdxl_mode(pipe, mode):
+    """Share resident SDXL modules across text/img2img, without reloading weights.
+    Offload hooks, masks and adapters are deliberately excluded by the caller.
+    """
+    from diffusers import AutoPipelineForText2Image,AutoPipelineForImage2Image
+    cls={"text":AutoPipelineForText2Image,"edit":AutoPipelineForImage2Image}[mode]
+    converted=cls.from_pipe(pipe)
+    for name in ("unet","vae","text_encoder","text_encoder_2"):
+        if getattr(converted,name,None) is not getattr(pipe,name,None):
+            raise RuntimeError("SDXL mode conversion did not reuse resident weights")
+    # Isolate scheduler history/timesteps between invocations.
+    converted.scheduler=type(pipe.scheduler).from_config(pipe.scheduler.config)
+    converted.enable_vae_slicing()
+    converted.enable_vae_tiling()
+    return converted
+
+
 class LocalEngine:
-    def __init__(self, config=None, torch_module=None, pipeline_factory=None, *, output=None):
+    def __init__(self, config=None, torch_module=None, pipeline_factory=None, *, output=None, pipeline_converter=None):
         self.config = config or EngineConfig.from_env()
         self._torch = torch_module
         self._factory = pipeline_factory or self._build
+        self._mode_converter = pipeline_converter or (convert_plain_sdxl_mode if pipeline_factory is None else None)
         self.pipe = None
         self._key = None
         self._identity_cache = None
@@ -561,6 +581,27 @@ class LocalEngine:
         else:
             pipe.to(device=policy, dtype=dtype)
         return pipe
+
+    def _switch_resident_mode(self, mode, controlled, ip, status):
+        """Return whether resident weights were shared; never bypass a cold-load RAM check."""
+        if self._key is None or self.pipe is None or not self._mode_converter:
+            return False
+        source,old_control,old_ip,policy,cfg=self._key
+        if (cfg!=self.config or cfg.family!="sdxl" or cfg.lora or
+            old_control or old_ip or controlled or ip or policy not in ("cpu","cuda") or
+            (policy=="cuda" and self._cuda_disabled) or {source,mode}!={"text","edit"}):
+            return False
+        try:
+            converted=self._mode_converter(self.pipe,mode)
+            if converted is None:raise RuntimeError("No converted pipeline")
+        except Exception as exc:
+            status("Спільний режим SDXL недоступний; безпечне завантаження: "+str(exc)[:240])
+            return False
+        self.pipe=converted
+        self._key=(mode,False,False,policy,cfg)
+        self._text_cache=self._identity_cache=None
+        status("SDXL: перевикористано ваги "+source+" → "+mode)
+        return True
 
     def _pipeline(self, mode, controlled, ip, policy, status):
         key = (mode, controlled, ip, policy, self.config)
@@ -731,8 +772,10 @@ class LocalEngine:
             # policy. Measuring while an old pipeline owns most VRAM systematically
             # underestimates the capacity of the next mode/adapter combination.
             mode_key=(mode, guide is not None, ident is not None)
+            mode_reused=False
             if self._key is not None and (self._key[:3]!=mode_key or self._key[4]!=self.config):
-                self._clear()
+                mode_reused=self._switch_resident_mode(*mode_key,status)
+                if not mode_reused:self._clear()
             diag = self.diagnostics()
             if diag["error"]:
                 status("GPU: " + diag["error"])
@@ -789,7 +832,7 @@ class LocalEngine:
                 if draft:
                     from composition_draft import make_draft,DRAFT_REVISION
                     draft_revision=DRAFT_REVISION
-                    sketch=make_draft(size,view,pose,wide_margin=framing_retry)
+                    sketch=make_draft(size,view,pose,wide_margin=framing_retry,profile_id=profile_id)
                     draft_hash=hashlib.sha256(sketch.tobytes()).hexdigest()
                     kwargs.update(image=sketch,strength=strength)
                     kwargs.pop("width");kwargs.pop("height")
@@ -870,7 +913,7 @@ class LocalEngine:
                                                      "lora": self.config.lora_scale if self.config.lora else None},
                                      single_character=single_character, framing_retry=framing_retry,
                                      ip_variant=self.config.ip_variant if ident is not None else None,
-                                     timing={"pipeline_reused":cache_hit, "load_seconds":round(load_seconds,3),
+                                     timing={"pipeline_reused":cache_hit, "mode_weights_reused":bool(mode_reused and cache_hit and i==0), "load_seconds":round(load_seconds,3),
                                              "identity_embeddings_reused":identity_reused, "identity_embedding_seconds":identity_seconds,
                                              "text_embeddings_reused":text_reused, "text_embedding_seconds":text_seconds,
                                              "inference_seconds":round(inference_seconds,3),
@@ -932,6 +975,14 @@ class LocalEngine:
             best,matte_info=matte_plain_background(source)
             method="border_connected_color";report=inspect(best)
             generation=self.last_run or {}
+            if generation.get("character_profile"):
+                from sprite_matte import profile_matte_stability
+                audit=profile_matte_stability(source,best)
+                report["profile_matte_stability"]=audit
+                if audit["possible_upper_matte_loss"]:
+                    report["issues"].append("possible_upper_matte_loss");report["passed"]=False
+                    errors.append("Потенційна втрата світлих деталей маски. Потрібна повторна генерація або ручна маска.")
+                    return best,method,report,errors
             # Only an original unreferenced draft, no identity-conditioned
             # art or existing alpha. Keep the pre-cleanup raw frame intact.
             if (generation.get("composition_draft") and

@@ -401,6 +401,30 @@
       "sha256": "ee018c744c6b8ec4f26140a393c05cb0cdfa57097e3d9f3bfa056e52707c0bd6",
       "pixel_sha256": "dfc8b3158ea8357d8134d0d2270d571cbdd2baefdf8739688254959213474a7b",
       "reason": "Incorrect masculine character identity, gray rather than navy quilted costume, unsheathed dagger, overly angular face, no target costume detail. Technical pass is not art approval."
+    },
+    {
+      "run": 51042163481,
+      "case": "approved_elf_profile",
+      "kind": "raw",
+      "sha256": "b5d17f76515b12744a88f2a4bfa9dad6bfa4b5627e5d03e330a247d97c34ac53",
+      "pixel_sha256": "0b56e5e2e75135a0b541be1eca14df7523e4e0d582e99a3bfa5c4f09185de0de",
+      "reason": "Pale instead of lavender skin, wrong haircut/face, missing pointed ears in visible area, incorrect fur collar and costume, long pointed boots. Matte removed part of light collar. No artistic acceptance."
+    },
+    {
+      "run": 51042163481,
+      "case": "approved_elf_profile",
+      "kind": "layout",
+      "sha256": "6f07e78395a1f6d5c78de725b49c9400ba5acd904584d57363ddf6026bfeeb75",
+      "pixel_sha256": "dabd493fba61f73693eb8bb08954c1a6388666196be69bd7e560ac204f33079e",
+      "reason": "Pale instead of lavender skin, wrong haircut/face, missing pointed ears in visible area, incorrect fur collar and costume, long pointed boots. Matte removed part of light collar. No artistic acceptance."
+    },
+    {
+      "run": 51042163481,
+      "case": "approved_elf_profile",
+      "kind": "matte",
+      "sha256": "35de5d6abb707c6126f541d42af142643fdbb63f8b2bc00ddfb7900633bf60f4",
+      "pixel_sha256": "7286f20d4fc538919cdd447aa8b6ed4b3f98bcfc9711f465ea851b602c636551",
+      "reason": "Pale instead of lavender skin, wrong haircut/face, missing pointed ears in visible area, incorrect fur collar and costume, long pointed boots. Matte removed part of light collar. No artistic acceptance."
     }
   ]
 }

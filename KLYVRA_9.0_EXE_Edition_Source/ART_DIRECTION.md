@@ -256,3 +256,22 @@ pre-repair hashes are excluded from LoRA. Guard's default without a reference
 now uses text-only generation experimentally. Both encoders prioritize an adult
 woman in clothing; negatives specifically address masculine identity and the
 guard's erroneous costume/weapon. This is a proposed fix, not verified art.
+
+### 10.18 — profile color guides and safe pipeline transition
+Run 51042163481 rendered the dark elf only; the guard stopped before inference
+because changing mode triggered another cold SDXL load with 6.6 GiB free RAM
+versus the conservative 9 GiB requirement. Plain resident SDXL text/img2img can
+now share the same UNet, VAE and dual text encoders through from_pipe, with a
+fresh scheduler and cleared embeddings; ControlNet, IP-Adapter, LoRA, inpaint
+and offload modes keep safe cold-load checks. No RAM requirement is lowered.
+The elf was technically passed in the old run but had a pale instead of
+lavender complexion, wrong hair and costume, and a partly transparent fur
+collar. At tolerance 28 versus 8, the upper region has 3,449 unstable pixels,
+largest connected region 3,091, exceeding a 1,692 pixel threshold. The new
+profile-matte gate detects this ambiguity without restoring pixels. The exact
+rejected raw, matte and layout hashes are barred from LoRA. Nine independent
+original palette guides encode only broad material colors, not a learned
+identity or new approved artwork. Dark elf uses a pale blue-gray backdrop and
+a no-fur-collar negative; actual quality is unverified. Three-case SDXL trial
+covers edit → text → edit (elf, guard, forest elf). Local approved training
+set remains two eligible samples from one family; no independent rights added.

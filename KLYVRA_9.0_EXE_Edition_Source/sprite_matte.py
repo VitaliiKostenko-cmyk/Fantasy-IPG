@@ -88,6 +88,41 @@ def matte_plain_background(source, tolerance=28):
     return im,report
 
 
+def profile_matte_stability(source, baseline, tolerance=28):
+    """Detect a large unstable upper-silhouette region without restoring pixels.
+
+    Pale cloth, hair and other near-background objects can vanish during flood
+    fill. Compare a stricter color threshold to the normal matte. Differences
+    are evidence of ambiguity, not a semantic foreground mask.
+    """
+    im=baseline.convert("RGBA")
+    alpha=im.getchannel("A").point(lambda a:255 if a>=128 else 0)
+    box=alpha.getbbox()
+    audit={"method":"upper_matte_tolerance_comparison_v1","advisory_only":True,
+           "normal_tolerance":tolerance,"strict_tolerance":min(8,tolerance),
+           "possible_upper_matte_loss":False,"pixels_restored":0}
+    if not box or max(im.size)>1536 or tolerance<=8:return audit
+    try:
+        strict,_=matte_plain_background(source,min(8,tolerance))
+    except ValueError as exc:
+        audit.update(possible_upper_matte_loss=True,reason="stricter_matte_ambiguous",error=str(exc))
+        return audit
+    x,y,X,Y=box;end=y+max(1,round((Y-y)*.38))
+    extra=ImageChops.subtract(strict.getchannel("A"),alpha).crop((x,y,X,end))
+    import numpy as np
+    from ground_shadow_repair import _components
+    arr=np.asarray(extra)>=128
+    area=alpha.crop((x,y,X,end)).histogram()[255]
+    largest=max((len(points) for points in _components(arr)),default=0)
+    count=int(arr.sum())
+    threshold=max(24,round(area*.035))
+    audit.update(upper_retained_pixels=area,upper_unstable_pixels=count,
+                 largest_unstable_region=largest,threshold_pixels=threshold,
+                 possible_upper_matte_loss=bool(largest>=threshold),
+                 reason="upper_foreground_sensitive_to_tolerance" if largest>=threshold else "no_large_upper_instability")
+    return audit
+
+
 def apply_subject_mask(source, mask):
     """Apply an explicitly supplied same-size subject mask; preserve source RGB.
     White is foreground, black background. This performs no person detection.
@@ -109,7 +144,7 @@ def apply_subject_mask(source, mask):
     return im,report
 
 
-def save_candidate(source, output, tolerance=28, *, mask=None, draft_pose=None):
+def save_candidate(source, output, tolerance=28, *, mask=None, draft_pose=None, profile_check=False):
     source=Path(source).resolve();output=Path(output).resolve()
     if source==output or output.suffix.lower()!=".png":
         raise ValueError("Use a separate PNG path")
@@ -117,6 +152,8 @@ def save_candidate(source, output, tolerance=28, *, mask=None, draft_pose=None):
     if output.exists() or info.exists(): raise FileExistsError("Candidate output already exists")
     if mask is None:
         im,report=matte_plain_background(source,tolerance)
+        if profile_check:
+            report["profile_matte_stability"]=profile_matte_stability(source,im,tolerance)
         if draft_pose is not None:
             from sprite_composition import raw_edge_evidence
             from ground_shadow_repair import repair_ground_shadow

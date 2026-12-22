@@ -31,7 +31,10 @@ class TrainingStudio:
         if profile_source is not None:
             from lora_readiness import validate_profile_source
             validate_profile_source(profile_source,group,sha,profile_source.get("source_sha256"))
+            reject_known_bad_sample(profile_source["source_sha256"],"")
         rows=self.load()
+        if profile_source and any(r.get("original_source_sha256")==profile_source["source_sha256"] and r.get("source_family")!=group for r in rows):
+            raise ValueError("Одне джерело не може належати різним сімействам LoRA.")
         for r in rows:
             if r.get('import_sha256')==sha:
                 if profile_source and r.get("source_family")!=group:

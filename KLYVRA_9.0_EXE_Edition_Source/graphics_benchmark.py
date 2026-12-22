@@ -190,7 +190,7 @@ def run_manifest(manifest_path, output, factory=LocalEngine, status=print, *, ma
                             try:
                                 matte_name=Path(name).stem+"_matte.png"
                                 draft_pose=opts.get("pose") if opts.get("draft") and not cfg.lora and not any(k in opts for k in ASSET_KEYS) else None
-                                row["matte"]=save_candidate(folder/name,folder/matte_name,draft_pose=draft_pose)
+                                row["matte"]=save_candidate(folder/name,folder/matte_name,draft_pose=draft_pose,profile_check=bool(opts.get("profile_id")))
                                 row["matte"]["image"]=matte_name
                                 if opts.get("single_character"):
                                     with Image.open(folder/matte_name) as candidate:
@@ -205,6 +205,12 @@ def run_manifest(manifest_path, output, factory=LocalEngine, status=print, *, ma
                                             from studio_sprite_qc import apply_profile_floor_gate
                                             apply_profile_floor_gate(candidate,row["studio_qc"],profile_id=opts["profile_id"],pose=opts.get("pose"))
                                         row["studio_qc"]["raw_edge_evidence"]=raw_edges
+                                        stability=row["matte"].get("profile_matte_stability")
+                                        if stability is not None:
+                                            row["studio_qc"]["profile_matte_stability"]=stability
+                                            if stability["possible_upper_matte_loss"]:
+                                                row["studio_qc"]["issues"].append("possible_upper_matte_loss")
+                                                row["studio_qc"]["passed"]=False
                                         if row["matte"].get("enclosed_gap_qc_issue"):
                                             row["studio_qc"]["issues"].append("possible_enclosed_background")
                                             row["studio_qc"]["passed"]=False
