@@ -197,17 +197,18 @@ def bounded_prompts(pipe, prompt, sprite, single_character=False, negative_detai
         # a wardrobe slot for footwear, then add other complete descriptors.
         pose_text= {"neutral":"standing", "alert":"ready stance", "seated":"seated"}[pose]
         view_text= {"front":"front view", "threequarter":"three-quarter view", "side":"side profile", "back":"rear view"}[view]
-        core=f"full-body, solo, {view_text}, {pose_text}, white background, cel shading"
+        core=f"full-body, solo adult woman, {view_text}, {pose_text}, white background, cel shading, fully clothed"
         shoes=next((v for v in p["wardrobe"] if "boots" in v),"")
         primary=", ".join(identity[:4])
-        art="fine ink contours, compact adult proportions, graphic hair highlights, medieval fantasy"
+        art="compact adult proportions, fine ink contours, medieval fantasy, graphic hair highlights"
         args["prompt"]=fit_negative_clauses(tok,core,primary,p["wardrobe"][0],shoes,art,", ".join(identity[4:]),", ".join(p["wardrobe"][1:]),", ".join(p["body"]))
         if tok2 is not None:
-            args["prompt_2"]=fit_negative_clauses(tok2,core,primary,p["wardrobe"][0],shoes,", ".join(p["wardrobe"][1:]),art,", ".join(identity[4:]))
+            args["prompt_2"]=fit_negative_clauses(tok2,core,primary,p["wardrobe"][0],shoes,art,", ".join(p["wardrobe"][1:]),", ".join(identity[4:]))
         negatives="wrong costume, cropped head, cropped feet, extra limbs, malformed hands, chibi, ground shadow, pedestal, floor ornament, decorative border, magic circle, modern streetwear"
-        specific="purple hair, pale human skin, short cape, ankle boots" if profile_id==PROFILE_ID else ""
-        args["negative_prompt"]=fit_negative_clauses(tok,negatives,specific,negative_detail,ART_NEGATIVE_CORE)
-        if tok2 is not None:args["negative_prompt_2"]=fit_negative_clauses(tok2,specific,negatives,ART_NEGATIVE_CORE,negative_detail)
+        specific="purple hair, pale human skin, short cape, ankle boots" if profile_id==PROFILE_ID else "gray tunic, drawn sword, helmet" if profile_id=="guard" else ""
+        identity_defects="male character, beard, mustache"
+        args["negative_prompt"]=fit_negative_clauses(tok,negatives,identity_defects,specific,negative_detail,ART_NEGATIVE_CORE)
+        if tok2 is not None:args["negative_prompt_2"]=fit_negative_clauses(tok2,identity_defects,specific,negatives,ART_NEGATIVE_CORE,negative_detail)
     return args
 
 
@@ -1087,6 +1088,10 @@ class LocalEngine:
                     from character_profiles import STYLE_LOCK
                     report["profile_review"]={"id":profile_id,"style_lock":STYLE_LOCK,"reference_conditioned":identity is not None,"required_wardrobe_match":None,"required_identity_match":None,
                          "required_proportion_match":None,"status":"pending_human_review","verified":False}
+                    if identity is not None:
+                        from profile_review import palette_advice
+                        try:report["profile_review"]["palette_advice"]=palette_advice(identity,image)
+                        except (ValueError,OSError) as exc:report["profile_review"]["palette_advice"]={"advisory_only":True,"error":str(exc)}
                 path.with_suffix(".json").write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf-8")
                 if qc["passed"]:
                     status("Технічні перевірки пройдено; потрібне ручне затвердження анатомії та стилю.")

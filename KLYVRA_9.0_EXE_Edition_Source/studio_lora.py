@@ -22,15 +22,21 @@ class TrainingStudio:
         if not isinstance(rows,list) or any(not isinstance(r,dict) for r in rows):raise ValueError('Пошкоджений журнал LoRA.')
         return rows
     def save(self,rows):atomic_json(self.state,rows)
-    def stage(self,source,group,caption,*,seed_record=None,candidate_source=None):
+    def stage(self,source,group,caption,*,seed_record=None,candidate_source=None,profile_source=None):
         group=group.strip();caption=caption.strip()
         if not group or len(group)>100 or not caption or len(caption)>2000:raise ValueError('Потрібні назва сімейства дизайну та опис зображення.')
         source=Path(source).resolve();sha=digest(source)
         if seed_record and sha!=seed_record.get('sha256'):raise ValueError('Затверджений референс змінився.')
         if candidate_source and sha!=candidate_source.get('candidate_sha256'):raise ValueError('Спрайт змінився під час підготовки.')
+        if profile_source is not None:
+            from lora_readiness import validate_profile_source
+            validate_profile_source(profile_source,group,sha,profile_source.get("source_sha256"))
         rows=self.load()
         for r in rows:
-            if r.get('import_sha256')==sha:return r
+            if r.get('import_sha256')==sha:
+                if profile_source and r.get("source_family")!=group:
+                    raise ValueError("Цей референс уже в іншому сімействі; дублювання заборонено.")
+                return r
         im=open_image(source)
         import hashlib
         original_pixels=hashlib.sha256(str(im.size).encode()+im.tobytes()).hexdigest()
@@ -54,7 +60,10 @@ class TrainingStudio:
         if not qc['passed'] or looks_like_filled_panel(im.getchannel('A')):raise ValueError('Потрібен окремий прозорий спрайт без технічного браку.')
         pixels=hashlib.sha256(str(im.size).encode()+im.tobytes()).hexdigest()
         reject_known_bad_sample(sha,pixels)
-        if any(r.get('pixel_sha256')==pixels for r in rows):raise ValueError('Ті самі пікселі вже у наборі; дублікати не допускаються.')
+        for r in rows:
+            if r.get('pixel_sha256')==pixels:
+                if profile_source and r.get("source_family")==group:return r
+                raise ValueError('Ті самі пікселі вже у наборі; дублікати не допускаються.')
         if digest(source)!=sha:raise ValueError('Джерело змінилося під час читання.')
         sid=uuid4().hex; png=self.root/(sid+'.png'); txt=self.root/(sid+'.txt')
         try:
@@ -76,9 +85,24 @@ class TrainingStudio:
             if candidate_source:
                 row.update(original_source_sha256=candidate_source['raw_sha256'],
                            generated_candidate=candidate_source)
+            if profile_source:
+                row.update(original_source_sha256=profile_source["source_sha256"],
+                           profile_reference=profile_source,style_review_status="pending")
             rows.append(row);self.save(rows);return row
         except Exception:
             png.unlink(missing_ok=True);txt.unlink(missing_ok=True);raise
+    def stage_profile_reference(self,store,profile_id,caption):
+        """Stage an explicitly imported local original, bind its family, never its rights."""
+        from character_profiles import profile_record,profile_sha256,STYLE_LOCK
+        p=profile_record(profile_id)
+        found=store.get_record(profile_id)
+        if found is None:raise ValueError("Спочатку імпортуйте власний затверджений референс профілю.")
+        path,rec=found
+        source={"profile_id":profile_id,"profile_sha256":profile_sha256(profile_id),
+                "style_lock":STYLE_LOCK,"source_sha256":rec["source_sha256"],
+                "reference_sha256":rec["sha256"],"rights_inherited":False}
+        return self.stage(path,p["source_family"],caption,profile_source=source)
+
     def stage_reviewed_candidate(self,library,selector,group,caption):
         """Import a visually approved independent text-only sprite as pending ML review.
         Approval for game art is not permission to train. Reference-conditioned,
@@ -136,6 +160,9 @@ class TrainingStudio:
         for name,sha in (('file','prepared_sha256'),('caption_file','caption_sha256')):
             p=(self.root/row[name]).resolve()
             if p.parent!=self.root or not p.is_file() or digest(p)!=row[sha]:raise ValueError('Роботу або опис змінено після додавання.')
+        if row.get("profile_reference") is not None:
+            from lora_readiness import validate_profile_source
+            validate_profile_source(row["profile_reference"],row["source_family"],row["import_sha256"],row["original_source_sha256"])
         im=open_image(self.root/row['file'])
         import hashlib
         reject_known_bad_sample(row["import_sha256"],hashlib.sha256(str(im.size).encode()+im.tobytes()).hexdigest())

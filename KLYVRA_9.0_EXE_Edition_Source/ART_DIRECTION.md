@@ -232,3 +232,27 @@ The paired pale ornament check flags that real matte without deleting pixels.
 It is scoped to the dark-elf standing design and is not a general detector.
 Text-only comparisons and manual review remain necessary. The LoRA sample
 count/eligibility is unchanged; the rejected run is excluded from training.
+
+### 10.17 — profile review and local reference intake
+The nine original costume specifications and single TENKO direction are
+unchanged. Each profile now has a 4-view by 3-pose review matrix: only a
+technically valid, hash-bound, canonical candidate with explicit human review
+counts as approved. Multiple candidates in one slot do not inflate coverage.
+The palette-band comparison is advisory, not a semantic measure of anatomy,
+clothing or identity; any difference must be assessed visually. Local original
+reference intake into LoRA binds the source and normalized image hashes to the
+canonical design family, and never inherits training permission. A separately
+approved original is required for each new independent family. The current
+private training set has not been expanded or trained.
+The SDXL encoder prompts explicitly retain full clothing and compact adult
+proportion cues for all nine designs. The next real-weight benchmark compares
+the original guard in text-only mode against the preceding composition-draft
+run at identical seed/size/steps; no visual improvement is presumed.
+Actual run 51039931511: both technical passes (640×960); neither passes art
+review. The dark elf has a clean silhouette but pale skin, different hair,
+face, cape and boots. Guard has a masculine appearance, gray costume and
+unsheathed dagger; wrong canonical identity. Exact raw, matte, layout and
+pre-repair hashes are excluded from LoRA. Guard's default without a reference
+now uses text-only generation experimentally. Both encoders prioritize an adult
+woman in clothing; negatives specifically address masculine identity and the
+guard's erroneous costume/weapon. This is a proposed fix, not verified art.

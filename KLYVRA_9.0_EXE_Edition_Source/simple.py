@@ -16,7 +16,7 @@ from studio_assets import SpriteLibrary, digest
 from studio_refine import refine_candidate, retry_mask
 from wardrobe_layers import export_wardrobe
 from character_art import validate_direction
-from character_profiles import PROFILE_ID, profile_record, profile_prompt, profile_sha256, ProfileReferences, roster_status, STYLE_LOCK
+from character_profiles import PROFILE_ID, profile_record, profile_prompt, profile_sha256, ProfileReferences, roster_status, STYLE_LOCK, preferred_draft
 from studio_lora import TrainingStudio
 from studio_gpu import gpu_smoke
 from studio_train import train_pilot, checked_weights, STYLE_TRIGGER
@@ -52,11 +52,11 @@ class SimpleApp:
         self.refs=[];self.busy=False;self.q=queue.Queue();self.stop=threading.Event()
         self.previews=[];self.current=None;self.active_prompt=None;self.phase='Готово';self.started=0
         bg='#14201b'; panel='#24352c'; ink='#e9eee5'; muted='#a3b5a7'; accent='#b7d39c'
-        win.title('KLYVRA • Local Studio 10.16'); win.geometry('960x760'); win.minsize(480,480);win.configure(bg=bg)
+        win.title('KLYVRA • Local Studio 10.17'); win.geometry('960x760'); win.minsize(480,480);win.configure(bg=bg)
         win.protocol('WM_DELETE_WINDOW',self.close)
         header=tk.Frame(win,bg=bg);header.pack(fill='x',padx=26,pady=(18,8))
         tk.Label(header,text='✦  K L Y V R A',bg=bg,fg=accent,font=('Segoe UI',16,'bold')).pack(side='left')
-        tk.Label(header,text='LOCAL / 10.16',bg=bg,fg=muted,font=('Segoe UI',10)).pack(side='right')
+        tk.Label(header,text='LOCAL / 10.17',bg=bg,fg=muted,font=('Segoe UI',10)).pack(side='right')
         footer=tk.Frame(win,bg=bg);footer.pack(side='bottom',fill='x',padx=26,pady=(8,18))
         self.status=tk.Label(footer,text='Готово • напишіть «Допомога»',bg=bg,fg=muted,font=('Segoe UI',10),wraplength=720)
         self.status.pack(fill='x',pady=(0,6))
@@ -192,6 +192,11 @@ class SimpleApp:
         row=self.library.record(result,prompt,references=refs,conditioning=options,parent=parent)
         self.q.put(('refs_used',None))
         msg=f"Кандидат {row['id'][:12]} • технічна перевірка пройдена.\nЗбережено: {result}\nПеревірте стиль, обличчя, анатомію та одяг. Напишіть «Перевір спрайт {row['id'][:12]}» або «Затверджую спрайт {row['id'][:12]}»."
+        if profile_id is not None:
+            report=self.library.get(row["id"])[2]
+            palette=report.get("profile_review",{}).get("palette_advice") or {}
+            if palette.get("possible_color_drift"):
+                msg+='\nМожлива невідповідність палітри референсу; перевірте кольори вручну.'
         # Automatic advisory vision only when already installed; no surprise 7B download.
         try:
             from vision_agent import MODEL
@@ -237,6 +242,12 @@ class SimpleApp:
         if action=='assets':return self.library.list_text(),None
         if action=='character_profiles':
             return roster_status(ProfileReferences(DATA/'CharacterProfiles')),None
+        if action=='roster_progress':
+            from profile_review import roster_progress_text
+            return roster_progress_text(self.library),None
+        if action=='profile_progress':
+            from profile_review import progress_text
+            return progress_text(self.library,args[0]),None
         if action=='profile_reference':
             if len(refs)!=1:raise ValueError("Прикріпіть один затверджений спрайт у костюмі.")
             rec=ProfileReferences(DATA/'CharacterProfiles').attach(args[0],refs[0])
@@ -250,7 +261,7 @@ class SimpleApp:
             identity,sha=attached or (None,None)
             if not attached:status("Модель використовує текстовий профіль без зображення; схожість потребує ручної перевірки.")
             return self.generate(prompt,[],status,identity=identity,view=view,pose=pose,
-                draft=identity is None and view in ("front","threequarter"),profile_id=profile_id,expected_reference_sha=sha)
+                draft=preferred_draft(profile_id,view,identity is not None),profile_id=profile_id,expected_reference_sha=sha)
         if action=='generate':return self.generate(args[0],refs,status,style=args[1])
         if action=='draft_sprite':
             view,pose,prompt=args
@@ -326,8 +337,13 @@ class SimpleApp:
             if self.trial_lora_base is None:return 'Кандидатні ваги не підключено.',None
             self.release();self.engine.config=self.trial_lora_base;self.trial_lora_base=None;self.trial_weight_sha=None
             return 'Попередню конфігурацію графічного рушія відновлено.',None
-        if action in ('lora','lora_stage','lora_stage_sprite','lora_review','lora_prepare','lora_train','lora_trial','lora_compare'):
+        if action in ('lora','lora_stage','lora_stage_sprite','lora_stage_profile','lora_review','lora_prepare','lora_train','lora_trial','lora_compare'):
             studio=self.training_studio()
+            if action=='lora_stage_profile':
+                if refs:raise ValueError('Спочатку імпортуйте власний референс профілю окремою командою.')
+                row=studio.stage_profile_reference(ProfileReferences(DATA/'CharacterProfiles'),args[0],args[1])
+                state='права вже явно підтверджені' if row.get('approved_for_training') else 'очікує окремого затвердження прав та якості'
+                return 'Референс профілю у LoRA: '+row['sample_id'][:12]+' • '+state,studio.root/row['file']
             if action=='lora_stage_sprite':
                 if refs:raise ValueError('Для імпорту спрайта за ID не прикріплюйте інші файли.')
                 row=studio.stage_reviewed_candidate(self.library,args[0],args[1],args[2])

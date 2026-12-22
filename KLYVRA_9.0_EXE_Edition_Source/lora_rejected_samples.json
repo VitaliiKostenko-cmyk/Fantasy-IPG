@@ -345,6 +345,62 @@
       "sha256": "4a722a286a2563c10689deb4884a4c0a85ce29de1243086f008495f043d01763",
       "pixel_sha256": "08960edb85e9b9f48075a6e4843bf3240bb219cf1c19cbeb09236fd62e197f4f",
       "reason": "Text-only profile drift: wrong skin, hair, cape and boots; stylized floor ornament; not approved."
+    },
+    {
+      "run": 51039931511,
+      "case": "approved_elf_profile",
+      "kind": "raw",
+      "sha256": "287694ea85d4bff4fc5ef8d25df21e39a5ef9b2b2052cee8de86cfe14e703762",
+      "pixel_sha256": "30932dcda23be6b92573660b706f1ccebf1108af0c4eda20fad73323bd49c645",
+      "reason": "Pale rather than lavender skin, long top swept hair instead of approved updo, narrow angular face, incorrect cape/bodice/boots, elongated body. No floor decoration; clean silhouette is not art approval."
+    },
+    {
+      "run": 51039931511,
+      "case": "approved_elf_profile",
+      "kind": "layout",
+      "sha256": "3c4f0582b44c6f1ad46cf3849a6e9221e73723bac06d88968dd99dbd84765a03",
+      "pixel_sha256": "3bbeaa3ff0070feb7f2aa49378cca7535ba880ced1e24a67a3abafdb3d01e7b9",
+      "reason": "Pale rather than lavender skin, long top swept hair instead of approved updo, narrow angular face, incorrect cape/bodice/boots, elongated body. No floor decoration; clean silhouette is not art approval."
+    },
+    {
+      "run": 51039931511,
+      "case": "approved_elf_profile",
+      "kind": "matte",
+      "sha256": "c17f214f28ffded42a9e599c8fad01e0a2df13f0e43e52dc4b90a03128e81102",
+      "pixel_sha256": "a91d29cdfbd313ea6d5fbb2ca58dac5a457020c83891fe446969eb3a6aed735d",
+      "reason": "Pale rather than lavender skin, long top swept hair instead of approved updo, narrow angular face, incorrect cape/bodice/boots, elongated body. No floor decoration; clean silhouette is not art approval."
+    },
+    {
+      "run": 51039931511,
+      "case": "original_guard_profile",
+      "kind": "raw",
+      "sha256": "29f2d6f8cc8002d6b7becae1dbfb461f3b5b871d8806123654fe2e880a0e3ef2",
+      "pixel_sha256": "792d5f42f0885bad44b6846c36c479c08cc48a389ab3b8c2811ba4da37bfcc00",
+      "reason": "Incorrect masculine character identity, gray rather than navy quilted costume, unsheathed dagger, overly angular face, no target costume detail. Technical pass is not art approval."
+    },
+    {
+      "run": 51039931511,
+      "case": "original_guard_profile",
+      "kind": "layout",
+      "sha256": "a75c20fbcc22cb5193d8fbc98e1712fb0760e441cd45e2ee433221dea824a8a7",
+      "pixel_sha256": "ce111b06263ca8f362a9535c977ad21a4ce76958c27713eb81075af6edfb76b0",
+      "reason": "Incorrect masculine character identity, gray rather than navy quilted costume, unsheathed dagger, overly angular face, no target costume detail. Technical pass is not art approval."
+    },
+    {
+      "run": 51039931511,
+      "case": "original_guard_profile",
+      "kind": "matte.before_gaps",
+      "sha256": "ceb77605dfcfc75863377121ccfc466d27603935e5c6ea4312613553d2a322e8",
+      "pixel_sha256": "0ea8b1381d12d4b14c38c4a10240dc3d787a4ebe14d0b25d255b1261b0a00e92",
+      "reason": "Incorrect masculine character identity, gray rather than navy quilted costume, unsheathed dagger, overly angular face, no target costume detail. Technical pass is not art approval."
+    },
+    {
+      "run": 51039931511,
+      "case": "original_guard_profile",
+      "kind": "matte",
+      "sha256": "ee018c744c6b8ec4f26140a393c05cb0cdfa57097e3d9f3bfa056e52707c0bd6",
+      "pixel_sha256": "dfc8b3158ea8357d8134d0d2270d571cbdd2baefdf8739688254959213474a7b",
+      "reason": "Incorrect masculine character identity, gray rather than navy quilted costume, unsheathed dagger, overly angular face, no target costume detail. Technical pass is not art approval."
     }
   ]
 }

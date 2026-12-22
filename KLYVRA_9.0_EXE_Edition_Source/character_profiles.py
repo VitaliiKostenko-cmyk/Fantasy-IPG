@@ -85,6 +85,13 @@ def profile_prompt(profile_id,view,pose):
     p=profile_record(profile_id)
     return ", ".join(visible_identity(profile_id,view)+p["wardrobe"]+p["body"]+p["style"])
 
+def preferred_draft(profile_id,view,has_reference):
+    """The guard's composition draft produced a visibly wrong identity in
+    run 51039931511. Use an experimental text-only route for that profile,
+    keeping reference-conditioned generation and other profiles unchanged."""
+    profile_record(profile_id)
+    return not has_reference and profile_id!="guard" and view in ("front","threequarter")
+
 def roster_status(store):
     """Local reference presence never implies image quality or ML permission."""
     rows=[]
@@ -129,7 +136,7 @@ class ProfileReferences:
                 "permission":"local_visual_reference_only","approved_for_training":False}
         atomic_json(self._manifest(profile_id),record)
         return record
-    def get(self,profile_id):
+    def get_record(self,profile_id):
         p=self._manifest(profile_id)
         if not p.exists():return None
         r=json.loads(p.read_text(encoding="utf-8"))
@@ -141,4 +148,7 @@ class ProfileReferences:
         dest=(self.root/expected).resolve()
         if dest.parent!=self.root or not dest.is_file() or digest(dest)!=r.get("sha256"):
             raise ValueError("Референс профілю відсутній або змінений.")
-        return dest,r["sha256"]
+        return dest,r
+    def get(self,profile_id):
+        found=self.get_record(profile_id)
+        return (found[0],found[1]["sha256"]) if found else None

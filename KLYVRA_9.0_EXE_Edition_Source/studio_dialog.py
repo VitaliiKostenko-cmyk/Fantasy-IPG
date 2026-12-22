@@ -21,6 +21,9 @@ def parse(text,has_reference=False):
       (r'(?:виправ|доопрацюй) область\s+([a-f0-9]{6,32})\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s*:\s*(.+)', 'region_refine'),
       (r'згенеруй\s+ракурс\s+([^\s:]+)\s+поза\s+([^\s:]+)(?:\s+(openpose|ескіз))?\s*:\s*(.+)', 'directed_sprite'),
       (r'(?:профілі персонажів|профілі)', 'character_profiles'),
+      (r'стан профілів', 'roster_progress'),
+      (r'стан профілю\s+([a-z0-9_-]+)', 'profile_progress'),
+      (r'додай референс профілю\s+([a-z0-9_-]+)\s+до lora\s*:\s*(.+)', 'lora_stage_profile'),
       (r'збережи референс профілю\s+([a-z0-9_-]+)', 'profile_reference'),
       (r'згенеруй профіль\s+([a-z0-9_-]+)\s+ракурс\s+([^\s:]+)\s+поза\s+([^\s:]+)', 'profile_sprite'),
       (r'експортуй шар одягу\s+([a-f0-9]{6,32})', 'wardrobe_export'),
@@ -41,6 +44,8 @@ def parse(text,has_reference=False):
         m=re.fullmatch(pattern,norm,re.I|re.S)
         if m:
             args=tuple(x or '' for x in m.groups())
+            if action in ('profile_reference','profile_progress','lora_stage_profile'):
+                return action,(args[0].lower(),*args[1:])
             if action=='profile_sprite':
                 profile,view,pose=args
                 return action,(profile.lower(),VIEW_UA.get(view.lower(),view.lower()),POSE_UA.get(pose.lower(),pose.lower()))
@@ -74,6 +79,8 @@ HELP="""Керування повідомленнями:
   OpenPose завантажує окрему модель SDXL; інші ракурси задаються текстом.
   «Згенеруй ракурс три-чверті поза стоячи ескіз: опис» — підказка композиції через SDXL img2img без додаткової моделі.
   З одним прикріпленим власним референсом ця команда застосовує IP-Adapter, а не img2img.
+• Стан профілів / Стан профілю klyvra_dark_elf — перевірені ракурси і пози.
+• Додай референс профілю klyvra_dark_elf до LoRA: точний опис зображення — локальна черга; права затверджуються окремо.
 • Профілі персонажів — дев’ять оригінальних профілів TENKO та стан локальних референсів.
 • Збережи референс профілю klyvra_dark_elf — прикріпіть один свій затверджений спрайт у костюмі; збереження лише локальне.
 • Згенеруй профіль klyvra_dark_elf ракурс три-чверті поза стоячи — фіксований опис одягу й ідентичності (будь-який ID зі списку профілів). Для більшої схожості спочатку додайте референс.

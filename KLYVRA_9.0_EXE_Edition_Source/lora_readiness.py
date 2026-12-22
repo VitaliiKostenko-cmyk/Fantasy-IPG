@@ -18,6 +18,19 @@ def sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def validate_profile_source(source, family, imported_sha, original_sha):
+    from character_profiles import profile_record,profile_sha256,STYLE_LOCK
+    if not isinstance(source,dict):raise ValueError("Missing profile reference provenance")
+    key=source.get("profile_id")
+    p=profile_record(key)
+    if (p["source_family"]!=family or source.get("profile_sha256")!=profile_sha256(key)
+        or source.get("style_lock")!=STYLE_LOCK or source.get("source_sha256")!=original_sha
+        or source.get("reference_sha256")!=imported_sha or source.get("rights_inherited") is not False):
+        raise ValueError("Profile reference provenance mismatch")
+    for value in (original_sha,imported_sha):
+        if not isinstance(value,str) or len(value)!=64 or any(c not in "0123456789abcdef" for c in value):
+            raise ValueError("Invalid profile reference hash")
+
 def readiness(records, root):
     root=Path(root).resolve()
     if not isinstance(records,list):
@@ -81,6 +94,10 @@ def readiness(records, root):
                     raise ValueError("Original pixels changed during margin preparation")
                 reject_known_bad_sample(preprocess["source_sha256"],preprocess["original_pixel_sha256"])
                 sample["provenance"]["source_preprocess"]=preprocess
+            profile_ref=record.get("profile_reference")
+            if profile_ref is not None:
+                validate_profile_source(profile_ref,family,record.get("import_sha256"),record.get("original_source_sha256"))
+                sample["provenance"]["profile_reference"]=profile_ref
             generated=record.get("generated_candidate")
             if generated is not None:
                 if not isinstance(generated,dict) or generated.get("raw_sha256")!=record.get("original_source_sha256") or generated.get("candidate_sha256")!=record.get("import_sha256"):
