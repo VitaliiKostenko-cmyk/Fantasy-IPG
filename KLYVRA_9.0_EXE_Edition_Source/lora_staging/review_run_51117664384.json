@@ -1,0 +1,448 @@
+{
+  "run": 51117664384,
+  "expected": 9,
+  "artifact_sha256": {
+    "a": "b4be5910af94602c9dcb4eac285d10a4afebc14f1737cff4afd2339393079476",
+    "b": "ce61a31cf9bf92acd500923ff49632b0bdbfa87961fb609523ceda1a9a66886f"
+  },
+  "rendered": 4,
+  "errors": 0,
+  "technical_pass": 3,
+  "art_approved": 0,
+  "reviewed": [
+    {
+      "batch": "a",
+      "profile_id": "klyvra_dark_elf",
+      "case": "klyvra_dark_elf_costume_v9",
+      "seed": 137,
+      "seconds": 593.097,
+      "timing": {
+        "pipeline_reused": false,
+        "mode_weights_reused": false,
+        "load_seconds": 48.741,
+        "identity_embeddings_reused": null,
+        "identity_embedding_seconds": null,
+        "text_embeddings_reused": null,
+        "text_embedding_seconds": null,
+        "inference_seconds": 543.272,
+        "post_last_callback_seconds": 16.75
+      },
+      "old_quality_gate": {
+        "status": "needs_review",
+        "reasons": [],
+        "large_components": 1,
+        "foreground_fraction": 0.2214,
+        "approved_for_training": false,
+        "approved_for_game": false
+      },
+      "art_approved": false,
+      "reason": "Complete figure, but semi-realistic painterly shading rather than clean cel shading; warm skin instead of lavender, no pointed ears/updo, incorrect brown armor, unrequested sword and prominent pale gap in cape. Not approved.",
+      "images": [
+        {
+          "run": 51117664384,
+          "case": "klyvra_dark_elf_costume_v9",
+          "kind": "raw",
+          "sha256": "305205ca1af674cfba7118d41623474305dcd74fc5f5ddb1606e4fa792541866",
+          "pixel_sha256": "9c0ff9b032dc690c275bece38cf55cd06338dbf7b18adc1367b1aff8ec5e9d4c",
+          "reason": "Complete figure, but semi-realistic painterly shading rather than clean cel shading; warm skin instead of lavender, no pointed ears/updo, incorrect brown armor, unrequested sword and prominent pale gap in cape. Not approved."
+        },
+        {
+          "run": 51117664384,
+          "case": "klyvra_dark_elf_costume_v9",
+          "kind": "matte",
+          "sha256": "cd3e414f7033a3404b8e1b8613eed4c717e8acdad998f7ccb195fab71ca69da8",
+          "pixel_sha256": "996e5cfc11a06dcaa098ec69709d4db8626cbbbcb8ff0681f02ab9f7f46e5aca",
+          "reason": "Complete figure, but semi-realistic painterly shading rather than clean cel shading; warm skin instead of lavender, no pointed ears/updo, incorrect brown armor, unrequested sword and prominent pale gap in cape. Not approved."
+        },
+        {
+          "run": 51117664384,
+          "case": "klyvra_dark_elf_costume_v9",
+          "kind": "layout",
+          "sha256": "1c6779da764a7bf8c105061a59134e9910fa64d30c5eee4bfd443df2c2943ee8",
+          "pixel_sha256": "d6daa7cfba53a6e008e3eacd92c3962208603993a5f56417240928e3c1a34537",
+          "reason": "Complete figure, but semi-realistic painterly shading rather than clean cel shading; warm skin instead of lavender, no pointed ears/updo, incorrect brown armor, unrequested sword and prominent pale gap in cape. Not approved."
+        }
+      ],
+      "new_guide_advice": {
+        "method": "original_guide_geometry_palette_v1",
+        "advisory_only": true,
+        "anatomy_verified": false,
+        "identity_verified": false,
+        "style_verified": false,
+        "available": true,
+        "guide_revision": "original_clothed_fantasy_layout_v10",
+        "profile_id": "klyvra_dark_elf",
+        "view": "front",
+        "pose": "neutral",
+        "guide_aspect": 0.4271,
+        "candidate_aspect": 0.4315,
+        "aspect_ratio_relative": 1.0104,
+        "guide_band_widths": [
+          0.2812,
+          0.7578,
+          0.9141,
+          0.7578,
+          0.6562
+        ],
+        "candidate_band_widths": [
+          0.2891,
+          0.7812,
+          0.9609,
+          0.75,
+          0.5859
+        ],
+        "band_width_absolute_deltas": [
+          0.0079,
+          0.0234,
+          0.0468,
+          0.0078,
+          0.0703
+        ],
+        "broad_palette_support": {
+          "upper": 0.9702,
+          "middle": 0.9757,
+          "lower": 0.9858
+        },
+        "material_cues": {
+          "upper_center_warm_peach_fraction": 0.1277
+        },
+        "findings": [],
+        "note": "Five silhouette bands and three palette bands; check face, limbs, clothes and angles visually."
+      },
+      "new_profile_floor_qc": {
+        "passed": true,
+        "issues": []
+      }
+    },
+    {
+      "batch": "a",
+      "profile_id": "guard",
+      "case": "guard_costume_v9",
+      "seed": 137,
+      "seconds": 540.203,
+      "timing": {
+        "pipeline_reused": true,
+        "mode_weights_reused": false,
+        "load_seconds": 0.0,
+        "identity_embeddings_reused": null,
+        "identity_embedding_seconds": null,
+        "text_embeddings_reused": null,
+        "text_embedding_seconds": null,
+        "inference_seconds": 540.124,
+        "post_last_callback_seconds": 16.648
+      },
+      "old_quality_gate": {
+        "status": "rejected",
+        "reasons": [
+          "possible_upper_matte_loss"
+        ],
+        "large_components": 1,
+        "foreground_fraction": 0.2623,
+        "approved_for_training": false,
+        "approved_for_game": false
+      },
+      "art_approved": false,
+      "reason": "Flat mechanical symmetry, brown hair instead of indigo, narrow eyes, large shoulder pads, malformed fingers, backdrop white panel and cast shadow; matte rejected possible upper loss. Not approved.",
+      "images": [
+        {
+          "run": 51117664384,
+          "case": "guard_costume_v9",
+          "kind": "raw",
+          "sha256": "0709c2c81fd8df450ecfbba13c4570c8fc69da0bb281c12fd0a299ba41cf62fc",
+          "pixel_sha256": "ddfa3c5ffde7457725b4a3d6f7d9f9bea752983bd9ce2a06dc1c1e909a5aa675",
+          "reason": "Flat mechanical symmetry, brown hair instead of indigo, narrow eyes, large shoulder pads, malformed fingers, backdrop white panel and cast shadow; matte rejected possible upper loss. Not approved."
+        },
+        {
+          "run": 51117664384,
+          "case": "guard_costume_v9",
+          "kind": "matte",
+          "sha256": "1981adf93a2ed3a4b57a3201ce9ef6786ef6ea71e20729b42bbe54dd3862001d",
+          "pixel_sha256": "b8da812216b05331923c8ad09fc7221ae1fdb4ab84f4d61a8124dfcf8568b27a",
+          "reason": "Flat mechanical symmetry, brown hair instead of indigo, narrow eyes, large shoulder pads, malformed fingers, backdrop white panel and cast shadow; matte rejected possible upper loss. Not approved."
+        }
+      ],
+      "new_guide_advice": {
+        "method": "original_guide_geometry_palette_v1",
+        "advisory_only": true,
+        "anatomy_verified": false,
+        "identity_verified": false,
+        "style_verified": false,
+        "available": true,
+        "guide_revision": "original_clothed_fantasy_layout_v10",
+        "profile_id": "guard",
+        "view": "front",
+        "pose": "neutral",
+        "guide_aspect": 0.4453,
+        "candidate_aspect": 0.5332,
+        "aspect_ratio_relative": 1.1973,
+        "guide_band_widths": [
+          0.3281,
+          0.8281,
+          0.9258,
+          0.6328,
+          0.5859
+        ],
+        "candidate_band_widths": [
+          0.2773,
+          0.6953,
+          0.7852,
+          0.5703,
+          0.5
+        ],
+        "band_width_absolute_deltas": [
+          0.0508,
+          0.1328,
+          0.1406,
+          0.0625,
+          0.0859
+        ],
+        "broad_palette_support": {
+          "upper": 0.965,
+          "middle": 0.8683,
+          "lower": 0.6064
+        },
+        "material_cues": {},
+        "findings": [],
+        "note": "Five silhouette bands and three palette bands; check face, limbs, clothes and angles visually."
+      },
+      "new_profile_floor_qc": {
+        "passed": true,
+        "issues": []
+      }
+    },
+    {
+      "batch": "b",
+      "profile_id": "elf_blonde",
+      "case": "elf_blonde_costume_v9",
+      "seed": 301,
+      "seconds": 596.541,
+      "timing": {
+        "pipeline_reused": false,
+        "mode_weights_reused": false,
+        "load_seconds": 50.191,
+        "identity_embeddings_reused": null,
+        "identity_embedding_seconds": null,
+        "text_embeddings_reused": null,
+        "text_embedding_seconds": null,
+        "inference_seconds": 545.24,
+        "post_last_callback_seconds": 16.66
+      },
+      "old_quality_gate": {
+        "status": "needs_review",
+        "reasons": [],
+        "large_components": 1,
+        "foreground_fraction": 0.1892,
+        "approved_for_training": false,
+        "approved_for_game": false
+      },
+      "art_approved": false,
+      "reason": "Orange hair instead of honey blonde, unwanted glasses, swollen shoulders, deformed hands and turned-up boots, flat color blocks rather than defined shadow planes. Not approved.",
+      "images": [
+        {
+          "run": 51117664384,
+          "case": "elf_blonde_costume_v9",
+          "kind": "raw",
+          "sha256": "71d436e98904e0b344d2c06567fa762d6fe5a55591a3698d321bbbbd735ad286",
+          "pixel_sha256": "5ae9310181885764628ad7a631057905a953221abe65785cfc8c05cb3f52a827",
+          "reason": "Orange hair instead of honey blonde, unwanted glasses, swollen shoulders, deformed hands and turned-up boots, flat color blocks rather than defined shadow planes. Not approved."
+        },
+        {
+          "run": 51117664384,
+          "case": "elf_blonde_costume_v9",
+          "kind": "matte",
+          "sha256": "84e31961b54f96290b4d35367e27c66cdd311183d03bdc63562ade6da4564a43",
+          "pixel_sha256": "b805962880293495768f943a5771d12c8ac8c136453a25cbffafdf25cd040f81",
+          "reason": "Orange hair instead of honey blonde, unwanted glasses, swollen shoulders, deformed hands and turned-up boots, flat color blocks rather than defined shadow planes. Not approved."
+        },
+        {
+          "run": 51117664384,
+          "case": "elf_blonde_costume_v9",
+          "kind": "layout",
+          "sha256": "c20038c6feeb225dd83a365161ea65faa6de1bcaabd92b4817c5a8c7f5ae65e0",
+          "pixel_sha256": "1c7b3eeb7833fd68ea77bb211175c93d74ef3eea4d12ad438a1932c84e5fb768",
+          "reason": "Orange hair instead of honey blonde, unwanted glasses, swollen shoulders, deformed hands and turned-up boots, flat color blocks rather than defined shadow planes. Not approved."
+        }
+      ],
+      "new_guide_advice": {
+        "method": "original_guide_geometry_palette_v1",
+        "advisory_only": true,
+        "anatomy_verified": false,
+        "identity_verified": false,
+        "style_verified": false,
+        "available": true,
+        "guide_revision": "original_clothed_fantasy_layout_v10",
+        "profile_id": "elf_blonde",
+        "view": "front",
+        "pose": "neutral",
+        "guide_aspect": 0.4453,
+        "candidate_aspect": 0.4666,
+        "aspect_ratio_relative": 1.0478,
+        "guide_band_widths": [
+          0.3516,
+          0.8047,
+          0.9258,
+          0.6328,
+          0.5859
+        ],
+        "candidate_band_widths": [
+          0.3125,
+          0.7188,
+          0.875,
+          0.5938,
+          0.5078
+        ],
+        "band_width_absolute_deltas": [
+          0.0391,
+          0.0859,
+          0.0508,
+          0.039,
+          0.0781
+        ],
+        "broad_palette_support": {
+          "upper": 0.9356,
+          "middle": 0.9888,
+          "lower": 0.9877
+        },
+        "material_cues": {},
+        "findings": [],
+        "note": "Five silhouette bands and three palette bands; check face, limbs, clothes and angles visually."
+      },
+      "new_profile_floor_qc": {
+        "passed": true,
+        "issues": []
+      }
+    },
+    {
+      "batch": "b",
+      "profile_id": "witch",
+      "case": "witch_costume_v9",
+      "seed": 311,
+      "seconds": 547.212,
+      "timing": {
+        "pipeline_reused": true,
+        "mode_weights_reused": false,
+        "load_seconds": 0.0,
+        "identity_embeddings_reused": null,
+        "identity_embedding_seconds": null,
+        "text_embeddings_reused": null,
+        "text_embedding_seconds": null,
+        "inference_seconds": 547.134,
+        "post_last_callback_seconds": 17.028
+      },
+      "old_quality_gate": {
+        "status": "needs_review",
+        "reasons": [],
+        "large_components": 1,
+        "foreground_fraction": 0.2211,
+        "approved_for_training": false,
+        "approved_for_game": false
+      },
+      "art_approved": false,
+      "reason": "Purple instead of lavender hair, chalk-white skin, rigid hands and bare feet instead of boots, pale panel between legs, overly flat coloring. Not approved.",
+      "images": [
+        {
+          "run": 51117664384,
+          "case": "witch_costume_v9",
+          "kind": "raw",
+          "sha256": "5cb1558d96dbe5d4b5b9426cbf71a6345079bcbd8ba65fe1f771934d79aae19c",
+          "pixel_sha256": "6549716d183f5ba7a6afe22dba24466e1f9fafbb8a7b85f8dc3ea63a9f59ded1",
+          "reason": "Purple instead of lavender hair, chalk-white skin, rigid hands and bare feet instead of boots, pale panel between legs, overly flat coloring. Not approved."
+        },
+        {
+          "run": 51117664384,
+          "case": "witch_costume_v9",
+          "kind": "matte",
+          "sha256": "c9a7dc87ce9ad3b4814f21e9fb8712c66e70614d000593c4550703f02fc9ee7e",
+          "pixel_sha256": "f1afd0540380ce83b34aeb2354f8b4f729c618089f4e5c6b0851c7e62210397c",
+          "reason": "Purple instead of lavender hair, chalk-white skin, rigid hands and bare feet instead of boots, pale panel between legs, overly flat coloring. Not approved."
+        },
+        {
+          "run": 51117664384,
+          "case": "witch_costume_v9",
+          "kind": "layout",
+          "sha256": "e674112243e237a74cf4fb0832192bcb88fc8f4e794f7cdff0b491359997d37a",
+          "pixel_sha256": "427636543c97397f87d0d528b0873bd877925372c0ab39517adb2a8208ff218b",
+          "reason": "Purple instead of lavender hair, chalk-white skin, rigid hands and bare feet instead of boots, pale panel between legs, overly flat coloring. Not approved."
+        }
+      ],
+      "new_guide_advice": {
+        "method": "original_guide_geometry_palette_v1",
+        "advisory_only": true,
+        "anatomy_verified": false,
+        "identity_verified": false,
+        "style_verified": false,
+        "available": true,
+        "guide_revision": "original_clothed_fantasy_layout_v10",
+        "profile_id": "witch",
+        "view": "front",
+        "pose": "neutral",
+        "guide_aspect": 0.4453,
+        "candidate_aspect": 0.4072,
+        "aspect_ratio_relative": 0.9144,
+        "guide_band_widths": [
+          0.3516,
+          0.8047,
+          0.9258,
+          0.6484,
+          0.5859
+        ],
+        "candidate_band_widths": [
+          0.3438,
+          0.7812,
+          0.8828,
+          0.6016,
+          0.4688
+        ],
+        "band_width_absolute_deltas": [
+          0.0078,
+          0.0235,
+          0.043,
+          0.0468,
+          0.1171
+        ],
+        "broad_palette_support": {
+          "upper": 0.7735,
+          "middle": 0.8896,
+          "lower": 0.7596
+        },
+        "material_cues": {},
+        "findings": [],
+        "note": "Five silhouette bands and three palette bands; check face, limbs, clothes and angles visually."
+      },
+      "new_profile_floor_qc": {
+        "passed": true,
+        "issues": []
+      }
+    }
+  ],
+  "unreviewed": [
+    {
+      "profile_id": "bartender",
+      "reason": "no_completed_image_in_artifacts"
+    },
+    {
+      "profile_id": "catfolk",
+      "reason": "no_completed_image_in_artifacts"
+    },
+    {
+      "profile_id": "forest_elf",
+      "reason": "no_completed_image_in_artifacts"
+    },
+    {
+      "profile_id": "noblewoman",
+      "reason": "no_completed_image_in_artifacts"
+    },
+    {
+      "profile_id": "rabbitfolk",
+      "reason": "no_completed_image_in_artifacts"
+    }
+  ],
+  "missing_profiles": [
+    "bartender",
+    "catfolk",
+    "forest_elf",
+    "noblewoman",
+    "rabbitfolk"
+  ],
+  "complete": false
+}

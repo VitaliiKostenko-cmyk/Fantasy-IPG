@@ -320,3 +320,6 @@ new profile floor-line gate now detects without pixel removal. Witch and
 noblewoman had coarse anatomy/costume deviations; the latter gained a sword
 not requested by the canonical design. Exact output variants enter the
 rejected-training ledger. Other batches are recorded only on retrieval.
+
+### Iteration 10.21
+Review runs 51113994077 (eight images) and 51117664384 (four images) as draft candidates; subjective identity, anatomy, rendering and outfit defects are recorded in the rejected-sample ledger. Nine independent CPU tasks replace sequential three-character batches; retry only failed tasks. Human-faced rabbit-eared and cat-eared original adult characters retain their distinct costume design. Revised guide silhouettes and facial cues are composition hints, not validated anatomy. Original profile hashes and local approval provenance are unchanged. No candidate is automatically approved for LoRA.

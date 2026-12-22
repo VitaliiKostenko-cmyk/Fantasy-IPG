@@ -43,7 +43,11 @@ class Roster1016(unittest.TestCase):
                     text=args[field]
                     self.assertIn("cel shading",text)
                     self.assertIn("boots",text)
-                    self.assertIn(profile_record(key)["identity"][0],text)
+                    if key in ("rabbitfolk","catfolk"):
+                        self.assertIn("rabbit ears" if key=="rabbitfolk" else "cat ears",text)
+                        self.assertIn("adult human",text)
+                    else:
+                        self.assertIn(profile_record(key)["identity"][0],text)
                     self.assertLessEqual(len(text.split()),75)
                     if view=="back":self.assertNotIn(" eyes",text)
                 self.assertIn("floor ornament",args["negative_prompt"])

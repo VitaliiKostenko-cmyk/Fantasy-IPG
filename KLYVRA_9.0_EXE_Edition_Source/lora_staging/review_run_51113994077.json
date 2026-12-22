@@ -3,11 +3,12 @@
   "expected": 9,
   "artifact_sha256": {
     "a": "cda6a7a1dfb43c059c73a7e4dd610093ae06da018fb281d114a06a6ccd0e9705",
-    "b": "bbb9c769566a8b4b2a86a0a18ce02f99894d2790f5c1dd19e79834f66df1f49d"
+    "b": "bbb9c769566a8b4b2a86a0a18ce02f99894d2790f5c1dd19e79834f66df1f49d",
+    "c": "8a3776104ab80b88af162df89af12a7d6bdb262c39ea724236e3b7e1b9b9b746"
   },
-  "rendered": 6,
+  "rendered": 8,
   "errors": 0,
-  "technical_pass": 5,
+  "technical_pass": 6,
   "art_approved": 0,
   "reviewed": [
     {
@@ -70,7 +71,7 @@
         "identity_verified": false,
         "style_verified": false,
         "available": true,
-        "guide_revision": "original_clothed_fantasy_layout_v9",
+        "guide_revision": "original_clothed_fantasy_layout_v10",
         "profile_id": "klyvra_dark_elf",
         "view": "front",
         "pose": "neutral",
@@ -79,7 +80,7 @@
         "aspect_ratio_relative": 0.9907,
         "guide_band_widths": [
           0.2812,
-          0.7734,
+          0.7578,
           0.9141,
           0.7578,
           0.6562
@@ -93,7 +94,7 @@
         ],
         "band_width_absolute_deltas": [
           0.0312,
-          0.0156,
+          0.0,
           0.0429,
           0.0,
           0.0664
@@ -140,7 +141,7 @@
         "approved_for_game": false
       },
       "art_approved": false,
-      "reason": "Full silhouette with tiny isolated ground remnants, navy armor recognizable but head/hair wrong, no bun, shoulders mechanically broad, gloves/hand edges irregular, flat facial expression and uniform costume planes instead of cel-shaded detail. Not approved.",
+      "reason": "Full silhouette with tiny isolated ground remnants, navy armor recognizable but head/hair wrong, incorrect indigo hair color and shape, shoulders mechanically broad, gloves/hand edges irregular, flat facial expression and uniform costume planes instead of cel-shaded detail. Not approved.",
       "images": [
         {
           "run": 51113994077,
@@ -148,7 +149,7 @@
           "kind": "raw",
           "sha256": "66ee77cef9e4eda911e7c317e49e008b34b65b26ae70030ce5be0f1d481cf385",
           "pixel_sha256": "ab98277a9644cf3dd74173b7807d6e519db582943a8c7bdb5b026a97da4caa63",
-          "reason": "Full silhouette with tiny isolated ground remnants, navy armor recognizable but head/hair wrong, no bun, shoulders mechanically broad, gloves/hand edges irregular, flat facial expression and uniform costume planes instead of cel-shaded detail. Not approved."
+          "reason": "Full silhouette with tiny isolated ground remnants, navy armor recognizable but head/hair wrong, incorrect indigo hair color and shape, shoulders mechanically broad, gloves/hand edges irregular, flat facial expression and uniform costume planes instead of cel-shaded detail. Not approved."
         },
         {
           "run": 51113994077,
@@ -156,7 +157,7 @@
           "kind": "matte",
           "sha256": "dcc5abf551732c09799dc358481f37b2d1d8310dda66f8ed84f75ec985a02c8e",
           "pixel_sha256": "a7412babe7b3e05f91b82cc45c2d8698e8f03e7cc8fde1bc3156feff52352ad1",
-          "reason": "Full silhouette with tiny isolated ground remnants, navy armor recognizable but head/hair wrong, no bun, shoulders mechanically broad, gloves/hand edges irregular, flat facial expression and uniform costume planes instead of cel-shaded detail. Not approved."
+          "reason": "Full silhouette with tiny isolated ground remnants, navy armor recognizable but head/hair wrong, incorrect indigo hair color and shape, shoulders mechanically broad, gloves/hand edges irregular, flat facial expression and uniform costume planes instead of cel-shaded detail. Not approved."
         },
         {
           "run": 51113994077,
@@ -164,7 +165,7 @@
           "kind": "layout",
           "sha256": "49658d001dbc3be670ea895f230fbe967c7b05ced49ddfc3a7a1e1a0d74fb61d",
           "pixel_sha256": "9da02400f59d68e87be16da2f3b0dd350685e7fef34513962443a1b1b16bd0c1",
-          "reason": "Full silhouette with tiny isolated ground remnants, navy armor recognizable but head/hair wrong, no bun, shoulders mechanically broad, gloves/hand edges irregular, flat facial expression and uniform costume planes instead of cel-shaded detail. Not approved."
+          "reason": "Full silhouette with tiny isolated ground remnants, navy armor recognizable but head/hair wrong, incorrect indigo hair color and shape, shoulders mechanically broad, gloves/hand edges irregular, flat facial expression and uniform costume planes instead of cel-shaded detail. Not approved."
         }
       ],
       "new_guide_advice": {
@@ -174,7 +175,7 @@
         "identity_verified": false,
         "style_verified": false,
         "available": true,
-        "guide_revision": "original_clothed_fantasy_layout_v9",
+        "guide_revision": "original_clothed_fantasy_layout_v10",
         "profile_id": "guard",
         "view": "front",
         "pose": "neutral",
@@ -276,7 +277,7 @@
         "identity_verified": false,
         "style_verified": false,
         "available": true,
-        "guide_revision": "original_clothed_fantasy_layout_v9",
+        "guide_revision": "original_clothed_fantasy_layout_v10",
         "profile_id": "forest_elf",
         "view": "front",
         "pose": "neutral",
@@ -285,7 +286,7 @@
         "aspect_ratio_relative": 0.9405,
         "guide_band_widths": [
           0.3516,
-          0.8203,
+          0.8047,
           0.9258,
           0.6328,
           0.5859
@@ -299,7 +300,7 @@
         ],
         "band_width_absolute_deltas": [
           0.0508,
-          0.0391,
+          0.0547,
           0.0273,
           0.0391,
           0.0469
@@ -372,7 +373,7 @@
         "identity_verified": false,
         "style_verified": false,
         "available": true,
-        "guide_revision": "original_clothed_fantasy_layout_v9",
+        "guide_revision": "original_clothed_fantasy_layout_v10",
         "profile_id": "elf_blonde",
         "view": "front",
         "pose": "neutral",
@@ -381,7 +382,7 @@
         "aspect_ratio_relative": 1.2417,
         "guide_band_widths": [
           0.3516,
-          0.8203,
+          0.8047,
           0.9258,
           0.6328,
           0.5859
@@ -395,7 +396,7 @@
         ],
         "band_width_absolute_deltas": [
           0.086,
-          0.1953,
+          0.1797,
           0.1836,
           0.1328,
           0.1562
@@ -494,7 +495,7 @@
         "identity_verified": false,
         "style_verified": false,
         "available": true,
-        "guide_revision": "original_clothed_fantasy_layout_v9",
+        "guide_revision": "original_clothed_fantasy_layout_v10",
         "profile_id": "witch",
         "view": "front",
         "pose": "neutral",
@@ -503,7 +504,7 @@
         "aspect_ratio_relative": 0.9459,
         "guide_band_widths": [
           0.3516,
-          0.8203,
+          0.8047,
           0.9258,
           0.6484,
           0.5859
@@ -517,7 +518,7 @@
         ],
         "band_width_absolute_deltas": [
           0.0078,
-          0.0312,
+          0.0156,
           0.0195,
           0.0078,
           0.0703
@@ -596,7 +597,7 @@
         "identity_verified": false,
         "style_verified": false,
         "available": true,
-        "guide_revision": "original_clothed_fantasy_layout_v9",
+        "guide_revision": "original_clothed_fantasy_layout_v10",
         "profile_id": "noblewoman",
         "view": "front",
         "pose": "neutral",
@@ -605,7 +606,7 @@
         "aspect_ratio_relative": 1.0812,
         "guide_band_widths": [
           0.293,
-          0.7812,
+          0.7734,
           0.9219,
           0.6719,
           0.5859
@@ -619,7 +620,7 @@
         ],
         "band_width_absolute_deltas": [
           0.0,
-          0.0156,
+          0.0078,
           0.0234,
           0.1172,
           0.1953
@@ -637,8 +638,216 @@
         "passed": true,
         "issues": []
       }
+    },
+    {
+      "batch": "c",
+      "profile_id": "bartender",
+      "case": "bartender_costume_v8",
+      "seed": 331,
+      "seconds": 589.378,
+      "timing": {
+        "pipeline_reused": false,
+        "mode_weights_reused": false,
+        "load_seconds": 47.875,
+        "identity_embeddings_reused": null,
+        "identity_embedding_seconds": null,
+        "text_embeddings_reused": null,
+        "text_embedding_seconds": null,
+        "inference_seconds": 540.42,
+        "post_last_callback_seconds": 16.587
+      },
+      "old_quality_gate": {
+        "status": "needs_review",
+        "reasons": [],
+        "large_components": 1,
+        "foreground_fraction": 0.2126,
+        "approved_for_training": false,
+        "approved_for_game": false
+      },
+      "art_approved": false,
+      "reason": "Complete isolated figure, but oversized shoulder puffs, burgundy sleeves instead of cream blouse, rigid stance, deformed hands, simplified face and flat shadows. Not approved.",
+      "images": [
+        {
+          "run": 51113994077,
+          "case": "bartender_costume_v8",
+          "kind": "raw",
+          "sha256": "a7d439641a7ff049767423ab4f023547620d89dd5f081f45ad5725e34ba74ac6",
+          "pixel_sha256": "6fcd70938b02a7d361c16eb9319155836d48ac979b97c51e2ea6994fc10fd6b4",
+          "reason": "Complete isolated figure, but oversized shoulder puffs, burgundy sleeves instead of cream blouse, rigid stance, deformed hands, simplified face and flat shadows. Not approved."
+        },
+        {
+          "run": 51113994077,
+          "case": "bartender_costume_v8",
+          "kind": "matte",
+          "sha256": "e4fad4801f9c345a530ecfc0cc462d30614de61ad2620bb24c4be31c13f73087",
+          "pixel_sha256": "e2646bbebea337af923d9ee768df4f5ede0799e6dc4512ae0cab2b31bbe1d63e",
+          "reason": "Complete isolated figure, but oversized shoulder puffs, burgundy sleeves instead of cream blouse, rigid stance, deformed hands, simplified face and flat shadows. Not approved."
+        },
+        {
+          "run": 51113994077,
+          "case": "bartender_costume_v8",
+          "kind": "layout",
+          "sha256": "392ddef478a636aba5a5908a78e7d8cccb001123c975716c09dbfdd1f0ed85b5",
+          "pixel_sha256": "a63d02781bd4ab2affb66a36abbc3be3738f21a01bf827cbc0e4c2387d6b831c",
+          "reason": "Complete isolated figure, but oversized shoulder puffs, burgundy sleeves instead of cream blouse, rigid stance, deformed hands, simplified face and flat shadows. Not approved."
+        }
+      ],
+      "new_guide_advice": {
+        "method": "original_guide_geometry_palette_v1",
+        "advisory_only": true,
+        "anatomy_verified": false,
+        "identity_verified": false,
+        "style_verified": false,
+        "available": true,
+        "guide_revision": "original_clothed_fantasy_layout_v10",
+        "profile_id": "bartender",
+        "view": "front",
+        "pose": "neutral",
+        "guide_aspect": 0.4453,
+        "candidate_aspect": 0.4533,
+        "aspect_ratio_relative": 1.018,
+        "guide_band_widths": [
+          0.3516,
+          0.8047,
+          0.9258,
+          0.6484,
+          0.5859
+        ],
+        "candidate_band_widths": [
+          0.3711,
+          0.8203,
+          0.9062,
+          0.6406,
+          0.5781
+        ],
+        "band_width_absolute_deltas": [
+          0.0195,
+          0.0156,
+          0.0196,
+          0.0078,
+          0.0078
+        ],
+        "broad_palette_support": {
+          "upper": 0.8489,
+          "middle": 0.8233,
+          "lower": 0.7677
+        },
+        "material_cues": {},
+        "findings": [],
+        "note": "Five silhouette bands and three palette bands; check face, limbs, clothes and angles visually."
+      },
+      "new_profile_floor_qc": {
+        "passed": true,
+        "issues": []
+      }
+    },
+    {
+      "batch": "c",
+      "profile_id": "rabbitfolk",
+      "case": "rabbitfolk_costume_v8",
+      "seed": 341,
+      "seconds": 541.04,
+      "timing": {
+        "pipeline_reused": true,
+        "mode_weights_reused": false,
+        "load_seconds": 0.0,
+        "identity_embeddings_reused": null,
+        "identity_embedding_seconds": null,
+        "text_embeddings_reused": null,
+        "text_embedding_seconds": null,
+        "inference_seconds": 540.971,
+        "post_last_callback_seconds": 16.662
+      },
+      "old_quality_gate": {
+        "status": "rejected",
+        "reasons": [
+          "draft_low_head_detail"
+        ],
+        "large_components": 1,
+        "foreground_fraction": 0.1906,
+        "approved_for_training": false,
+        "approved_for_game": false
+      },
+      "art_approved": false,
+      "reason": "Animal rabbit head rather than human face with rabbit ears, pale solid background retained after matting, fur collar and incorrect boots. Not approved.",
+      "images": [
+        {
+          "run": 51113994077,
+          "case": "rabbitfolk_costume_v8",
+          "kind": "raw",
+          "sha256": "1842f1653f60135ba1ad1144ba4ddb56d09dcb343d0ce2a1078c3a36d58b2367",
+          "pixel_sha256": "df29ae48c00a25c679dfe0476d4f9e5ea68a65f19cdc547f220d50d6be34db50",
+          "reason": "Animal rabbit head rather than human face with rabbit ears, pale solid background retained after matting, fur collar and incorrect boots. Not approved."
+        },
+        {
+          "run": 51113994077,
+          "case": "rabbitfolk_costume_v8",
+          "kind": "matte",
+          "sha256": "ecf6791ab09cfccf463f352630262d8af3be8caa664513dbfd0198541abdf0e1",
+          "pixel_sha256": "60434eeeb6188d32d8050b8bccad65d7cfb66fcdcda46cd6bc610c51be6bc84e",
+          "reason": "Animal rabbit head rather than human face with rabbit ears, pale solid background retained after matting, fur collar and incorrect boots. Not approved."
+        }
+      ],
+      "new_guide_advice": {
+        "method": "original_guide_geometry_palette_v1",
+        "advisory_only": true,
+        "anatomy_verified": false,
+        "identity_verified": false,
+        "style_verified": false,
+        "available": true,
+        "guide_revision": "original_clothed_fantasy_layout_v10",
+        "profile_id": "rabbitfolk",
+        "view": "front",
+        "pose": "neutral",
+        "guide_aspect": 0.4005,
+        "candidate_aspect": 0.3432,
+        "aspect_ratio_relative": 0.857,
+        "guide_band_widths": [
+          0.3281,
+          0.7031,
+          0.8984,
+          0.6406,
+          0.5781
+        ],
+        "candidate_band_widths": [
+          0.3789,
+          0.7422,
+          0.9102,
+          0.6953,
+          0.6094
+        ],
+        "band_width_absolute_deltas": [
+          0.0508,
+          0.0391,
+          0.0118,
+          0.0547,
+          0.0313
+        ],
+        "broad_palette_support": {
+          "upper": 0.2763,
+          "middle": 0.6873,
+          "lower": 0.8685
+        },
+        "material_cues": {},
+        "findings": [
+          "possible_material_palette_drift"
+        ],
+        "note": "Five silhouette bands and three palette bands; check face, limbs, clothes and angles visually."
+      },
+      "new_profile_floor_qc": {
+        "passed": true,
+        "issues": []
+      }
     }
   ],
-  "unreviewed": [],
+  "unreviewed": [
+    {
+      "profile_id": "catfolk",
+      "reason": "no_completed_image_in_artifacts"
+    }
+  ],
+  "missing_profiles": [
+    "catfolk"
+  ],
   "complete": false
 }

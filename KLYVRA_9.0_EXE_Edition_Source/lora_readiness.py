@@ -136,7 +136,10 @@ def readiness(records, root):
         roster.append({"profile_id":key,"label":PROFILE_LABELS[key],"source_family":family,
                        "staged":staged,"eligible":accepted,
                        "status":"eligible_reference" if accepted else "pending_review" if staged else "independent_original_needed"})
-    return {"roster_reference_coverage":roster,"sample_count":len(records),"eligible_sample_count":len(approved),
+    return {"roster_reference_coverage":roster,
+            "roster_eligible_families":sum(bool(r["eligible"]) for r in roster),
+            "roster_missing_profiles":[r["profile_id"] for r in roster if not r["eligible"]],
+            "full_roster_coverage":all(r["eligible"] for r in roster),"sample_count":len(records),"eligible_sample_count":len(approved),
             "independent_source_family_count":len(groups),"ready_for_training":not blockers,
             "blockers":blockers,"reviews":results,
             "training_manifest":approved if not blockers else [],

@@ -197,14 +197,24 @@ def bounded_prompts(pipe, prompt, sprite, single_character=False, negative_detai
         # a wardrobe slot for footwear, then add other complete descriptors.
         pose_text= {"neutral":"standing", "alert":"ready stance", "seated":"seated"}[pose]
         view_text= {"front":"front view", "threequarter":"three-quarter view", "side":"side profile", "back":"rear view"}[view]
-        background="plain pale blue-gray background" if profile_id in (PROFILE_ID,"elf_blonde") else "plain light background"
+        background="plain pale blue-gray background" if profile_id in (PROFILE_ID,"elf_blonde","rabbitfolk") else "plain light background"
+        # Animal-eared original characters have human faces and hands. Avoid
+        # the ambiguous species word in the actual CLIP conditioning, without
+        # changing the canonical profile hash or local reference linkage.
+        if profile_id in ("rabbitfolk","catfolk"):
+            ears="rabbit ears" if profile_id=="rabbitfolk" else "cat ears"
+            identity[0]=("adult human woman with "+ears if view=="back"
+                         else "adult human-faced woman with "+ears)
+        face="expressive human face, detailed hands" if view!="back" else "coherent hairstyle, detailed hands"
+        if profile_id=="klyvra_dark_elf" and view!="back":
+            face="lavender face, expressive eyes, detailed hands"
         core=f"full-body, solo adult woman, {view_text}, {pose_text}, {background}, cel shading, fully clothed"
         shoes=next((v for v in p["wardrobe"] if "boots" in v),"")
         primary=", ".join(identity[:4])
         art="compact adult proportions, fine ink contours, soft secondary shadows, medieval fantasy"
-        args["prompt"]=fit_negative_clauses(tok,core,primary,p["wardrobe"][0],shoes,art,", ".join(identity[4:]),"expressive face, natural shoulders, detailed hands" if view!="back" else "natural shoulders, detailed hands",", ".join(p["wardrobe"][1:]))
+        args["prompt"]=fit_negative_clauses(tok,core,primary,p["wardrobe"][0],shoes,art,face,", ".join(identity[4:]),", ".join(p["wardrobe"][1:]))
         if tok2 is not None:
-            args["prompt_2"]=fit_negative_clauses(tok2,core,identity[0],p["wardrobe"][0],shoes,art,"natural shoulders, graphic hair highlights",", ".join(p["wardrobe"][1:]),", ".join(identity[1:]),"expressive face, detailed hands" if view!="back" else "detailed hands")
+            args["prompt_2"]=fit_negative_clauses(tok2,core,identity[0],p["wardrobe"][0],shoes,art,face,", ".join(p["wardrobe"][1:]),", ".join(identity[1:]),"natural shoulders, graphic hair highlights")
         negatives="wrong costume, cropped head, cropped feet, extra limbs, malformed hands, chibi, ground shadow, pedestal, floor ornament, decorative border, magic circle, modern streetwear"
         specific="white fur collar, pale human skin, short cape, ankle boots, stiletto heels" if profile_id==PROFILE_ID else "gray tunic, drawn sword, helmet, pillars, archway, architecture" if profile_id=="guard" else ""
         if profile_id not in (PROFILE_ID,"guard"):
@@ -212,9 +222,11 @@ def bounded_prompts(pipe, prompt, sprite, single_character=False, negative_detai
         elif profile_id==PROFILE_ID:
             specific=fit_negative_clauses(None,specific,"drawn blade")
         identity_defects="male character, beard, mustache"
-        detail_defects="oversized shoulders, rigid mannequin, featureless shading, malformed fingers"
+        if profile_id in ("rabbitfolk","catfolk"):
+            identity_defects="animal head, muzzle, snout, furry face, paws, "+identity_defects
+        detail_defects="oversized shoulders, rigid mannequin, featureless shading, malformed fingers, photorealism, 3D render"
         scene_defects="cast shadow, architecture, archway, pillars, scenery, picture frame"
-        args["negative_prompt"]=fit_negative_clauses(tok,negatives,scene_defects,identity_defects,specific,negative_detail,detail_defects,ART_NEGATIVE_CORE)
+        args["negative_prompt"]=fit_negative_clauses(tok,identity_defects if profile_id in ("rabbitfolk","catfolk") else "",negatives,scene_defects,identity_defects,specific,negative_detail,detail_defects,ART_NEGATIVE_CORE)
         if tok2 is not None:args["negative_prompt_2"]=fit_negative_clauses(tok2,identity_defects,specific,scene_defects,detail_defects,negative_detail,negatives,ART_NEGATIVE_CORE)
     return args
 
@@ -529,6 +541,21 @@ class LocalEngine:
             except Exception:
                 pass
 
+    def _warm_cuda_budget(self, diag, previous):
+        """Cold-equivalent capacity with resident PyTorch allocations counted.
+        Cap at the previous successful budget; external VRAM pressure may
+        reduce automatic dimensions even though the weights remain reusable.
+        Explicit sizes are still preserved by render().
+        """
+        try:
+            reserved=self.torch().cuda.memory_reserved()/2**30
+            if not isfinite(reserved) or reserved<0:
+                return previous
+            capacity=min(diag["total_gib"],diag["free_gib"]+reserved)
+            return max(0.,min(previous,capacity))
+        except (AttributeError,RuntimeError,TypeError,ValueError):
+            return previous
+
     def _vram_measure(self, policy, reset=False):
         """Best-effort CUDA allocator telemetry. No invented measurements on CPU."""
         if policy=="cpu" or self._cuda_disabled: return None
@@ -804,7 +831,7 @@ class LocalEngine:
                     first = cached_policy
                     if self._auto_profile is not None:
                         prev_budget,recovery_level=self._auto_profile
-                        budget=prev_budget if first=="cuda" else min(budget,prev_budget)
+                        budget=self._warm_cuda_budget(diag,prev_budget) if first=="cuda" else min(budget,prev_budget)
             policies = {"cuda": ["cuda", "offload", "sequential"],
                         "offload": ["offload", "sequential"],
                         "sequential": ["sequential"], "cpu": ["cpu"]}[first]
@@ -936,6 +963,9 @@ class LocalEngine:
                                      dtype=self.config.cpu_dtype if policy == "cpu" else "float16",
                                      conditioning=conditioning)
                 if out.size != size:
+                    self.last_run=None
+                    pipe=None
+                    self._clear()
                     raise RuntimeError(f"Unexpected pipeline output size: {out.size}, expected {size}")
                 if src is None:
                     return out

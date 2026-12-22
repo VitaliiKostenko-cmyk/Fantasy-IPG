@@ -7,7 +7,7 @@ from PIL import Image, ImageDraw
 from pose_guides import joints, HEAD_HEIGHT
 from math import hypot
 
-DRAFT_REVISION="original_clothed_fantasy_layout_v9"
+DRAFT_REVISION="original_clothed_fantasy_layout_v10"
 DRAFT_STRENGTH=.88
 DRAFT_RETRY_STRENGTH=.80
 DRAFT_VIEWS=("front","threequarter")
@@ -23,7 +23,7 @@ PROFILE_PALETTES={
  "forest_elf":("#8b9b69","#62754e","#6e5546","#4f3e34","#debe9e","#b69675","#526345","#91a170","#544239","#cfad65","#f5eee2"),
  "noblewoman":("#8c5264","#61374b","#6e4c69","#4d354c","#e4c3a8","#c09986","#a57642","#deb578","#4b3d48","#c3aa83","#edf1ec"),
  "bartender":("#8b4a49","#6b3437","#785c4b","#524033","#e5b79b","#c18d77","#a24839","#d7774f","#544039","#cba16c","#edf1ed"),
- "rabbitfolk":("#54878b","#3b656d","#765d4b","#524136","#dec0a7","#ba9383","#c99480","#e5b39c","#4d4b50","#bb9364","#f6eee7"),
+ "rabbitfolk":("#54878b","#3b656d","#765d4b","#524136","#dec0a7","#ba9383","#c99480","#e5b39c","#4d4b50","#bb9364","#dfe9ed"),
  "catfolk":("#53535e","#383744","#4a414b","#342d37","#d5ab93","#ad8272","#4d3040","#966478","#3b313e","#bd895e","#f3ede6"),
 }
 
@@ -135,10 +135,12 @@ def make_draft(size, view="front", pose="neutral", *, wide_margin=False,profile_
              boot_color)
         d.line([boot(-.14,-.20),boot(.14,-.20)],fill=ink,width=max(1,round(.022*scale)))
         d.line([boot(-.17,.26),boot(.32,.26)],fill=ink,width=max(1,round(.03*scale)))
+    # Linen sleeve material belongs beneath the vest, not burgundy armor.
+    sleeve,sleeve_shadow=("#e6d8b8","#bcab90") if profile_id in ("elf_blonde","bartender") else (coat,shadow)
     # Natural upper/lower arm widths and one continuous sleeve silhouette.
     for side in ("r","l"):
-        tapered(side+"_shoulder",side+"_elbow",.185 if profile_id and profile_id!="guard" else .215,.135,coat,shadow)
-        tapered(side+"_elbow",side+"_wrist",.145,.10,coat,shadow)
+        tapered(side+"_shoulder",side+"_elbow",.17 if profile_id and profile_id!="guard" else .215,.135,sleeve,sleeve_shadow)
+        tapered(side+"_elbow",side+"_wrist",.145,.10,sleeve,sleeve_shadow)
         x,y=xy[side+"_wrist"]
         X,Y=xy[side+"_elbow"];length=max(1,hypot(x-X,y-Y))
         ux,uy=(x-X)/length,(y-Y)/length
@@ -184,6 +186,7 @@ def make_draft(size, view="front", pose="neutral", *, wide_margin=False,profile_
         shape([(-.48,2.62),(-.94,end),(-.12,end-.10),(0,3.00),(.14,end-.08),(.94,end),(.48,2.62)],shadow)
         if profile_id=="bartender":
             shape([(-.46,2.69),(.46,2.69),(.58,end-.15),(-.58,end-.15)],metal)
+            shape([(-.30,1.08),(0,1.34),(.30,1.08),(.23,1.85),(-.23,1.85)],sleeve)
         elif profile_id=="noblewoman":
             shape([(-.26,1.17),(0,1.35),(.26,1.17),(.23,1.91),(-.23,1.91)],"#e9dcc4")
         else:
@@ -244,12 +247,24 @@ def make_draft(size, view="front", pose="neutral", *, wide_margin=False,profile_
     poly([head(dx,yy) for dx,yy in ((-.33,.17),(-.10,.10),(.10,.09),(-.07,.18),(-.27,.24))],
          highlight,None)
     shift=.065 if view=="threequarter" else 0
+    iris={"elf_blonde":"#8a7948","guard":"#8996a5","klyvra_dark_elf":"#a64a80",
+          "witch":"#8a699f","forest_elf":"#bd8b42","noblewoman":"#58916d",
+          "bartender":"#82563c","rabbitfolk":"#568e70","catfolk":"#b98c47"}.get(profile_id,ink)
     for x in (shift-.15,shift+.15):
         poly([head(x-.10,.49),head(x+.09,.49),head(x+.09,.57),head(x,.61),head(x-.09,.57)],
              "#f5e9dc")
-        oval(head(x+.012,.55),.037,.049,ink)
+        if profile_id:
+            oval(head(x+.012,.55),.046,.055,iris,ink)
+            oval(head(x+.017,.55),.025,.039,ink)
+            oval(head(x-.004,.526),.012,.014,"#fff6d9")
+        else:
+            oval(head(x+.012,.55),.037,.049,ink)
         d.line([head(x-.081,.465),head(x+.07,.46)],fill=ink,width=max(1,round(.022*scale)))
     d.line([head(shift,.62),head(shift-.035,.70),head(shift+.013,.71)],fill=skin_dark,
            width=max(1,round(.018*scale)))
     d.line([head(shift-.075,.80),head(shift+.06,.79)],fill=ink,width=max(1,round(.018*scale)))
+    if profile_id=="klyvra_dark_elf":
+        for sx in (-1,1):
+            oval(head(sx*.40,.72),.053,.081,metal,ink)
+            oval(head(sx*.40,.72),.025,.047,skin_dark)
     return im

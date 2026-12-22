@@ -58,13 +58,22 @@ def probe():
     return report
 
 
-def prepare_smoke(source, manifest, report_path):
+def select_case(spec, profile_id):
+    if not profile_id:
+        return spec
+    matches=[case for case in spec["cases"] if case.get("options",{}).get("profile_id")==profile_id]
+    if len(matches)!=1:
+        raise ValueError("Expected exactly one roster case: "+profile_id)
+    return dict(spec,cases=matches)
+
+
+def prepare_smoke(source, manifest, report_path, profile_id=None):
     report=probe()
     Path(report_path).write_text(json.dumps(report,indent=2),encoding="utf-8")
     print(json.dumps(report),flush=True)
     if "error" in report:
         raise RuntimeError(report["error"])
-    spec=json.loads(Path(source).read_text(encoding="utf-8"))
+    spec=select_case(json.loads(Path(source).read_text(encoding="utf-8")),profile_id)
     for profile in spec["profiles"]:
         profile["config"]["cpu_dtype"]=report["selected_dtype"]
     Path(manifest).write_text(json.dumps(spec,indent=2),encoding="utf-8")
@@ -74,5 +83,6 @@ def prepare_smoke(source, manifest, report_path):
 if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("source");p.add_argument("manifest");p.add_argument("report")
+    p.add_argument("--profile-id")
     a=p.parse_args()
-    prepare_smoke(a.source,a.manifest,a.report)
+    prepare_smoke(a.source,a.manifest,a.report,a.profile_id)

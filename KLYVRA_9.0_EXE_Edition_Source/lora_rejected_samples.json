@@ -512,7 +512,7 @@
       "kind": "raw",
       "sha256": "66ee77cef9e4eda911e7c317e49e008b34b65b26ae70030ce5be0f1d481cf385",
       "pixel_sha256": "ab98277a9644cf3dd74173b7807d6e519db582943a8c7bdb5b026a97da4caa63",
-      "reason": "Full silhouette with tiny isolated ground remnants, navy armor recognizable but head/hair wrong, no bun, shoulders mechanically broad, gloves/hand edges irregular, flat facial expression and uniform costume planes instead of cel-shaded detail. Not approved."
+      "reason": "Full silhouette with tiny isolated ground remnants, navy armor recognizable but head/hair wrong, incorrect indigo hair color and shape, shoulders mechanically broad, gloves/hand edges irregular, flat facial expression and uniform costume planes instead of cel-shaded detail. Not approved."
     },
     {
       "run": 51113994077,
@@ -520,7 +520,7 @@
       "kind": "matte",
       "sha256": "dcc5abf551732c09799dc358481f37b2d1d8310dda66f8ed84f75ec985a02c8e",
       "pixel_sha256": "a7412babe7b3e05f91b82cc45c2d8698e8f03e7cc8fde1bc3156feff52352ad1",
-      "reason": "Full silhouette with tiny isolated ground remnants, navy armor recognizable but head/hair wrong, no bun, shoulders mechanically broad, gloves/hand edges irregular, flat facial expression and uniform costume planes instead of cel-shaded detail. Not approved."
+      "reason": "Full silhouette with tiny isolated ground remnants, navy armor recognizable but head/hair wrong, incorrect indigo hair color and shape, shoulders mechanically broad, gloves/hand edges irregular, flat facial expression and uniform costume planes instead of cel-shaded detail. Not approved."
     },
     {
       "run": 51113994077,
@@ -528,7 +528,7 @@
       "kind": "layout",
       "sha256": "49658d001dbc3be670ea895f230fbe967c7b05ced49ddfc3a7a1e1a0d74fb61d",
       "pixel_sha256": "9da02400f59d68e87be16da2f3b0dd350685e7fef34513962443a1b1b16bd0c1",
-      "reason": "Full silhouette with tiny isolated ground remnants, navy armor recognizable but head/hair wrong, no bun, shoulders mechanically broad, gloves/hand edges irregular, flat facial expression and uniform costume planes instead of cel-shaded detail. Not approved."
+      "reason": "Full silhouette with tiny isolated ground remnants, navy armor recognizable but head/hair wrong, incorrect indigo hair color and shape, shoulders mechanically broad, gloves/hand edges irregular, flat facial expression and uniform costume planes instead of cel-shaded detail. Not approved."
     },
     {
       "run": 51113994077,
@@ -617,6 +617,134 @@
       "sha256": "df8f022c060d73489c7b3b2cd8cdbdba3fe33b71d8de0b7f66f798265d4d24e1",
       "pixel_sha256": "6f169c5b0809066718715345356b5f8bd57eba3d7c8a40c9977085217d42138f",
       "reason": "Full isolated figure, copper rolled hair and wine jacket; unrequested sword, wrong costume layering, stiff hands and heavy shoulders. Not approved."
+    },
+    {
+      "run": 51113994077,
+      "case": "bartender_costume_v8",
+      "kind": "raw",
+      "sha256": "a7d439641a7ff049767423ab4f023547620d89dd5f081f45ad5725e34ba74ac6",
+      "pixel_sha256": "6fcd70938b02a7d361c16eb9319155836d48ac979b97c51e2ea6994fc10fd6b4",
+      "reason": "Complete isolated figure, but oversized shoulder puffs, burgundy sleeves instead of cream blouse, rigid stance, deformed hands, simplified face and flat shadows. Not approved."
+    },
+    {
+      "run": 51113994077,
+      "case": "bartender_costume_v8",
+      "kind": "matte",
+      "sha256": "e4fad4801f9c345a530ecfc0cc462d30614de61ad2620bb24c4be31c13f73087",
+      "pixel_sha256": "e2646bbebea337af923d9ee768df4f5ede0799e6dc4512ae0cab2b31bbe1d63e",
+      "reason": "Complete isolated figure, but oversized shoulder puffs, burgundy sleeves instead of cream blouse, rigid stance, deformed hands, simplified face and flat shadows. Not approved."
+    },
+    {
+      "run": 51113994077,
+      "case": "bartender_costume_v8",
+      "kind": "layout",
+      "sha256": "392ddef478a636aba5a5908a78e7d8cccb001123c975716c09dbfdd1f0ed85b5",
+      "pixel_sha256": "a63d02781bd4ab2affb66a36abbc3be3738f21a01bf827cbc0e4c2387d6b831c",
+      "reason": "Complete isolated figure, but oversized shoulder puffs, burgundy sleeves instead of cream blouse, rigid stance, deformed hands, simplified face and flat shadows. Not approved."
+    },
+    {
+      "run": 51113994077,
+      "case": "rabbitfolk_costume_v8",
+      "kind": "raw",
+      "sha256": "1842f1653f60135ba1ad1144ba4ddb56d09dcb343d0ce2a1078c3a36d58b2367",
+      "pixel_sha256": "df29ae48c00a25c679dfe0476d4f9e5ea68a65f19cdc547f220d50d6be34db50",
+      "reason": "Animal rabbit head rather than human face with rabbit ears, pale solid background retained after matting, fur collar and incorrect boots. Not approved."
+    },
+    {
+      "run": 51113994077,
+      "case": "rabbitfolk_costume_v8",
+      "kind": "matte",
+      "sha256": "ecf6791ab09cfccf463f352630262d8af3be8caa664513dbfd0198541abdf0e1",
+      "pixel_sha256": "60434eeeb6188d32d8050b8bccad65d7cfb66fcdcda46cd6bc610c51be6bc84e",
+      "reason": "Animal rabbit head rather than human face with rabbit ears, pale solid background retained after matting, fur collar and incorrect boots. Not approved."
+    },
+    {
+      "run": 51117664384,
+      "case": "klyvra_dark_elf_costume_v9",
+      "kind": "raw",
+      "sha256": "305205ca1af674cfba7118d41623474305dcd74fc5f5ddb1606e4fa792541866",
+      "pixel_sha256": "9c0ff9b032dc690c275bece38cf55cd06338dbf7b18adc1367b1aff8ec5e9d4c",
+      "reason": "Complete figure, but semi-realistic painterly shading rather than clean cel shading; warm skin instead of lavender, no pointed ears/updo, incorrect brown armor, unrequested sword and prominent pale gap in cape. Not approved."
+    },
+    {
+      "run": 51117664384,
+      "case": "klyvra_dark_elf_costume_v9",
+      "kind": "matte",
+      "sha256": "cd3e414f7033a3404b8e1b8613eed4c717e8acdad998f7ccb195fab71ca69da8",
+      "pixel_sha256": "996e5cfc11a06dcaa098ec69709d4db8626cbbbcb8ff0681f02ab9f7f46e5aca",
+      "reason": "Complete figure, but semi-realistic painterly shading rather than clean cel shading; warm skin instead of lavender, no pointed ears/updo, incorrect brown armor, unrequested sword and prominent pale gap in cape. Not approved."
+    },
+    {
+      "run": 51117664384,
+      "case": "klyvra_dark_elf_costume_v9",
+      "kind": "layout",
+      "sha256": "1c6779da764a7bf8c105061a59134e9910fa64d30c5eee4bfd443df2c2943ee8",
+      "pixel_sha256": "d6daa7cfba53a6e008e3eacd92c3962208603993a5f56417240928e3c1a34537",
+      "reason": "Complete figure, but semi-realistic painterly shading rather than clean cel shading; warm skin instead of lavender, no pointed ears/updo, incorrect brown armor, unrequested sword and prominent pale gap in cape. Not approved."
+    },
+    {
+      "run": 51117664384,
+      "case": "guard_costume_v9",
+      "kind": "raw",
+      "sha256": "0709c2c81fd8df450ecfbba13c4570c8fc69da0bb281c12fd0a299ba41cf62fc",
+      "pixel_sha256": "ddfa3c5ffde7457725b4a3d6f7d9f9bea752983bd9ce2a06dc1c1e909a5aa675",
+      "reason": "Flat mechanical symmetry, brown hair instead of indigo, narrow eyes, large shoulder pads, malformed fingers, backdrop white panel and cast shadow; matte rejected possible upper loss. Not approved."
+    },
+    {
+      "run": 51117664384,
+      "case": "guard_costume_v9",
+      "kind": "matte",
+      "sha256": "1981adf93a2ed3a4b57a3201ce9ef6786ef6ea71e20729b42bbe54dd3862001d",
+      "pixel_sha256": "b8da812216b05331923c8ad09fc7221ae1fdb4ab84f4d61a8124dfcf8568b27a",
+      "reason": "Flat mechanical symmetry, brown hair instead of indigo, narrow eyes, large shoulder pads, malformed fingers, backdrop white panel and cast shadow; matte rejected possible upper loss. Not approved."
+    },
+    {
+      "run": 51117664384,
+      "case": "elf_blonde_costume_v9",
+      "kind": "raw",
+      "sha256": "71d436e98904e0b344d2c06567fa762d6fe5a55591a3698d321bbbbd735ad286",
+      "pixel_sha256": "5ae9310181885764628ad7a631057905a953221abe65785cfc8c05cb3f52a827",
+      "reason": "Orange hair instead of honey blonde, unwanted glasses, swollen shoulders, deformed hands and turned-up boots, flat color blocks rather than defined shadow planes. Not approved."
+    },
+    {
+      "run": 51117664384,
+      "case": "elf_blonde_costume_v9",
+      "kind": "matte",
+      "sha256": "84e31961b54f96290b4d35367e27c66cdd311183d03bdc63562ade6da4564a43",
+      "pixel_sha256": "b805962880293495768f943a5771d12c8ac8c136453a25cbffafdf25cd040f81",
+      "reason": "Orange hair instead of honey blonde, unwanted glasses, swollen shoulders, deformed hands and turned-up boots, flat color blocks rather than defined shadow planes. Not approved."
+    },
+    {
+      "run": 51117664384,
+      "case": "elf_blonde_costume_v9",
+      "kind": "layout",
+      "sha256": "c20038c6feeb225dd83a365161ea65faa6de1bcaabd92b4817c5a8c7f5ae65e0",
+      "pixel_sha256": "1c7b3eeb7833fd68ea77bb211175c93d74ef3eea4d12ad438a1932c84e5fb768",
+      "reason": "Orange hair instead of honey blonde, unwanted glasses, swollen shoulders, deformed hands and turned-up boots, flat color blocks rather than defined shadow planes. Not approved."
+    },
+    {
+      "run": 51117664384,
+      "case": "witch_costume_v9",
+      "kind": "raw",
+      "sha256": "5cb1558d96dbe5d4b5b9426cbf71a6345079bcbd8ba65fe1f771934d79aae19c",
+      "pixel_sha256": "6549716d183f5ba7a6afe22dba24466e1f9fafbb8a7b85f8dc3ea63a9f59ded1",
+      "reason": "Purple instead of lavender hair, chalk-white skin, rigid hands and bare feet instead of boots, pale panel between legs, overly flat coloring. Not approved."
+    },
+    {
+      "run": 51117664384,
+      "case": "witch_costume_v9",
+      "kind": "matte",
+      "sha256": "c9a7dc87ce9ad3b4814f21e9fb8712c66e70614d000593c4550703f02fc9ee7e",
+      "pixel_sha256": "f1afd0540380ce83b34aeb2354f8b4f729c618089f4e5c6b0851c7e62210397c",
+      "reason": "Purple instead of lavender hair, chalk-white skin, rigid hands and bare feet instead of boots, pale panel between legs, overly flat coloring. Not approved."
+    },
+    {
+      "run": 51117664384,
+      "case": "witch_costume_v9",
+      "kind": "layout",
+      "sha256": "e674112243e237a74cf4fb0832192bcb88fc8f4e794f7cdff0b491359997d37a",
+      "pixel_sha256": "427636543c97397f87d0d528b0873bd877925372c0ab39517adb2a8208ff218b",
+      "reason": "Purple instead of lavender hair, chalk-white skin, rigid hands and bare feet instead of boots, pale panel between legs, overly flat coloring. Not approved."
     }
   ]
 }
