@@ -1,0 +1,171 @@
+{
+  "run": 51046832653,
+  "artifact_sha256": "9754c4306a3451cc58f767e432c9cf00a212bdfb96ca4a32b5818e4e39b065ac",
+  "rendered": 3,
+  "errors": 0,
+  "previous_technical_pass": 2,
+  "art_approved": 0,
+  "reviewed": [
+    {
+      "case": "approved_elf_profile",
+      "seed": 137,
+      "seconds": 206.606,
+      "timing": {
+        "pipeline_reused": false,
+        "mode_weights_reused": false,
+        "load_seconds": 43.345,
+        "identity_embeddings_reused": null,
+        "identity_embedding_seconds": null,
+        "text_embeddings_reused": null,
+        "text_embedding_seconds": null,
+        "inference_seconds": 162.325,
+        "post_last_callback_seconds": 4.691
+      },
+      "old_quality_gate": {
+        "status": "needs_review",
+        "reasons": [],
+        "large_components": 1,
+        "foreground_fraction": 0.2059,
+        "approved_for_training": false,
+        "approved_for_game": false
+      },
+      "reason": "Light peach instead of lavender skin, short curl instead of updo, ears and long cape omitted, wrong belt and boots, compromised hands; cast shadow leaves detached gray residue in matte.",
+      "images": [
+        {
+          "run": 51046832653,
+          "case": "approved_elf_profile",
+          "kind": "raw",
+          "sha256": "79d8fd5b8c67b9ce5faeaffd2199ff66371b31612eaed5ede2e5d29bbf974c23",
+          "pixel_sha256": "a3f25ad534b177200abaac63933e2246c43d4e040b13411d2a793d3fa85d001d",
+          "reason": "Light peach instead of lavender skin, short curl instead of updo, ears and long cape omitted, wrong belt and boots, compromised hands; cast shadow leaves detached gray residue in matte."
+        },
+        {
+          "run": 51046832653,
+          "case": "approved_elf_profile",
+          "kind": "layout",
+          "sha256": "3f77d0e8e52f061e16798614502d3bbd3291f80a4b9538a56402dced4177edab",
+          "pixel_sha256": "6da952f5776112d32a0d56be2ef99db3da9de0d74bfb88c39f123ff80cd37094",
+          "reason": "Light peach instead of lavender skin, short curl instead of updo, ears and long cape omitted, wrong belt and boots, compromised hands; cast shadow leaves detached gray residue in matte."
+        },
+        {
+          "run": 51046832653,
+          "case": "approved_elf_profile",
+          "kind": "matte",
+          "sha256": "b3f18d3b0d6ac1321b95a2d81664521d7d5d7100b332c2b74621a3a7f89d9fc3",
+          "pixel_sha256": "2d3a15926a156ccfd8e9cf78cff4c40132295973a4d1b06114789a27dbfd1fbb",
+          "reason": "Light peach instead of lavender skin, short curl instead of updo, ears and long cape omitted, wrong belt and boots, compromised hands; cast shadow leaves detached gray residue in matte."
+        }
+      ],
+      "new_profile_floor_qc": {
+        "passed": false,
+        "issues": [
+          "possible_profile_shadow_fragment"
+        ],
+        "profile_shadow_fragments": [
+          {
+            "box": [
+              522,
+              812,
+              550,
+              844
+            ],
+            "pixels": 358
+          }
+        ]
+      }
+    },
+    {
+      "case": "original_guard_profile_text",
+      "seed": 137,
+      "seconds": 201.712,
+      "timing": {
+        "pipeline_reused": true,
+        "mode_weights_reused": true,
+        "load_seconds": 0.0,
+        "identity_embeddings_reused": null,
+        "identity_embedding_seconds": null,
+        "text_embeddings_reused": null,
+        "text_embedding_seconds": null,
+        "inference_seconds": 201.595,
+        "post_last_callback_seconds": 13.095
+      },
+      "old_quality_gate": {
+        "status": "rejected",
+        "reasons": [
+          "matte_failed",
+          "raw_frame_contact"
+        ],
+        "approved_for_training": false,
+        "approved_for_game": false
+      },
+      "reason": "Architectural columns/arch touch canvas, matte failed; hair and navy quilted armor deviate from original design, costume lacks shoulder plates.",
+      "images": [
+        {
+          "run": 51046832653,
+          "case": "original_guard_profile_text",
+          "kind": "raw",
+          "sha256": "1c1f4ffb6d39ed7c37d2fa48e98e8d9d01924e95f92cd327f36c6a446c77fdf8",
+          "pixel_sha256": "4c689dfe2798c2d602f8e7e16549e7f384cf9adfaf23ef87552bce78685114ea",
+          "reason": "Architectural columns/arch touch canvas, matte failed; hair and navy quilted armor deviate from original design, costume lacks shoulder plates."
+        }
+      ]
+    },
+    {
+      "case": "forest_elf_profile_draft",
+      "seed": 211,
+      "seconds": 159.727,
+      "timing": {
+        "pipeline_reused": true,
+        "mode_weights_reused": true,
+        "load_seconds": 0.0,
+        "identity_embeddings_reused": null,
+        "identity_embedding_seconds": null,
+        "text_embeddings_reused": null,
+        "text_embedding_seconds": null,
+        "inference_seconds": 159.673,
+        "post_last_callback_seconds": 4.736
+      },
+      "old_quality_gate": {
+        "status": "needs_review",
+        "reasons": [],
+        "large_components": 1,
+        "foreground_fraction": 0.1927,
+        "approved_for_training": false,
+        "approved_for_game": false
+      },
+      "reason": "Clean matte but angular understated face, inconsistent pose, exposed shoulder design diverges from closed fitted medieval tunic with embroidered cuffs; insufficient original style/identity.",
+      "images": [
+        {
+          "run": 51046832653,
+          "case": "forest_elf_profile_draft",
+          "kind": "raw",
+          "sha256": "35bd40d5d77fa85c630df427866cb1800f983cf177bd75af747c7569e770d955",
+          "pixel_sha256": "e70ef7ec43b6174494bfaefd8d6b6f5b9d19b36e2aacb046543a4037c7497c7a",
+          "reason": "Clean matte but angular understated face, inconsistent pose, exposed shoulder design diverges from closed fitted medieval tunic with embroidered cuffs; insufficient original style/identity."
+        },
+        {
+          "run": 51046832653,
+          "case": "forest_elf_profile_draft",
+          "kind": "layout",
+          "sha256": "92c359a68ed69e2d5ee59f0ffe3679f40d818e869ea5c5b9d16694d870755190",
+          "pixel_sha256": "28d9bf5b1e6dc0931b7000c6be15d4f585f22c9568171d9df18f4a952f84f1f6",
+          "reason": "Clean matte but angular understated face, inconsistent pose, exposed shoulder design diverges from closed fitted medieval tunic with embroidered cuffs; insufficient original style/identity."
+        },
+        {
+          "run": 51046832653,
+          "case": "forest_elf_profile_draft",
+          "kind": "matte",
+          "sha256": "57f2bb50807620aebfbc974456869b10cd3945aa7f22319ed27ad074e4b6283c",
+          "pixel_sha256": "ab71aeb1db874a16fd94092748f1fa348e89801793590d62769e5421e7b97037",
+          "reason": "Clean matte but angular understated face, inconsistent pose, exposed shoulder design diverges from closed fitted medieval tunic with embroidered cuffs; insufficient original style/identity."
+        }
+      ],
+      "new_profile_floor_qc": {
+        "passed": true,
+        "issues": [],
+        "profile_shadow_fragments": null
+      }
+    }
+  ],
+  "dataset_changed": false
+}

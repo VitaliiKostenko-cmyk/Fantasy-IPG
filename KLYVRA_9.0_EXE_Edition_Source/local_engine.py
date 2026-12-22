@@ -201,15 +201,16 @@ def bounded_prompts(pipe, prompt, sprite, single_character=False, negative_detai
         core=f"full-body, solo adult woman, {view_text}, {pose_text}, {background}, cel shading, fully clothed"
         shoes=next((v for v in p["wardrobe"] if "boots" in v),"")
         primary=", ".join(identity[:4])
-        art="compact adult proportions, fine ink contours, medieval fantasy, graphic hair highlights"
-        args["prompt"]=fit_negative_clauses(tok,core,primary,p["wardrobe"][0],shoes,art,", ".join(identity[4:]),", ".join(p["wardrobe"][1:]),", ".join(p["body"]))
+        art="compact adult proportions, fine ink contours, medieval fantasy"
+        args["prompt"]=fit_negative_clauses(tok,core,primary,p["wardrobe"][0],shoes,art,", ".join(identity[4:]),"expressive face, graphic hair highlights",", ".join(p["wardrobe"][1:]))
         if tok2 is not None:
-            args["prompt_2"]=fit_negative_clauses(tok2,core,primary,p["wardrobe"][0],shoes,art,", ".join(p["wardrobe"][1:]),", ".join(identity[4:]))
+            args["prompt_2"]=fit_negative_clauses(tok2,core,identity[0],p["wardrobe"][0],shoes,art,", ".join(p["wardrobe"][1:]),", ".join(identity[1:]),"expressive face, graphic hair highlights")
         negatives="wrong costume, cropped head, cropped feet, extra limbs, malformed hands, chibi, ground shadow, pedestal, floor ornament, decorative border, magic circle, modern streetwear"
-        specific="white fur collar, pale human skin, short cape, ankle boots" if profile_id==PROFILE_ID else "gray tunic, drawn sword, helmet" if profile_id=="guard" else ""
+        specific="white fur collar, pale human skin, short cape, ankle boots, stiletto heels" if profile_id==PROFILE_ID else "gray tunic, drawn sword, helmet, pillars, archway, architecture" if profile_id=="guard" else ""
         identity_defects="male character, beard, mustache"
-        args["negative_prompt"]=fit_negative_clauses(tok,negatives,identity_defects,specific,negative_detail,ART_NEGATIVE_CORE)
-        if tok2 is not None:args["negative_prompt_2"]=fit_negative_clauses(tok2,identity_defects,specific,negatives,ART_NEGATIVE_CORE,negative_detail)
+        scene_defects="cast shadow, architecture, archway, pillars, scenery, picture frame"
+        args["negative_prompt"]=fit_negative_clauses(tok,negatives,scene_defects,identity_defects,specific,negative_detail,ART_NEGATIVE_CORE)
+        if tok2 is not None:args["negative_prompt_2"]=fit_negative_clauses(tok2,identity_defects,specific,scene_defects,negative_detail,negatives,ART_NEGATIVE_CORE)
     return args
 
 
@@ -373,10 +374,11 @@ def qc_retry_negative(issues):
       "fragmented_foreground":"floating particles, scattered debris, detached costume details",
       "possible_background_panels":"background panels, striped backdrop, rectangular background",
       "possible_inset_or_extra_subject":"inset portrait, character sheet, detached head, second subject",
-      "raw_frame_contact":"cropped head, cropped boots, figure touching frame",
+      "raw_frame_contact":"cropped head, cropped boots, figure touching frame, architecture, columns, archway",
       "possible_enclosed_background":"white spaces between body and arms, enclosed background pockets",
       "possible_pale_floor_residue":"cast shadow, pale floor shadow, floor, shadow under feet",
       "possible_profile_floor_ornament":"floor ornament, magic circle, ground ribbon, pedestal",
+      "possible_profile_shadow_fragment":"cast shadow, floor shadow, detached gray fragment, floor ornament",
       "possible_ground_shadow":"ground shadow, floor, stray signature, isolated background",
     }
     return ", ".join(dict.fromkeys(hints[k] for k in issues if k in hints))[:500]
@@ -902,6 +904,7 @@ class LocalEngine:
                                      character_profile=profile_id,
                                      character_style_lock=(__import__("character_profiles").STYLE_LOCK if profile_id else None),
                                      character_profile_sha256=(__import__("character_profiles").profile_sha256(profile_id) if profile_id else None),
+                                     profile_conditioning_revision=(__import__("character_profiles").PROFILE_CONDITIONING_REVISION if profile_id else None),
                                      composition_draft=draft, draft_pixel_sha256=draft_hash, draft_revision=draft_revision,
                                      draft_wide_margin=bool(draft and framing_retry),
                                      img2img_strength=strength if mode in ("edit","mask") else None,
@@ -1094,7 +1097,7 @@ class LocalEngine:
                 current_seed=randbits(63) if seed is None else (seed+idx)%2**63
                 status(f"Кандидат {idx+1}/{candidates}; seed {current_seed}")
                 image=self.render(prompt,status,reference=reference,control=control,identity=identity,
-                                  strength=(DRAFT_RETRY_STRENGTH if prior_draft and framing_retry else .84 if profile_id else DRAFT_STRENGTH) if draft_retry else strength,seed=current_seed,sprite=True,single_character=True,view=view,pose=pose,draft=draft_retry,
+                                  strength=(DRAFT_RETRY_STRENGTH if prior_draft and framing_retry else .78 if profile_id else DRAFT_STRENGTH) if draft_retry else strength,seed=current_seed,sprite=True,single_character=True,view=view,pose=pose,draft=draft_retry,
                                   preserve_alpha=reference is not None,stop=stop,negative_detail=feedback,framing_retry=framing_retry,
                                   steps=(30 if draft_retry else 24) if self.config.family=="sdxl" else None,
                                   guidance_scale=6.5 if self.config.family=="sdxl" else None,

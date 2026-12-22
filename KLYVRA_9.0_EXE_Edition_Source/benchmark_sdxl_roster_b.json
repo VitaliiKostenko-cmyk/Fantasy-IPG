@@ -1,0 +1,91 @@
+{
+  "profiles": [
+    {
+      "id": "sdxl_quality",
+      "config": {
+        "family": "sdxl",
+        "cpu_dtype": "bfloat16",
+        "model_variant": "fp16",
+        "scheduler": "dpmpp_2m_karras"
+      }
+    }
+  ],
+  "cases": [
+    {
+      "id": "elf_blonde_costume_v8",
+      "prompt": "adult elf woman, honey blond braided crown, hazel eyes, pointed ears, freckles, ivory linen tunic, rust red embroidered waistcoat, olive trousers, brown riding boots, copper book clasp, compact adult proportions, balanced limbs, natural joints, hand-drawn 2D fantasy RPG, warm fine ink outlines, two-tone cel shading, soft secondary shadows, graphic hair highlights",
+      "seeds": [
+        301
+      ],
+      "options": {
+        "profile_id": "elf_blonde",
+        "size": [
+          640,
+          960
+        ],
+        "steps": 30,
+        "guidance_scale": 6.5,
+        "single_character": true,
+        "framing_retry": true,
+        "negative_detail": "architecture, pillars, floor shadow, wrong costume",
+        "view": "front",
+        "pose": "neutral",
+        "draft": true,
+        "strength": 0.78
+      },
+      "matte": true,
+      "layout": true
+    },
+    {
+      "id": "witch_costume_v8",
+      "prompt": "adult human witch, wavy lilac shoulder-length hair, violet eyes, angular cheeks, deep purple layered robe, high collar, charcoal leggings, black boots, copper star brooch, compact adult proportions, balanced limbs, natural joints, hand-drawn 2D fantasy RPG, warm fine ink outlines, two-tone cel shading, soft secondary shadows, graphic hair highlights",
+      "seeds": [
+        311
+      ],
+      "options": {
+        "profile_id": "witch",
+        "size": [
+          640,
+          960
+        ],
+        "steps": 30,
+        "guidance_scale": 6.5,
+        "single_character": true,
+        "framing_retry": true,
+        "negative_detail": "architecture, pillars, floor shadow, wrong costume",
+        "view": "front",
+        "pose": "neutral",
+        "draft": true,
+        "strength": 0.78
+      },
+      "matte": true,
+      "layout": true
+    },
+    {
+      "id": "noblewoman_costume_v8",
+      "prompt": "adult human noblewoman, golden brown rolled hair, green eyes, oval face, ivory high-collar blouse, wine red velvet jacket, long split plum skirt, dark riding boots, pearl brooch, compact adult proportions, balanced limbs, natural joints, hand-drawn 2D fantasy RPG, warm fine ink outlines, two-tone cel shading, soft secondary shadows, graphic hair highlights",
+      "seeds": [
+        321
+      ],
+      "options": {
+        "profile_id": "noblewoman",
+        "size": [
+          640,
+          960
+        ],
+        "steps": 30,
+        "guidance_scale": 6.5,
+        "single_character": true,
+        "framing_retry": true,
+        "negative_detail": "architecture, pillars, floor shadow, wrong costume",
+        "view": "front",
+        "pose": "neutral",
+        "draft": true,
+        "strength": 0.78
+      },
+      "matte": true,
+      "layout": true
+    }
+  ],
+  "purpose": "art_candidate"
+}

@@ -90,8 +90,8 @@ class Review1017(unittest.TestCase):
                     self.assertIn("compact adult proportions",args[name])
                     self.assertIn("cel shading",args[name])
 
-    def test_guard_text_route_and_gender_negative(self):
-        self.assertFalse(preferred_draft("guard","front",False))
+    def test_guard_costume_route_and_gender_negative(self):
+        self.assertTrue(preferred_draft("guard","front",False))
         self.assertTrue(preferred_draft("klyvra_dark_elf","front",False))
         self.assertFalse(preferred_draft("witch","front",True))
         args=bounded_prompts(SimpleNamespace(tokenizer=Tok(),tokenizer_2=Tok()),profile_prompt("guard","front","neutral"),True,True,view="front",pose="neutral",profile_id="guard")

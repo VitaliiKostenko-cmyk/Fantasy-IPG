@@ -1,0 +1,91 @@
+{
+  "profiles": [
+    {
+      "id": "sdxl_quality",
+      "config": {
+        "family": "sdxl",
+        "cpu_dtype": "bfloat16",
+        "model_variant": "fp16",
+        "scheduler": "dpmpp_2m_karras"
+      }
+    }
+  ],
+  "cases": [
+    {
+      "id": "bartender_costume_v8",
+      "prompt": "adult human innkeeper woman, auburn curly hair, brown eyes, freckles, cream linen blouse, burgundy waistcoat, brown work skirt, dark ankle boots, ochre waist apron, compact adult proportions, balanced limbs, natural joints, hand-drawn 2D fantasy RPG, warm fine ink outlines, two-tone cel shading, soft secondary shadows, graphic hair highlights",
+      "seeds": [
+        331
+      ],
+      "options": {
+        "profile_id": "bartender",
+        "size": [
+          640,
+          960
+        ],
+        "steps": 30,
+        "guidance_scale": 6.5,
+        "single_character": true,
+        "framing_retry": true,
+        "negative_detail": "architecture, pillars, floor shadow, wrong costume",
+        "view": "front",
+        "pose": "neutral",
+        "draft": true,
+        "strength": 0.78
+      },
+      "matte": true,
+      "layout": true
+    },
+    {
+      "id": "rabbitfolk_costume_v8",
+      "prompt": "adult rabbitfolk woman, cream rabbit ears, short peach brown hair, green eyes, small rabbit tail, teal courier coat, cream fitted shirt, brown trousers, dark travel boots, orange neck scarf, compact adult proportions, balanced limbs, natural joints, hand-drawn 2D fantasy RPG, warm fine ink outlines, two-tone cel shading, soft secondary shadows, graphic hair highlights",
+      "seeds": [
+        341
+      ],
+      "options": {
+        "profile_id": "rabbitfolk",
+        "size": [
+          640,
+          960
+        ],
+        "steps": 30,
+        "guidance_scale": 6.5,
+        "single_character": true,
+        "framing_retry": true,
+        "negative_detail": "architecture, pillars, floor shadow, wrong costume",
+        "view": "front",
+        "pose": "neutral",
+        "draft": true,
+        "strength": 0.78
+      },
+      "matte": true,
+      "layout": true
+    },
+    {
+      "id": "catfolk_costume_v8",
+      "prompt": "adult catfolk woman, dark auburn long hair, cat ears, amber eyes, cat tail, charcoal explorer jacket, burgundy tunic, dark trousers, black lace-up boots, bronze shoulder clasp, compact adult proportions, balanced limbs, natural joints, hand-drawn 2D fantasy RPG, warm fine ink outlines, two-tone cel shading, soft secondary shadows, graphic hair highlights",
+      "seeds": [
+        351
+      ],
+      "options": {
+        "profile_id": "catfolk",
+        "size": [
+          640,
+          960
+        ],
+        "steps": 30,
+        "guidance_scale": 6.5,
+        "single_character": true,
+        "framing_retry": true,
+        "negative_detail": "architecture, pillars, floor shadow, wrong costume",
+        "view": "front",
+        "pose": "neutral",
+        "draft": true,
+        "strength": 0.78
+      },
+      "matte": true,
+      "layout": true
+    }
+  ],
+  "purpose": "art_candidate"
+}

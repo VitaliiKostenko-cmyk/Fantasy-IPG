@@ -27,7 +27,7 @@ jobs:
       - name: Test graphics tools, APIs and actual tiny SDXL denoising
         env:
           KLYVRA_REQUIRE_DIFFUSERS: '1'
-        run: python -m unittest -v test_graphics_generation test_diffusers_contract test_sprite_tools test_real_diffusion test_pose_training test_reference_trial test_reference_metrics test_reference_stability test_reference_compare test_roi_refinement test_lora_readiness test_lora_pilot test_studio_refine test_studio_103 test_studio_train test_studio_105 test_studio_106 test_studio_107 test_studio_108 test_studio_109 test_studio_1010 test_studio_1011 test_studio_1012 test_studio_1013 test_studio_1014 test_studio_1015 test_studio_1016 test_studio_1017 test_studio_1018
+        run: python -m unittest -v test_graphics_generation test_diffusers_contract test_sprite_tools test_real_diffusion test_pose_training test_reference_trial test_reference_metrics test_reference_stability test_reference_compare test_roi_refinement test_lora_readiness test_lora_pilot test_studio_refine test_studio_103 test_studio_train test_studio_105 test_studio_106 test_studio_107 test_studio_108 test_studio_109 test_studio_1010 test_studio_1011 test_studio_1012 test_studio_1013 test_studio_1014 test_studio_1015 test_studio_1016 test_studio_1017 test_studio_1018 test_studio_1019
   pretrained-smoke:
     if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[pretrained]')
     runs-on: ubuntu-latest
@@ -57,6 +57,11 @@ jobs:
           if-no-files-found: warn
   sdxl-pretrained-smoke:
     if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[sdxl-pretrained]') || contains(github.event.head_commit.message, '[sdxl-quality]') || contains(github.event.head_commit.message, '[sdxl-profile]')
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        batch: ${{ fromJSON(contains(github.event.head_commit.message, '[sdxl-profile]') && '["a","b","c"]' || '["default"]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     defaults:
@@ -76,12 +81,20 @@ jobs:
         env:
           QUALITY_TRIAL: ${{ contains(github.event.head_commit.message, '[sdxl-quality]') }}
           PROFILE_TRIAL: ${{ contains(github.event.head_commit.message, '[sdxl-profile]') }}
+          ROSTER_BATCH: ${{ matrix.batch }}
           OMP_NUM_THREADS: '4'
           MKL_NUM_THREADS: '4'
         run: |
           spec=benchmark_sdxl_cpu.json
           if [[ "$QUALITY_TRIAL" == "true" ]]; then spec=benchmark_sdxl_quality.json; fi
-          if [[ "$PROFILE_TRIAL" == "true" ]]; then spec=benchmark_sdxl_profile.json; fi
+          if [[ "$PROFILE_TRIAL" == "true" ]]; then
+            case "$ROSTER_BATCH" in
+              a) spec=benchmark_sdxl_profile.json ;;
+              b) spec=benchmark_sdxl_roster_b.json ;;
+              c) spec=benchmark_sdxl_roster_c.json ;;
+              *) exit 1 ;;
+            esac
+          fi
           python cpu_preflight.py "$spec" ci-sdxl-manifest.json ci-sdxl-preflight.json
       - name: Run selected pretrained SDXL benchmark
         timeout-minutes: 25
@@ -93,7 +106,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: klyvra-sdxl-pretrained-cpu
+          name: klyvra-sdxl-pretrained-cpu-${{ matrix.batch }}
           path: |
             KLYVRA_9.0_EXE_Edition_Source/ci-sdxl/
             KLYVRA_9.0_EXE_Edition_Source/ci-sdxl-preflight.json

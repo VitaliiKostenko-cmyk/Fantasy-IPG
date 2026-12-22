@@ -7,14 +7,14 @@ from PIL import Image, ImageDraw
 from pose_guides import joints, HEAD_HEIGHT
 from math import hypot
 
-DRAFT_REVISION="original_clothed_fantasy_layout_v7"
+DRAFT_REVISION="original_clothed_fantasy_layout_v8"
 DRAFT_STRENGTH=.88
 DRAFT_RETRY_STRENGTH=.80
 DRAFT_VIEWS=("front","threequarter")
 DRAFT_POSES=("neutral","alert","seated")
 
 # Original material/color guides, not reference likeness or training images.
-# The generic geometry is unchanged; these are only spatial color hints.
+# The generic geometry is unchanged; named profiles also add costume geometry.
 PROFILE_PALETTES={
  "elf_blonde":("#bc925f","#916b47","#505738","#364027","#e1bc9f","#be967e","#d9ad61","#f3d38f","#79563d","#c18c41","#f8f1e7"),
  "guard":("#485371","#303a55","#353a48","#252a36","#dfbba1","#b99080","#323950","#687292","#33313f","#bdab85","#f2efe7"),
@@ -50,6 +50,9 @@ def make_draft(size, view="front", pose="neutral", *, wide_margin=False,profile_
     # Enough margin even on alert poses with wide arms. Do not crop the guide.
     minx=min(x for x,y in p.values())-.53; maxx=max(x for x,y in p.values())+.53
     miny=min(0,min(y for x,y in p.values())-.42);maxy=max(y for x,y in p.values())+.45
+    if profile_id=="rabbitfolk":miny=min(miny,-.90)
+    if profile_id in ("klyvra_dark_elf","catfolk"):miny=min(miny,-.40)
+    if profile_id=="catfolk":maxx=max(maxx,1.85)
     if type(wide_margin) is not bool:raise ValueError("wide_margin must be boolean")
     width_budget,height_budget=(.75,.78) if wide_margin else (.80,.86)
     scale=min(w*width_budget/(maxx-minx),h*height_budget/(maxy-miny))
@@ -89,10 +92,35 @@ def make_draft(size, view="front", pose="neutral", *, wide_margin=False,profile_
         poly([offset(x,y,ra*.45),offset(X,Y,rb*.48),B,A],shade,None)
         # Blend the seam at the parent into the same solid colour.
         oval((x,y),ra*.74,ra*.74,color)
+    # Distinct clothing silhouette behind the fixed joint rig. Opaque
+    # garments, illustrated hints only, no copied character pixels.
+    if profile_id=="klyvra_dark_elf":
+        hem_y=3.72 if pose=="seated" else 5.16
+        cape=[(-.47,1.07),(-.84,1.21),(-1.10,hem_y),(-.33,hem_y-.22),
+              (.12,hem_y-.10),(.99,hem_y-.62),(.80,1.24),(.38,1.10)]
+        shape(cape,shadow)
+        d.line([point(project(q)) for q in cape[1:6]],fill=metal,width=max(1,round(.045*scale)))
+    elif profile_id=="catfolk":
+        # Tail is kept behind the coat, outside the leg silhouette.
+        tail=[(.52,2.95),(1.23,3.18),(1.61,2.96),(1.74,2.63),(1.63,2.41)]
+        d.line([point(project(q)) for q in tail],fill=ink,width=max(3,round(.17*scale)),joint="curve")
+        d.line([point(project(q)) for q in tail],fill=hair,width=max(2,round(.12*scale)),joint="curve")
     # Legs behind tunic. Distinct tapered calves and practical short boots.
     for side in ("r","l"):
         tapered(side+"_hip",side+"_knee",.28,.19,pants,pants_dark)
         tapered(side+"_knee",side+"_ankle",.215,.125,pants,pants_dark)
+        if profile_id in ("guard","klyvra_dark_elf","elf_blonde","forest_elf","noblewoman","catfolk"):
+            # Tall boot shaft, not an ankle shoe. Keep feet at the same rig anchors.
+            a,b=side+"_knee",side+"_ankle"
+            tapered(a,b,.205,.139,boot_color,shadow)
+            x1,y1=xy[a]
+            oval((x1,y1),.225,.09,boot_color,ink)
+            if profile_id=="klyvra_dark_elf":
+                x2,y2=xy[b]
+                for t in (.25,.43,.61):
+                    xx=x1+(x2-x1)*t;yy=y1+(y2-y1)*t
+                    d.line([(xx-.07*scale,yy-.045*scale),(xx+.07*scale,yy+.045*scale)],fill=metal,width=max(1,round(.014*scale)))
+                    d.line([(xx+.07*scale,yy-.045*scale),(xx-.07*scale,yy+.045*scale)],fill=metal,width=max(1,round(.014*scale)))
         x,y=xy[side+"_ankle"]
         sign=-1 if side=="r" else 1
         if view=="threequarter":sign=1
@@ -130,6 +158,43 @@ def make_draft(size, view="front", pose="neutral", *, wide_margin=False,profile_
            (.73,1.65),(.83,1.32),(.67,1.16),(.30,1.03)],coat)
     shape([(.46,1.48),(.73,1.65),(.58,2.16),(.48,2.55),
            (.94,3.00),(.85,hem),(.34,hem),(.24,2.93),(.30,2.31)],shadow,None)
+    # Costume-specific shapes, not only recolors. Keep these on the torso
+    # and leave exposed hands visible. The seated hem does not cross knees.
+    if profile_id=="guard":
+        # Quilted navy gambeson and small metal pauldrons.
+        for sx in (-1,1):
+            shape([(sx*.35,1.16),(sx*.70,1.13),(sx*.86,1.32),(sx*.74,1.51),(sx*.43,1.42)],"#b7bec7")
+        for yy in (1.63,1.88,2.13,2.38):
+            d.line([point(project((-.40,yy))),point(project((.40,yy+.10)))],fill=shadow,width=max(1,round(.016*scale)))
+            d.line([point(project((.40,yy))),point(project((-.40,yy+.10)))],fill=shadow,width=max(1,round(.016*scale)))
+    elif profile_id=="klyvra_dark_elf":
+        # Closed bodice and gold edging across the shoulders.
+        shape([(-.75,1.16),(-.18,1.23),(0,1.43),(.18,1.23),(.75,1.16),(.64,1.50),(0,1.66),(-.64,1.50)],shadow)
+        d.line([point(project(q)) for q in [(-.70,1.43),(0,1.62),(.70,1.43)]],fill=metal,width=max(1,round(.04*scale)))
+        oval(point(project((0,1.59))),.095,.075,metal,ink)
+        for sx in (-1,1):
+            d.line([point(project((sx*.44,1.69))),point(project((sx*.40,2.51)))],fill=metal,width=max(1,round(.022*scale)))
+    elif profile_id in ("noblewoman","witch","bartender"):
+        end=3.50 if pose=="seated" else {"noblewoman":4.72,"witch":4.52,"bartender":4.02}[profile_id]
+        shape([(-.48,2.62),(-.94,end),(-.12,end-.10),(0,3.00),(.14,end-.08),(.94,end),(.48,2.62)],shadow)
+        if profile_id=="bartender":
+            shape([(-.46,2.69),(.46,2.69),(.58,end-.15),(-.58,end-.15)],metal)
+        elif profile_id=="noblewoman":
+            shape([(-.26,1.17),(0,1.35),(.26,1.17),(.23,1.91),(-.23,1.91)],"#e9dcc4")
+        else:
+            oval(point(project((0,1.60))),.085,.09,metal,ink)
+    elif profile_id=="elf_blonde":
+        shape([(-.58,1.37),(-.16,1.35),(0,1.65),(.16,1.35),(.58,1.37),(.46,2.50),(-.46,2.50)],"#904a3c")
+    elif profile_id=="forest_elf":
+        for sx in (-1,1):
+            x,y=xy[("r" if sx<0 else "l")+"_wrist"]
+            oval((x,y),.13,.075,metal,ink)
+        shape([(-.08,2.55),(.12,2.39),(.21,2.55),(.02,2.71)],metal)
+    elif profile_id=="rabbitfolk":
+        shape([(-.40,1.14),(.37,1.19),(.32,1.44),(-.38,1.40)],"#c27c4c")
+    elif profile_id=="catfolk":
+        shape([(-.24,1.16),(.24,1.16),(.22,2.54),(-.22,2.54)],"#70404c")
+        oval(point(project((.54,1.38))),.075,.075,metal,ink)
     # Neck and opaque raised collar overlap the shirt, not a gap.
     oval(xy["neck"],.205,.235,skin)
     shape([(-.31,1.12),(-.26,1.34),(0,1.46),(.26,1.34),(.31,1.12),
@@ -143,6 +208,27 @@ def make_draft(size, view="front", pose="neutral", *, wide_margin=False,profile_
     # Face is not copied from any reference; no character likeness encoded.
     center=p["nose"][0]
     def head(dx,yy):return point((center+dx,yy))
+    # Readable species and hairstyle silhouette, with ears/hair reserved
+    # in framing bounds. Face marks remain a generic adult guide.
+    if profile_id in ("elf_blonde","klyvra_dark_elf","forest_elf"):
+        for sx in (-1,1):
+            poly([head(sx*.29,.48),head(sx*.72,.42),head(sx*.47,.70)],skin,ink)
+    if profile_id=="rabbitfolk":
+        for sx in (-1,1):
+            poly([head(sx*.13,.13),head(sx*.40,-.79),head(sx*.48,-.66),head(sx*.37,.12)],"#e9ddc8",ink)
+            poly([head(sx*.23,.05),head(sx*.39,-.62),head(sx*.39,-.48),head(sx*.33,.07)],skin_dark,None)
+    elif profile_id=="catfolk":
+        for sx in (-1,1):
+            poly([head(sx*.15,.12),head(sx*.43,-.30),head(sx*.53,.20)],hair,ink)
+    if profile_id in ("klyvra_dark_elf","noblewoman"):
+        oval(head(.06,-.055),.30,.29,hair,ink)
+        oval(head(.015,-.10),.18,.10,highlight)
+    if profile_id in ("witch","catfolk","elf_blonde","forest_elf","bartender"):
+        for sx in (-1,1):
+            poly([head(sx*.29,.24),head(sx*.49,.38),head(sx*.44,1.20),head(sx*.23,1.12)],hair,ink)
+            if profile_id in ("elf_blonde","forest_elf"):
+                for yy in (.72,.90,1.08):
+                    oval(head(sx*.38,yy),.08,.10,hair,ink)
     d.ellipse([head(-.47,0),head(.47,HEAD_HEIGHT)],fill=hair,outline=ink,width=max(1,round(.018*scale)))
     poly([head(dx,yy) for dx,yy in ((-.36,.30),(-.375,.60),(-.30,.76),(-.18,.89),
             (0,.98),(.19,.88),(.31,.75),(.36,.59),(.35,.30))],skin)

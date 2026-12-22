@@ -25,6 +25,7 @@ PROFILE = {
 # pretrained style model. The original dark-elf record remains byte-compatible
 # with 10.15 local imports; all other entries are proposed original designs.
 STYLE_LOCK = "tenko_original_cel_rpg_v1"
+PROFILE_CONDITIONING_REVISION = "tenko_costume_conditioning_v2"
 PROFILE_STYLE = (
     "hand-drawn 2D fantasy RPG", "warm fine ink outlines",
     "two-tone cel shading", "soft secondary shadows", "graphic hair highlights",
@@ -86,11 +87,12 @@ def profile_prompt(profile_id,view,pose):
     return ", ".join(visible_identity(profile_id,view)+p["wardrobe"]+p["body"]+p["style"])
 
 def preferred_draft(profile_id,view,has_reference):
-    """The guard's composition draft produced a visibly wrong identity in
-    run 51039931511. Use an experimental text-only route for that profile,
-    keeping reference-conditioned generation and other profiles unchanged."""
+    """Original v8 costume-specific guide for all unreferenced supported views.
+    The guard text-only 10.18 result included architecture; retry with a
+    jacket/armor guide rather than the previous generic mannequin.
+    """
     profile_record(profile_id)
-    return not has_reference and profile_id!="guard" and view in ("front","threequarter")
+    return not has_reference and view in ("front","threequarter")
 
 def roster_status(store):
     """Local reference presence never implies image quality or ML permission."""

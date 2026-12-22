@@ -159,12 +159,34 @@ def apply_profile_floor_gate(image,report,*,profile_id=None,pose=None):
     Restrict to the approved dark-boot/cape design, never delete any pixels,
     and don't infer an accessory as a defect in other designs or seated poses.
     """
-    if profile_id!="klyvra_dark_elf" or pose not in ("neutral","alert") or not report.get("bbox") or max(image.size)>1536:
+    if not profile_id or pose not in ("neutral","alert") or not report.get("bbox") or max(image.size)>1536:
         return report
     import numpy as np
     from ground_shadow_repair import _components
     x,y,X,Y=report["bbox"]; w=X-x; h=Y-y
     if w<60 or h<120:return report
+    # Run 51046832653: most of a low-contrast blue-gray ellipse was
+    # removed, but disconnected gray flecks survived well outside the
+    # dark elf's boots. Detect sizeable, detached, pale peripheral pieces
+    # instead of declaring a clean matte or erasing valid clothing.
+    top=Y-round(h*.18)
+    a=np.asarray(image.convert("RGBA").crop((x,top,X,Y))).astype(np.int16)
+    fragments=[]
+    for pts in _components(a[:,:,3]>=128):
+        yy,xx=pts.T
+        pw=int(xx.max()-xx.min()+1);ph=int(yy.max()-yy.min()+1)
+        if (yy.min()==0 or len(pts)<max(36,w*h*.0006) or
+                pw>w*.22 or ph>h*.08 or not (xx.max()<w*.18 or xx.min()>w*.82)):
+            continue
+        rgb=a[yy,xx,:3];lum=rgb.mean(1)
+        neutral=(lum>=150)&(lum<=245)&(np.ptp(rgb,axis=1)<=42)
+        if neutral.mean()>=.90:
+            fragments.append({"box":[x+int(xx.min()),top+int(yy.min()),x+int(xx.max()+1),top+int(yy.max()+1)],"pixels":len(pts)})
+    if fragments:
+        report["profile_shadow_fragments"]=fragments
+        report["issues"]=list(dict.fromkeys(report["issues"]+["possible_profile_shadow_fragment"]))
+        report["passed"]=False
+    if profile_id!="klyvra_dark_elf":return report
     top=Y-round(h*.23)
     a=np.asarray(image.convert("RGBA").crop((x,top,X,Y))).astype(np.int16)
     rgb=a[:,:,:3]; lum=rgb.mean(2)

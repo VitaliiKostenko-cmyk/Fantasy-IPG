@@ -275,3 +275,23 @@ identity or new approved artwork. Dark elf uses a pale blue-gray backdrop and
 a no-fur-collar negative; actual quality is unverified. Three-case SDXL trial
 covers edit → text → edit (elf, guard, forest elf). Local approved training
 set remains two eligible samples from one family; no independent rights added.
+
+### 10.19 — costume-specific guides and nine-profile benchmark
+
+Run 51046832653 completed three real SDXL renders (206.606, 201.712,
+159.727 seconds; two warm mode switches, zero repeated load seconds).
+Dark elf: incorrect skin/hair/cape/boot identity, detached matte residue.
+Guard: architectural arch/pillars touching the frame, matte rejected.
+Forest elf: technically isolated, insufficient face/costume fidelity.
+None are artistically approved. New disconnected lower peripheral
+neutral-fragment guard flags the 358-pixel real-run remnant without
+changing pixels. Retain the exact raw/matte/layout rejection hashes.
+
+V8 guides are distinct spatial costume priors, not final art: gold-edged
+cape, tall boots, pauldrons/quilted torso, split skirts/robe, apron,
+braids, animal ears and a tail. Fixed rig and profile SHA-256 retained.
+Use 0.78 draft strength experimentally for profile generations; wardrobe
+priority on encoder 2 complements identity on encoder 1. Three CI batches
+cover all nine original clothed designs with one 640x960 seed each.
+No external screenshot, guide, or rejected benchmark image is a training
+reference. Local LoRA remains blocked by the independent-family gate.
