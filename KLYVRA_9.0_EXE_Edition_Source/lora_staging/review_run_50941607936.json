@@ -1,0 +1,66 @@
+{
+  "run": 50941607936,
+  "art_approved": 0,
+  "reviewed": [
+    {
+      "case": "approved_elf_profile",
+      "seed": 137,
+      "reason": "Pale human skin, purple hair, wrong cape, boots and extraneous floor decoration. Technical success is not art approval.",
+      "technical_recheck": {
+        "passed": false,
+        "issues": [
+          "possible_profile_floor_ornament"
+        ],
+        "size": [
+          640,
+          960
+        ],
+        "transparent_fraction": 0.7557,
+        "foreground_fraction": 0.2443,
+        "low_alpha_fraction": 0.0,
+        "visible_border_fraction": 0.0,
+        "fragment_fraction": 0.0019,
+        "frame_contact": false,
+        "margins": {
+          "left": 0.1391,
+          "top": 0.0802,
+          "right": 0.1203,
+          "bottom": 0.0875
+        },
+        "bbox": [
+          89,
+          77,
+          563,
+          876
+        ],
+        "secondary_foreground_regions": [],
+        "panel_bands": [],
+        "major_regions": 1,
+        "requires_human_review": true,
+        "anatomy_verified": false,
+        "style_verified": false,
+        "profile_floor_ornament_regions": [
+          {
+            "box": [
+              92,
+              760,
+              230,
+              874
+            ],
+            "pixels": 3813
+          },
+          {
+            "box": [
+              409,
+              771,
+              563,
+              876
+            ],
+            "pixels": 4125
+          }
+        ]
+      }
+    }
+  ],
+  "dataset_changed": false
+}

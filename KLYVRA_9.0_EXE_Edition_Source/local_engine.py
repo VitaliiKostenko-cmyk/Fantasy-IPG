@@ -189,20 +189,25 @@ def bounded_prompts(pipe, prompt, sprite, single_character=False, negative_detai
         if tok2 is not None:
             args["negative_prompt_2"]=fit_negative_clauses(tok2,negative_detail,defects,framing_defects,ART_NEGATIVE_CORE)
     if profile_id is not None:
-        from character_profiles import profile_prompt,profile_record
-        if prompt!=profile_prompt(profile_id,view,pose):raise ValueError("Profile prompt must preserve approved identity and wardrobe")
+        from character_profiles import profile_prompt,profile_record,visible_identity,PROFILE_ID
+        if prompt!=profile_prompt(profile_id,view,pose):raise ValueError("Profile prompt must preserve canonical identity and wardrobe")
         p=profile_record(profile_id)
-        identity=[x for x in p["identity"] if view!="back" or x!="magenta eyes"]
-        # Deliberately allocate both CLIP budgets to the same approved wardrobe
-        # instead of letting generic art suffixes displace distinctive costume.
-        core="one full-body sprite, white background, clear margins, "+structured+", adult medieval fantasy"
-        args["prompt"]=fit_negative_clauses(tok,core,", ".join(identity),", ".join(p["wardrobe"]),", ".join(p["style"]),", ".join(p["body"]))
+        identity=visible_identity(profile_id,view)
+        # Compact, explicit identity + style anchors in BOTH encoders. Reserve
+        # a wardrobe slot for footwear, then add other complete descriptors.
+        pose_text= {"neutral":"standing", "alert":"ready stance", "seated":"seated"}[pose]
+        view_text= {"front":"front view", "threequarter":"three-quarter view", "side":"side profile", "back":"rear view"}[view]
+        core=f"full-body, solo, {view_text}, {pose_text}, white background, cel shading"
+        shoes=next((v for v in p["wardrobe"] if "boots" in v),"")
+        primary=", ".join(identity[:4])
+        art="fine ink contours, compact adult proportions, graphic hair highlights, medieval fantasy"
+        args["prompt"]=fit_negative_clauses(tok,core,primary,p["wardrobe"][0],shoes,art,", ".join(identity[4:]),", ".join(p["wardrobe"][1:]),", ".join(p["body"]))
         if tok2 is not None:
-            args["prompt_2"]=fit_negative_clauses(tok2,"full body, plain white background, two-tone cel shading, "+structured,
-                   identity[0],", ".join(p["wardrobe"]),", ".join(identity[1:]),", ".join(p["body"]),", ".join(p["style"]))
-        negatives="wrong costume, short cape, ankle boots, modern streetwear, giant armor, long legs, chibi, cropped head, cropped feet, extra limbs, malformed hands, ground shadow"
-        args["negative_prompt"]=fit_negative_clauses(tok,negatives,negative_detail,ART_NEGATIVE_CORE)
-        if tok2 is not None:args["negative_prompt_2"]=fit_negative_clauses(tok2,negative_detail,negatives,ART_NEGATIVE_CORE)
+            args["prompt_2"]=fit_negative_clauses(tok2,core,primary,p["wardrobe"][0],shoes,", ".join(p["wardrobe"][1:]),art,", ".join(identity[4:]))
+        negatives="wrong costume, cropped head, cropped feet, extra limbs, malformed hands, chibi, ground shadow, pedestal, floor ornament, decorative border, magic circle, modern streetwear"
+        specific="purple hair, pale human skin, short cape, ankle boots" if profile_id==PROFILE_ID else ""
+        args["negative_prompt"]=fit_negative_clauses(tok,negatives,specific,negative_detail,ART_NEGATIVE_CORE)
+        if tok2 is not None:args["negative_prompt_2"]=fit_negative_clauses(tok2,specific,negatives,ART_NEGATIVE_CORE,negative_detail)
     return args
 
 
@@ -368,6 +373,7 @@ def qc_retry_negative(issues):
       "raw_frame_contact":"cropped head, cropped boots, figure touching frame",
       "possible_enclosed_background":"white spaces between body and arms, enclosed background pockets",
       "possible_pale_floor_residue":"cast shadow, pale floor shadow, floor, shadow under feet",
+      "possible_profile_floor_ornament":"floor ornament, magic circle, ground ribbon, pedestal",
       "possible_ground_shadow":"ground shadow, floor, stray signature, isolated background",
     }
     return ", ".join(dict.fromkeys(hints[k] for k in issues if k in hints))[:500]
@@ -850,6 +856,7 @@ class LocalEngine:
                                      art_revision=ART_REVISION if single_character and sprite else None,
                                      requested_view=view, requested_pose=pose,
                                      character_profile=profile_id,
+                                     character_style_lock=(__import__("character_profiles").STYLE_LOCK if profile_id else None),
                                      character_profile_sha256=(__import__("character_profiles").profile_sha256(profile_id) if profile_id else None),
                                      composition_draft=draft, draft_pixel_sha256=draft_hash, draft_revision=draft_revision,
                                      draft_wide_margin=bool(draft and framing_retry),
@@ -1046,6 +1053,9 @@ class LocalEngine:
                 image.save(raw,format="PNG")
                 status("Перевіряю фон та силует…")
                 image,matte_method,qc,matte_errors=self.matte_candidate(image)
+                if profile_id is not None:
+                    from studio_sprite_qc import apply_profile_floor_gate
+                    apply_profile_floor_gate(image,qc,profile_id=profile_id,pose=pose)
                 if stop(): raise GenerationCancelled("Генерацію зупинено.")
                 base_generation=self.last_run
                 repair_audit=None
@@ -1074,7 +1084,8 @@ class LocalEngine:
                             candidate_sha256=hashlib.sha256(path.read_bytes()).hexdigest(),retry_negative_detail=feedback,framing_retry=framing_retry,
                             art_review=art_checklist(view,pose))
                 if profile_id:
-                    report["profile_review"]={"id":profile_id,"required_wardrobe_match":None,"required_identity_match":None,
+                    from character_profiles import STYLE_LOCK
+                    report["profile_review"]={"id":profile_id,"style_lock":STYLE_LOCK,"reference_conditioned":identity is not None,"required_wardrobe_match":None,"required_identity_match":None,
                          "required_proportion_match":None,"status":"pending_human_review","verified":False}
                 path.with_suffix(".json").write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf-8")
                 if qc["passed"]:

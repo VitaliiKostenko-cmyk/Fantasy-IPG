@@ -321,6 +321,30 @@
       "sha256": "6283407a5148cf418f369dfcb7d858521b211c23de8afd11eb55743b5ca4dea9",
       "pixel_sha256": "d8fe5a9a1d0e75a7641007ffc8ed5e19858387908618482c0a7f857e403f1526",
       "reason": "Dark trousers and enclosed gaps improved; hands on hips, sleeves and fingers remain defective; pale floor residue connected near both boots."
+    },
+    {
+      "run": 50941607936,
+      "case": "approved_elf_profile",
+      "kind": "raw",
+      "sha256": "c499d28b884dd7ab62aff858de0b36ed4063c5f89ba2954f13a7861590a616a5",
+      "pixel_sha256": "09ce8a2a610ec4160e6a7985245059d12d2c1b74acc52cc535541d6585429c1c",
+      "reason": "Text-only profile drift: wrong skin, hair, cape and boots; stylized floor ornament; not approved."
+    },
+    {
+      "run": 50941607936,
+      "case": "approved_elf_profile",
+      "kind": "matte",
+      "sha256": "596eb8b1a4ebe98065f65c6eacd31d073a093cd996c046743f5a36703cee3beb",
+      "pixel_sha256": "2cc009764766cb5664e5058031dbf313105aa2b9892c95e79cb6e3fc93755ae4",
+      "reason": "Text-only profile drift: wrong skin, hair, cape and boots; stylized floor ornament; not approved."
+    },
+    {
+      "run": 50941607936,
+      "case": "approved_elf_profile",
+      "kind": "layout",
+      "sha256": "4a722a286a2563c10689deb4884a4c0a85ce29de1243086f008495f043d01763",
+      "pixel_sha256": "08960edb85e9b9f48075a6e4843bf3240bb219cf1c19cbeb09236fd62e197f4f",
+      "reason": "Text-only profile drift: wrong skin, hair, cape and boots; stylized floor ornament; not approved."
     }
   ]
 }

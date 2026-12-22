@@ -16,7 +16,7 @@ from studio_assets import SpriteLibrary, digest
 from studio_refine import refine_candidate, retry_mask
 from wardrobe_layers import export_wardrobe
 from character_art import validate_direction
-from character_profiles import PROFILE_ID, profile_record, profile_prompt, profile_sha256, ProfileReferences
+from character_profiles import PROFILE_ID, profile_record, profile_prompt, profile_sha256, ProfileReferences, roster_status, STYLE_LOCK
 from studio_lora import TrainingStudio
 from studio_gpu import gpu_smoke
 from studio_train import train_pilot, checked_weights, STYLE_TRIGGER
@@ -52,11 +52,11 @@ class SimpleApp:
         self.refs=[];self.busy=False;self.q=queue.Queue();self.stop=threading.Event()
         self.previews=[];self.current=None;self.active_prompt=None;self.phase='Готово';self.started=0
         bg='#14201b'; panel='#24352c'; ink='#e9eee5'; muted='#a3b5a7'; accent='#b7d39c'
-        win.title('KLYVRA • Local Studio 10.15'); win.geometry('960x760'); win.minsize(480,480);win.configure(bg=bg)
+        win.title('KLYVRA • Local Studio 10.16'); win.geometry('960x760'); win.minsize(480,480);win.configure(bg=bg)
         win.protocol('WM_DELETE_WINDOW',self.close)
         header=tk.Frame(win,bg=bg);header.pack(fill='x',padx=26,pady=(18,8))
         tk.Label(header,text='✦  K L Y V R A',bg=bg,fg=accent,font=('Segoe UI',16,'bold')).pack(side='left')
-        tk.Label(header,text='LOCAL / 10.15',bg=bg,fg=muted,font=('Segoe UI',10)).pack(side='right')
+        tk.Label(header,text='LOCAL / 10.16',bg=bg,fg=muted,font=('Segoe UI',10)).pack(side='right')
         footer=tk.Frame(win,bg=bg);footer.pack(side='bottom',fill='x',padx=26,pady=(8,18))
         self.status=tk.Label(footer,text='Готово • напишіть «Допомога»',bg=bg,fg=muted,font=('Segoe UI',10),wraplength=720)
         self.status.pack(fill='x',pady=(0,6))
@@ -176,7 +176,7 @@ class SimpleApp:
         options={'reference':str(reference) if reference else None,'control':str(control) if control else None,'identity':str(identity) if identity else None,'style':style,'view':view,'pose':pose,'guided':guided,'draft':draft}
         extra={}
         if profile_id is not None:
-            options.update(character_profile=profile_id,profile_sha256=profile_sha256(profile_id),identity_sha256=expected_reference_sha)
+            options.update(character_profile=profile_id,profile_sha256=profile_sha256(profile_id),identity_sha256=expected_reference_sha,style_lock=STYLE_LOCK)
             extra["profile_id"]=profile_id
         try:
             result=engine.generate_checked(english,status,reference=reference,identity=identity,control=control,stop=self.stop.is_set,view=view,pose=pose,guided=guided,draft=draft,**extra)
@@ -236,9 +236,7 @@ class SimpleApp:
         if action=='help':return HELP,None
         if action=='assets':return self.library.list_text(),None
         if action=='character_profiles':
-            p=profile_record(PROFILE_ID)
-            attached=ProfileReferences(DATA/'CharacterProfiles').get(PROFILE_ID)
-            return (p["id"]+" • "+p["revision"]+"\nОдяг: "+", ".join(p["wardrobe"])+"\nРеференс: "+("збережено локально" if attached else "не імпортовано; текстова генерація"),None)
+            return roster_status(ProfileReferences(DATA/'CharacterProfiles')),None
         if action=='profile_reference':
             if len(refs)!=1:raise ValueError("Прикріпіть один затверджений спрайт у костюмі.")
             rec=ProfileReferences(DATA/'CharacterProfiles').attach(args[0],refs[0])

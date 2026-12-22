@@ -201,6 +201,9 @@ def run_manifest(manifest_path, output, factory=LocalEngine, status=print, *, ma
                                             apply_draft_detail_gate(candidate,row["studio_qc"])
                                             from studio_sprite_qc import apply_floor_residue_gate
                                             apply_floor_residue_gate(candidate,row["studio_qc"],pose=opts.get("pose"))
+                                        if opts.get("profile_id"):
+                                            from studio_sprite_qc import apply_profile_floor_gate
+                                            apply_profile_floor_gate(candidate,row["studio_qc"],profile_id=opts["profile_id"],pose=opts.get("pose"))
                                         row["studio_qc"]["raw_edge_evidence"]=raw_edges
                                         if row["matte"].get("enclosed_gap_qc_issue"):
                                             row["studio_qc"]["issues"].append("possible_enclosed_background")

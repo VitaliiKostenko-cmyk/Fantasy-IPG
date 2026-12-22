@@ -215,3 +215,20 @@ Both 640×960 drafts passed 10.13 technical checks, but the elf has an unwanted 
 ### 10.15 — approved original character profile
 The user approved a restored original lavender-skinned elf in the purplish-gold medieval outfit and separately approved a neutral base-layer study as the visual proportion target. Fixed prompt profile `klyvra_dark_elf` records identity, body, wardrobe and cel-shaded style separately; the dialogue supports explicit local reference import with SHA-256, controlled view and pose, and a hash-bound retry. Unlike arbitrary img2img edits, a locked profile's canonical prompt is not automatically rewritten on retries, and experimental LoRA is excluded. It is a text/IP-Adapter constraint, not a guarantee of pixel-exact clothing or anatomical geometry. No new private artwork is distributed in the repository. The user confirmed permission for local ML only on the clothed reference. Two eligible samples share one design family, so independent-style LoRA training remains blocked. The base-layer image is not used for training.
 Actual SDXL run 50911144173: both technical passes, both art rejected; elf no sword but incorrect skin/hair and elongated legs; sage dark trousers and good inner alpha but visible pale cast residue near boots. New pale-floor gate flags elongated pale lower-silhouette components without erasing possibly valid footwear; regenerate instead. Profile benchmark tests the approved text specification on pretrained SDXL without private reference images; actual visual fidelity needs review.
+
+### 10.16 — sole TENKO original art direction
+The user's label TENKO denotes the approved broad art direction: original
+clothed adult fantasy RPG sprites, clean fine ink, cel shading with secondary
+soft shadows and consistent face, hair and proportions. It is not a pretrained
+model or permission to copy specific game assets. Nine canonical original
+profiles now use the same direction; only the earlier dark-elf design has an
+independently approved reference. Eight additional costumes are proposals,
+not visually approved sprites. Keep exact local references private; a visual
+import is not authorization to train. Prior 10.15 reference manifests remain
+valid. Profile text, identity art and wardrobe are distinct; a profile ID is
+not evidence that SDXL reproduced it. Each view and pose needs art review.
+Run 50941607936 had wrong hair/skin/wardrobe and a decorative floor arch.
+The paired pale ornament check flags that real matte without deleting pixels.
+It is scoped to the dark-elf standing design and is not a general detector.
+Text-only comparisons and manual review remain necessary. The LoRA sample
+count/eligibility is unchanged; the rejected run is excluded from training.

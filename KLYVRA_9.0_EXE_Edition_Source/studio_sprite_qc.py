@@ -151,3 +151,37 @@ def apply_floor_residue_gate(image,report,*,pose=None):
         report["issues"]=list(dict.fromkeys(report["issues"]+["possible_pale_floor_residue"]))
         report["passed"]=False
     return report
+
+
+def apply_profile_floor_gate(image,report,*,profile_id=None,pose=None):
+    """Conservative paired light ornaments near dark-elf boot soles.
+    A connected arch may survive both matte and neutral-shadow detection.
+    Restrict to the approved dark-boot/cape design, never delete any pixels,
+    and don't infer an accessory as a defect in other designs or seated poses.
+    """
+    if profile_id!="klyvra_dark_elf" or pose not in ("neutral","alert") or not report.get("bbox") or max(image.size)>1536:
+        return report
+    import numpy as np
+    from ground_shadow_repair import _components
+    x,y,X,Y=report["bbox"]; w=X-x; h=Y-y
+    if w<60 or h<120:return report
+    top=Y-round(h*.23)
+    a=np.asarray(image.convert("RGBA").crop((x,top,X,Y))).astype(np.int16)
+    rgb=a[:,:,:3]; lum=rgb.mean(2)
+    active=(a[:,:,3]>=128)&(lum>=150)&(lum<=245)&((rgb.max(2)-rgb.min(2))<=85)
+    left=[]; right=[]
+    for pts in _components(active):
+        if len(pts)<max(48,w*h*.004):continue
+        yy,xx=pts.T
+        x0,x1=int(xx.min()),int(xx.max()+1); y0,y1=int(yy.min()),int(yy.max()+1)
+        # A region spreading far sideways and reaching the soles. Tall pale
+        # vertical boots or a narrow exposed cuff do not pass these tests.
+        if x1-x0<w*.17 or y1-y0<h*.055 or top+y1<Y-h*.025:continue
+        entry={"box":[x+x0,top+y0,x+x1,top+y1],"pixels":len(pts)}
+        if x0<=w*.04 and x1<=w*.38:left.append(entry)
+        if x1>=w*.96 and x0>=w*.62:right.append(entry)
+    if left and right:
+        report["profile_floor_ornament_regions"]=left+right
+        report["issues"]=list(dict.fromkeys(report["issues"]+["possible_profile_floor_ornament"]))
+        report["passed"]=False
+    return report

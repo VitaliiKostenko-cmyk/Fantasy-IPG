@@ -21,20 +21,81 @@ PROFILE = {
     "wardrobe": ["plum gold-trimmed asymmetric long cape", "fitted plum medieval bodice", "dark leggings", "thigh straps", "tall laced purple boots", "brown belt and pouch", "sheathed dagger"],
     "style": ["clean dark ink", "flat two-tone cel shading", "graphic hair highlights", "original 2D fantasy RPG sprite"],
 }
+# TENKO is the user's art-direction label, not a copied game asset or a
+# pretrained style model. The original dark-elf record remains byte-compatible
+# with 10.15 local imports; all other entries are proposed original designs.
+STYLE_LOCK = "tenko_original_cel_rpg_v1"
+PROFILE_STYLE = (
+    "hand-drawn 2D fantasy RPG", "warm fine ink outlines",
+    "two-tone cel shading", "soft secondary shadows", "graphic hair highlights",
+)
+BODY = ["compact adult proportions", "balanced limbs", "natural joints"]
+
+def _design(key, identity, wardrobe):
+    return {"id":key, "revision":"original_roster_2026_12_v1",
+            "source_family":"klyvra_"+key+"_design",
+            "identity":identity, "wardrobe":wardrobe,
+            "body":BODY.copy(), "style":list(PROFILE_STYLE)}
+
+ROSTER = {
+    "elf_blonde": _design("elf_blonde",
+        ["adult elf woman", "honey blond braided crown", "hazel eyes", "pointed ears", "freckles"],
+        ["ivory linen tunic", "rust red embroidered waistcoat", "olive trousers", "brown riding boots", "copper book clasp"]),
+    "guard": _design("guard",
+        ["adult human woman", "short indigo wavy hair", "gray eyes", "strong brows"],
+        ["navy quilted gambeson", "silver shoulder plates", "dark trousers", "black tall boots", "city crest belt"]),
+    PROFILE_ID: PROFILE,
+    "witch": _design("witch",
+        ["adult human witch", "wavy lilac shoulder-length hair", "violet eyes", "angular cheeks"],
+        ["deep purple layered robe", "high collar", "charcoal leggings", "black boots", "copper star brooch"]),
+    "forest_elf": _design("forest_elf",
+        ["adult forest elf woman", "dark moss green braids", "amber eyes", "pointed ears"],
+        ["sage green fitted tunic", "ochre embroidered cuffs", "brown trousers", "dark leather boots", "leaf clasp"]),
+    "noblewoman": _design("noblewoman",
+        ["adult human noblewoman", "golden brown rolled hair", "green eyes", "oval face"],
+        ["ivory high-collar blouse", "wine red velvet jacket", "long split plum skirt", "dark riding boots", "pearl brooch"]),
+    "bartender": _design("bartender",
+        ["adult human innkeeper woman", "auburn curly hair", "brown eyes", "freckles"],
+        ["cream linen blouse", "burgundy waistcoat", "brown work skirt", "dark ankle boots", "ochre waist apron"]),
+    "rabbitfolk": _design("rabbitfolk",
+        ["adult rabbitfolk woman", "cream rabbit ears", "short peach brown hair", "green eyes", "small rabbit tail"],
+        ["teal courier coat", "cream fitted shirt", "brown trousers", "dark travel boots", "orange neck scarf"]),
+    "catfolk": _design("catfolk",
+        ["adult catfolk woman", "dark auburn long hair", "cat ears", "amber eyes", "cat tail"],
+        ["charcoal explorer jacket", "burgundy tunic", "dark trousers", "black lace-up boots", "bronze shoulder clasp"]),
+}
+PROFILE_LABELS = dict(zip(ROSTER, ("Блонді — ельфійка", "Стражниця", "Темна ельфійка", "Відьма", "Лісова ельфійка", "Дворянка", "Барменка", "Кролиця", "Дівчина-кішка")))
+
 def profile_record(profile_id):
-    if profile_id != PROFILE_ID:raise ValueError("Невідомий профіль персонажа.")
-    return json.loads(json.dumps(PROFILE))
+    if profile_id not in ROSTER:raise ValueError("Невідомий профіль персонажа.")
+    return json.loads(json.dumps(ROSTER[profile_id]))
+
+def profile_ids():
+    return tuple(ROSTER)
+
+def visible_identity(profile_id,view):
+    return [v for v in profile_record(profile_id)["identity"] if view!="back" or not v.endswith(" eyes")]
+
 def profile_sha256(profile_id):
     return hashlib.sha256(json.dumps(profile_record(profile_id),sort_keys=True,separators=(",",":")).encode()).hexdigest()
+
 def profile_prompt(profile_id,view,pose):
     validate_direction(view,pose)
     if view is None or pose is None:raise ValueError("Потрібні ракурс і поза.")
     p=profile_record(profile_id)
-    identity=[v for v in p["identity"] if view!="back" or v!="magenta eyes"]
-    # Both encoders receive the core identity and opposite ends of the outfit.
-    # Preserve the exact approved costume as a text constraint; no generic
-    # user-provided replacement or translated clause is introduced.
-    return ", ".join(identity+p["wardrobe"]+p["body"]+p["style"])
+    return ", ".join(visible_identity(profile_id,view)+p["wardrobe"]+p["body"]+p["style"])
+
+def roster_status(store):
+    """Local reference presence never implies image quality or ML permission."""
+    rows=[]
+    for key in profile_ids():
+        try:
+            attached=store.get(key)
+            state="локальний референс" if attached else "текстовий проєкт, потрібен референс"
+        except (ValueError, OSError):
+            state="референс змінений/пошкоджений; повторний імпорт"
+        rows.append(f"{PROFILE_LABELS[key]} • {key} — {state}")
+    return STYLE_LOCK+"\n"+"\n".join(rows)
 
 class ProfileReferences:
     """Local only, content addressed; replacement requires explicit import."""
