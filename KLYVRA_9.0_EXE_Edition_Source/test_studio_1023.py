@@ -52,7 +52,9 @@ class Studio1023(unittest.TestCase):
         report=json.loads((root/"lora_staging/review_run_51360358637.json").read_text())
         ledger=json.loads((root/"lora_rejected_samples.json").read_text())
         self.assertEqual(report["expected"],9)
-        self.assertGreaterEqual(report["rendered"],8)
+        self.assertEqual(report["rendered"],9)
+        self.assertEqual(report["technical_pass"],7)
+        self.assertTrue(report["complete"])
         self.assertEqual(report["art_approved"],0)
         self.assertCountEqual([r["profile_id"] for r in report["reviewed"]]+report["missing_profiles"],profile_ids())
         all_hashes={r["sha256"] for r in ledger["samples"]}

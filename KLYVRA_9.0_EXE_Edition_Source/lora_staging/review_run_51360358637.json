@@ -10,10 +10,10 @@
     "klyvra_dark_elf": "80c4108a2242a148352227b98952fe16e4a8410d67f55a756032f83f50b244e8",
     "noblewoman": "759c0243d92563939e3557899342431300b703244927207dab542839d127275b",
     "rabbitfolk": "6d4585996fd083a35bcf2a4eee109b8876afe206a90761931f08f326304a2f0a",
-    "witch": "a4480094a219b45bb7cbc6da64b4a13e4c5be409422a821ed89ec2640fb62c6e"
+    "witch": "66b8ef584867897f941dc892898eb2c2b49d6427d27e26258b912738bd68d255"
   },
-  "rendered": 8,
-  "technical_pass": 6,
+  "rendered": 9,
+  "technical_pass": 7,
   "art_approved": 0,
   "reviewed": [
     {
@@ -752,16 +752,102 @@
         "passed": true,
         "issues": []
       }
-    }
-  ],
-  "unreviewed": [
+    },
     {
       "profile_id": "witch",
-      "reason": "SDXL CPU smoke needs native BF16 and ~9 GiB available RAM, or ~15 GiB for FP32; use a GPU runner"
+      "case": "witch_costume_v11",
+      "seed": 322,
+      "seconds": 320.639,
+      "prior_quality_gate": {
+        "status": "needs_review",
+        "reasons": [],
+        "large_components": 1,
+        "foreground_fraction": 0.2124,
+        "approved_for_training": false,
+        "approved_for_game": false
+      },
+      "art_approved": false,
+      "reason": "Human face, lilac hair and dark layers recovered after infrastructure retry; rigid angular shoulders, overly straight robe panels and simplified hand anatomy, pale toe/sole and no detailed copper star brooch. Cel shadows are too flat. No art approval.",
+      "images": [
+        {
+          "run": 51360358637,
+          "case": "witch_costume_v11",
+          "kind": "raw",
+          "sha256": "8874b6d625c1ff212d8440277bddea80147523b4f6eedd53c53dd443a637b49f",
+          "pixel_sha256": "5d1f1e92e30f79fed78058dad9de564f097d932c6029247fc516e1961495856d",
+          "reason": "Human face, lilac hair and dark layers recovered after infrastructure retry; rigid angular shoulders, overly straight robe panels and simplified hand anatomy, pale toe/sole and no detailed copper star brooch. Cel shadows are too flat. No art approval."
+        },
+        {
+          "run": 51360358637,
+          "case": "witch_costume_v11",
+          "kind": "matte",
+          "sha256": "0bdd3028f737d185673c3a78be899bf25205b97613379b49850deae8adfbbfd6",
+          "pixel_sha256": "35ba31cfbfdb2743695a9365f4970fbcc00a7a68b02f93621e772fd0339415bb",
+          "reason": "Human face, lilac hair and dark layers recovered after infrastructure retry; rigid angular shoulders, overly straight robe panels and simplified hand anatomy, pale toe/sole and no detailed copper star brooch. Cel shadows are too flat. No art approval."
+        },
+        {
+          "run": 51360358637,
+          "case": "witch_costume_v11",
+          "kind": "layout",
+          "sha256": "808f69b9c49928e33fd418df1afed89d5b3c9b62324df65e96347715596b51b3",
+          "pixel_sha256": "c3f7fa9ee02cf25999e2cbe99ea7e0b8a362a1a5bec677578ae790bf612c0906",
+          "reason": "Human face, lilac hair and dark layers recovered after infrastructure retry; rigid angular shoulders, overly straight robe panels and simplified hand anatomy, pale toe/sole and no detailed copper star brooch. Cel shadows are too flat. No art approval."
+        }
+      ],
+      "guide_advice": {
+        "method": "original_guide_geometry_palette_v2",
+        "advisory_only": true,
+        "anatomy_verified": false,
+        "identity_verified": false,
+        "style_verified": false,
+        "available": true,
+        "guide_revision": "original_clothed_fantasy_layout_v12",
+        "profile_id": "witch",
+        "view": "front",
+        "pose": "neutral",
+        "guide_aspect": 0.4476,
+        "candidate_aspect": 0.4446,
+        "aspect_ratio_relative": 0.9933,
+        "guide_band_widths": [
+          0.3516,
+          0.8047,
+          0.9219,
+          0.6484,
+          0.5859
+        ],
+        "candidate_band_widths": [
+          0.3438,
+          0.8047,
+          0.9062,
+          0.6562,
+          0.5859
+        ],
+        "band_width_absolute_deltas": [
+          0.0078,
+          0.0,
+          0.0157,
+          0.0078,
+          0.0
+        ],
+        "broad_palette_support": {
+          "upper": 0.99,
+          "middle": 0.9888,
+          "lower": 0.9668
+        },
+        "material_cues": {
+          "guide_bottom_bright_fraction": 0.0168,
+          "candidate_bottom_bright_fraction": 0.128
+        },
+        "findings": [],
+        "note": "Five silhouette bands and three palette bands; check face, limbs, clothes and angles visually."
+      },
+      "new_profile_floor_qc": {
+        "passed": true,
+        "issues": []
+      }
     }
   ],
-  "missing_profiles": [
-    "witch"
-  ],
-  "complete": false
+  "unreviewed": [],
+  "missing_profiles": [],
+  "complete": true
 }

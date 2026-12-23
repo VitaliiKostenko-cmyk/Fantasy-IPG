@@ -1321,6 +1321,30 @@
       "sha256": "4465b150d98c50ae409fdf65354031c53b2db925f6ea05ee84af5d07e3daced6",
       "pixel_sha256": "4b6742a71ec8e2b18da245647f22dde6413771cb2f092e069019e5c389a10e97",
       "reason": "Visible human face and ears, teal spring coat, brown legwear. Hair is very pale instead of peach brown, scarf and small tail not visible, coat too simple, hands splayed and body stiff. No art approval."
+    },
+    {
+      "run": 51360358637,
+      "case": "witch_costume_v11",
+      "kind": "raw",
+      "sha256": "8874b6d625c1ff212d8440277bddea80147523b4f6eedd53c53dd443a637b49f",
+      "pixel_sha256": "5d1f1e92e30f79fed78058dad9de564f097d932c6029247fc516e1961495856d",
+      "reason": "Human face, lilac hair and dark layers recovered after infrastructure retry; rigid angular shoulders, overly straight robe panels and simplified hand anatomy, pale toe/sole and no detailed copper star brooch. Cel shadows are too flat. No art approval."
+    },
+    {
+      "run": 51360358637,
+      "case": "witch_costume_v11",
+      "kind": "matte",
+      "sha256": "0bdd3028f737d185673c3a78be899bf25205b97613379b49850deae8adfbbfd6",
+      "pixel_sha256": "35ba31cfbfdb2743695a9365f4970fbcc00a7a68b02f93621e772fd0339415bb",
+      "reason": "Human face, lilac hair and dark layers recovered after infrastructure retry; rigid angular shoulders, overly straight robe panels and simplified hand anatomy, pale toe/sole and no detailed copper star brooch. Cel shadows are too flat. No art approval."
+    },
+    {
+      "run": 51360358637,
+      "case": "witch_costume_v11",
+      "kind": "layout",
+      "sha256": "808f69b9c49928e33fd418df1afed89d5b3c9b62324df65e96347715596b51b3",
+      "pixel_sha256": "c3f7fa9ee02cf25999e2cbe99ea7e0b8a362a1a5bec677578ae790bf612c0906",
+      "reason": "Human face, lilac hair and dark layers recovered after infrastructure retry; rigid angular shoulders, overly straight robe panels and simplified hand anatomy, pale toe/sole and no detailed copper star brooch. Cel shadows are too flat. No art approval."
     }
   ]
 }
