@@ -1095,10 +1095,11 @@ class LocalEngine:
             best,matte_info=matte_plain_background(source)
             method="border_connected_color";report=inspect(best)
             generation=self.last_run or {}
+            stability_audit=None
             if generation.get("character_profile"):
                 from sprite_matte import profile_matte_stability
                 audit=profile_matte_stability(source,best)
-                report["profile_matte_stability"]=audit
+                report["profile_matte_stability"]=stability_audit=audit
                 if audit["possible_upper_matte_loss"]:
                     report["issues"].append("possible_upper_matte_loss");report["passed"]=False
                     errors.append("Потенційна втрата світлих деталей маски. Потрібна повторна генерація або ручна маска.")
@@ -1130,6 +1131,11 @@ class LocalEngine:
                     report["issues"].append("possible_enclosed_background")
                     report["passed"]=False
                     return best,method,report,errors
+            if generation.get("character_profile"):
+                from sprite_matte import profile_edge_fringe
+                report["profile_edge_fringe"]=profile_edge_fringe(best,matte_info["background_rgb"])
+                if stability_audit is not None:
+                    report["profile_matte_stability"]=stability_audit
             if generation.get("composition_draft") and report["passed"]:
                 from studio_sprite_qc import apply_floor_residue_gate
                 apply_floor_residue_gate(best,report,pose=generation.get("requested_pose"))

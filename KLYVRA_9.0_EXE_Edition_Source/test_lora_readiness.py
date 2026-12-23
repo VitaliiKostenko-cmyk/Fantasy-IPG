@@ -40,6 +40,14 @@ class ReadinessTest(unittest.TestCase):
         self.assertFalse(r["ready_for_training"])
         self.assertIn("at_least_two_independent_source_families_required",r["blockers"])
 
+    def test_same_original_source_conflicting_families_held(self):
+        self.records[1]["original_source_sha256"]=self.records[0]["original_source_sha256"]
+        r=readiness(self.records,self.root)
+        self.assertIn("original_source_family_conflict",r["blockers"])
+        self.assertEqual(r["eligible_sample_count"],0)
+        self.assertFalse(r["ready_for_training"])
+        self.assertFalse(r["training_manifest"])
+
     def test_modified_caption_or_generated_art_blocked(self):
         self.records[1]["role"]="generated_derivative"
         (self.root/"0.txt").write_text("changed")

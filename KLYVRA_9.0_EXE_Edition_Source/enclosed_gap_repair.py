@@ -74,7 +74,11 @@ def repair_enclosed_gaps(source, background, *, pose=None, raw_edges=None, profi
         rgb=pixels[yy,xx,:3]
         median_delta=float(np.max(abs(np.median(rgb,axis=0)-bg)))
         p90=float(np.percentile(dist[yy,xx],90))
-        if median_delta>4 or p90>13:continue
+        # Original bartender v13 had an ink-enclosed left arm window with
+        # a slight color gradient. Permit one additional color step ONLY
+        # within a near-white arm window with very close median match.
+        extended_light=profile_id=="bartender" and not tinted and arm and median_delta<=2 and 13<p90<=15
+        if median_delta>4 or (p90>13 and not extended_light):continue
         # Most of the ring must be distinctly different from background,
         # demonstrating an enclosed ink boundary, not a light exposed edge.
         radius=max(2,round(min(im.size)*.004))
@@ -85,6 +89,7 @@ def repair_enclosed_gaps(source, background, *, pose=None, raw_edges=None, profi
         contrast=float(np.mean(dist[t:b,l:r][ring]>=50))
         exterior=float(np.mean(~solid[t:b,l:r][ring]))
         if contrast<.80 or exterior>.08:continue
+        if extended_light and (contrast<.85 or exterior>.02):continue
         # Require adjacency to the outer silhouette rather than an isolated
         # white insert in the center of a robe. Distances are row-wise.
         depths=[]
@@ -94,12 +99,20 @@ def repair_enclosed_gaps(source, background, *, pose=None, raw_edges=None, profi
             row_x=np.flatnonzero(solid[j])
             depths.append(min(region_x.min()-row_x.min(),row_x.max()-region_x.max())/w)
         depth=float(np.median(depths))
-        if depth>(.19 if arm else .07):continue
+        # The catfolk v13 tail widened the silhouette bounding box and a
+        # third genuine arm window narrowly missed the original .19 limit.
+        # Require extremely close color and very strong enclosing ink.
+        extended_depth=(tinted and profile_id=="catfolk" and arm and
+                        median_delta<=2 and p90<=8 and contrast>=.94 and exterior<=.02)
+        if depth>(.20 if extended_depth else .19 if arm else .07):continue
+        if extended_light and depth>.12:continue
         picked[yy,xx]=255
         audit["regions"].append({"kind":"side_gap" if arm else "hair_gap",
              "box":[x0,y0,x1,y1],"pixels":n,"median_background_delta":round(median_delta,3),
              "p90_background_delta":round(p90,3),"rim_contrast_fraction":round(contrast,4),
-             "median_outer_row_depth_fraction":round(depth,4)})
+             "median_outer_row_depth_fraction":round(depth,4),
+             "strict_extended_depth":bool(extended_depth and depth>.19),
+             "strict_extended_light":bool(extended_light)})
     n=int(np.count_nonzero(picked))
     if not n:return fail("no_confident_pockets")
     if tinted:
@@ -110,7 +123,7 @@ def repair_enclosed_gaps(source, background, *, pose=None, raw_edges=None, profi
                    for a in left for b in right)
         if not paired or len(regions)!=len(audit["regions"]):
             return fail("tinted_pocket_pair_ambiguous",flag=True)
-        audit["method"]="paired_tinted_side_pockets_v2"
+        audit["method"]="paired_tinted_side_pockets_v3"
     if n>fg*.085:return fail("combined_pocket_area_ambiguous",flag=True)
     selection=Image.fromarray(picked)
     out=im.copy();alpha=out.getchannel("A");alpha.paste(0,mask=selection);out.putalpha(alpha)

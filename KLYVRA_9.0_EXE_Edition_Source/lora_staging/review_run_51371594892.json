@@ -2,20 +2,444 @@
   "run": 51371594892,
   "expected": 9,
   "artifact_sha256": {
-    "bartender": "570632adf09b1c0e1de01da6dbbaa79d4ac3d2e6a5b815f91107afac08ed3d6d",
-    "catfolk": "1d8ab51bf8ccea7fe811fc9ed1ef04e6bdb1144bb8a4721daea93579ef0fd2d8",
+    "bartender": "181d5f1738a74c0cd1ed62ba96dea047daecd270afe2b010b008aabdd6ae0549",
+    "catfolk": "0b589ce747824d20d313e14fcedf136b26d751c71d157c4b7dfea3efccff08c7",
     "elf_blonde": "6518f25065dbd9397c263f2e0679261ee42544f9c873d55a455f5d4090d55c3e",
     "forest_elf": "ec9999b21be74bd46e4a76dd7d3f8a8b4cee52119f0e02b9d594481790114871",
     "guard": "d5ca94fbcbf807236855de392017a72fcbc1578742ba48ec51b14d306db957c9",
     "klyvra_dark_elf": "207fd1da9cd0c1ae16c4ec0fd4e4455a547fb9117e8420d5173d033739b8544b",
     "noblewoman": "839edf4630233f635b971bbbd99a4421a62dce4023f25b861200f4058bbc0da7",
-    "rabbitfolk": "ae695b60aae2064b5cdfeb0076ebecad12c1627e9cbea31fde77ba09f8af101a",
+    "rabbitfolk": "688c9ada9bb8248f55581217208c4246ee14544e525854cf7b1bf72e8d3b44a1",
     "witch": "3e532eeeff19d7e633c0cd79d2cd03c38f16a8265a5141fdab26918610dc1112"
   },
-  "rendered": 3,
-  "technical_pass": 3,
+  "rendered": 6,
+  "technical_pass": 6,
   "art_approved": 0,
   "reviewed": [
+    {
+      "profile_id": "bartender",
+      "case": "bartender_costume_v13",
+      "seed": 331,
+      "seconds": 325.887,
+      "prior_quality_gate": {
+        "status": "needs_review",
+        "reasons": [],
+        "large_components": 1,
+        "foreground_fraction": 0.2114,
+        "approved_for_training": false,
+        "approved_for_game": false
+      },
+      "art_approved": false,
+      "reason": "Auburn curls, warm blouse, burgundy vest and ochre apron readable. Long boots instead of ankle boots, too wide squared shoulders, stiff fingers and simple facial shapes. Left arm window still opaque after initial gap repair; independent alpha-only candidate resolves it.",
+      "images": [
+        {
+          "run": 51371594892,
+          "case": "bartender_costume_v13",
+          "kind": "raw",
+          "sha256": "1bf8b518d2793dc832727f388510985c4dfcc78501e4f43bb2c6ccdc2c51976c",
+          "pixel_sha256": "77df5beb9acb1b8c23921699c3924947931e3d5a21298f34a6371f0f2f6eb39e",
+          "reason": "Auburn curls, warm blouse, burgundy vest and ochre apron readable. Long boots instead of ankle boots, too wide squared shoulders, stiff fingers and simple facial shapes. Left arm window still opaque after initial gap repair; independent alpha-only candidate resolves it."
+        },
+        {
+          "run": 51371594892,
+          "case": "bartender_costume_v13",
+          "kind": "matte",
+          "sha256": "c5d33882656fc9085c3a54ac254cdad1a6147488ba4adde4b71d9653c696581f",
+          "pixel_sha256": "ce06c501950abf13ca03951d3b08d1e034408630db35e8779658f90a010328f5",
+          "reason": "Auburn curls, warm blouse, burgundy vest and ochre apron readable. Long boots instead of ankle boots, too wide squared shoulders, stiff fingers and simple facial shapes. Left arm window still opaque after initial gap repair; independent alpha-only candidate resolves it."
+        },
+        {
+          "run": 51371594892,
+          "case": "bartender_costume_v13",
+          "kind": "layout",
+          "sha256": "f158f52b6df89f4d4b8a94ad8f1a3979c43d7405e9f1c1f86009a386fc334e31",
+          "pixel_sha256": "dfef95c9cda6fda2095a8b6aa2468556a52e38459aac5c998e7be4ae5b4cb305",
+          "reason": "Auburn curls, warm blouse, burgundy vest and ochre apron readable. Long boots instead of ankle boots, too wide squared shoulders, stiff fingers and simple facial shapes. Left arm window still opaque after initial gap repair; independent alpha-only candidate resolves it."
+        }
+      ],
+      "guide_advice": {
+        "method": "original_guide_geometry_palette_v2",
+        "advisory_only": true,
+        "anatomy_verified": false,
+        "identity_verified": false,
+        "style_verified": false,
+        "available": true,
+        "guide_revision": "original_clothed_fantasy_layout_v13",
+        "profile_id": "bartender",
+        "view": "front",
+        "pose": "neutral",
+        "guide_aspect": 0.4476,
+        "candidate_aspect": 0.4646,
+        "aspect_ratio_relative": 1.038,
+        "guide_band_widths": [
+          0.3516,
+          0.8047,
+          0.9219,
+          0.6484,
+          0.582
+        ],
+        "candidate_band_widths": [
+          0.3594,
+          0.7812,
+          0.8828,
+          0.625,
+          0.5586
+        ],
+        "band_width_absolute_deltas": [
+          0.0078,
+          0.0235,
+          0.0391,
+          0.0234,
+          0.0234
+        ],
+        "broad_palette_support": {
+          "upper": 0.9512,
+          "middle": 0.8634,
+          "lower": 0.8685
+        },
+        "material_cues": {
+          "guide_bottom_bright_fraction": 0.0,
+          "candidate_bottom_bright_fraction": 0.0235
+        },
+        "findings": [],
+        "note": "Five silhouette bands and three palette bands; check face, limbs, clothes and angles visually."
+      },
+      "v14_guide_advice": {
+        "method": "original_guide_geometry_palette_v2",
+        "advisory_only": true,
+        "anatomy_verified": false,
+        "identity_verified": false,
+        "style_verified": false,
+        "available": true,
+        "guide_revision": "original_clothed_fantasy_layout_v14",
+        "profile_id": "bartender",
+        "view": "front",
+        "pose": "neutral",
+        "guide_aspect": 0.4527,
+        "candidate_aspect": 0.4646,
+        "aspect_ratio_relative": 1.0263,
+        "guide_band_widths": [
+          0.3438,
+          0.7344,
+          0.8906,
+          0.6406,
+          0.5781
+        ],
+        "candidate_band_widths": [
+          0.3594,
+          0.7812,
+          0.8828,
+          0.625,
+          0.5586
+        ],
+        "band_width_absolute_deltas": [
+          0.0156,
+          0.0468,
+          0.0078,
+          0.0156,
+          0.0195
+        ],
+        "broad_palette_support": {
+          "upper": 0.9512,
+          "middle": 0.8634,
+          "lower": 0.8685
+        },
+        "material_cues": {
+          "middle_low_contrast_fraction": 0.7429,
+          "guide_bottom_bright_fraction": 0.0,
+          "candidate_bottom_bright_fraction": 0.0235
+        },
+        "findings": [],
+        "note": "Five silhouette bands and three palette bands; check face, limbs, clothes and angles visually."
+      },
+      "new_matte_fringe": {
+        "method": "opaque_inner_rim_v1",
+        "edge_pixels": 7223,
+        "near_background_edge_pixels": 395,
+        "near_background_fraction": 0.0547,
+        "possible_color_fringe": false,
+        "advisory_only": true,
+        "pixels_removed": 0
+      },
+      "new_profile_floor_qc": {
+        "passed": true,
+        "issues": []
+      },
+      "technical_repair": {
+        "attempted": true,
+        "applied": true,
+        "method": "enclosed_background_pockets_v1",
+        "before_pixel_sha256": "e994e06fed95ee8a82683d8e188779c69684383669597f33d9c845c0b01816e5",
+        "requires_human_review": true,
+        "approved_for_game": false,
+        "approved_for_training": false,
+        "regions": [
+          {
+            "kind": "side_gap",
+            "box": [
+              382,
+              328,
+              433,
+              469
+            ],
+            "pixels": 3971,
+            "median_background_delta": 1.0,
+            "p90_background_delta": 4.0,
+            "rim_contrast_fraction": 0.8892,
+            "median_outer_row_depth_fraction": 0.1144,
+            "strict_extended_depth": false,
+            "strict_extended_light": false
+          },
+          {
+            "kind": "side_gap",
+            "box": [
+              199,
+              319,
+              267,
+              482
+            ],
+            "pixels": 4788,
+            "median_background_delta": 1.0,
+            "p90_background_delta": 14.0,
+            "rim_contrast_fraction": 0.8715,
+            "median_outer_row_depth_fraction": 0.0997,
+            "strict_extended_depth": false,
+            "strict_extended_light": true
+          }
+        ],
+        "removed_pixels": 8759,
+        "after_pixel_sha256": "f28aa396b9d22b39e5257e6721b77d6a70558e25debc74e3c95169025d3a5494",
+        "mask_pixel_sha256": "20f1bedaa6225bd4a363b30c97baa6c345e622d1f927856b3c7407e98142496b",
+        "reason": "technical_candidate_only",
+        "candidate_sha256": "fb9a851862593a799bae5a8ae06c3a370971b8c032f20110951217dd9f0b743c",
+        "prior_removed_pixels": 3971,
+        "additional_removed_pixels": 4788
+      }
+    },
+    {
+      "profile_id": "catfolk",
+      "case": "catfolk_costume_v13",
+      "seed": 362,
+      "seconds": 293.135,
+      "prior_quality_gate": {
+        "status": "needs_review",
+        "reasons": [],
+        "large_components": 1,
+        "foreground_fraction": 0.1851,
+        "approved_for_training": false,
+        "approved_for_game": false
+      },
+      "art_approved": false,
+      "reason": "Human face and tail visible, but ears read like a helmet, hair lacks length, shoulder pads overbuilt and fingers splayed. One opaque blue arm window persisted after automatic paired-gap correction. Independent alpha-only technical candidate removes remaining window; art held.",
+      "images": [
+        {
+          "run": 51371594892,
+          "case": "catfolk_costume_v13",
+          "kind": "raw",
+          "sha256": "6e8f3305750342de5dee55e1f408a2010ae2ef0928f9b7f8cfcfae21c2f78096",
+          "pixel_sha256": "fb937fcdd9ab0484e306ed6d428f7c2f2af6b55f612025abc6aaf7ebddbec0cb",
+          "reason": "Human face and tail visible, but ears read like a helmet, hair lacks length, shoulder pads overbuilt and fingers splayed. One opaque blue arm window persisted after automatic paired-gap correction. Independent alpha-only technical candidate removes remaining window; art held."
+        },
+        {
+          "run": 51371594892,
+          "case": "catfolk_costume_v13",
+          "kind": "matte",
+          "sha256": "8f62069551da46c060339a8f4ca955522a8887ce92d90d195f50530cd3b3cf16",
+          "pixel_sha256": "7e3894a6868bc132a9cf5b0a8409ba95ee57f4afcae65735dd14c2e525c6d8f3",
+          "reason": "Human face and tail visible, but ears read like a helmet, hair lacks length, shoulder pads overbuilt and fingers splayed. One opaque blue arm window persisted after automatic paired-gap correction. Independent alpha-only technical candidate removes remaining window; art held."
+        },
+        {
+          "run": 51371594892,
+          "case": "catfolk_costume_v13",
+          "kind": "layout",
+          "sha256": "b4057fb14a6605b9d73b5205160f0008871c2dfa49fb990f05d5838c27d57a9d",
+          "pixel_sha256": "35441e64e8f35224a0aec7c424ab7b6dc8b6cdefca5e65f879147ecdccddcc9d",
+          "reason": "Human face and tail visible, but ears read like a helmet, hair lacks length, shoulder pads overbuilt and fingers splayed. One opaque blue arm window persisted after automatic paired-gap correction. Independent alpha-only technical candidate removes remaining window; art held."
+        }
+      ],
+      "guide_advice": {
+        "method": "original_guide_geometry_palette_v2",
+        "advisory_only": true,
+        "anatomy_verified": false,
+        "identity_verified": false,
+        "style_verified": false,
+        "available": true,
+        "guide_revision": "original_clothed_fantasy_layout_v13",
+        "profile_id": "catfolk",
+        "view": "front",
+        "pose": "neutral",
+        "guide_aspect": 0.5,
+        "candidate_aspect": 0.5114,
+        "aspect_ratio_relative": 1.0228,
+        "guide_band_widths": [
+          0.3008,
+          0.6719,
+          0.9297,
+          0.5469,
+          0.5
+        ],
+        "candidate_band_widths": [
+          0.2812,
+          0.625,
+          0.875,
+          0.5078,
+          0.4766
+        ],
+        "band_width_absolute_deltas": [
+          0.0196,
+          0.0469,
+          0.0547,
+          0.0391,
+          0.0234
+        ],
+        "broad_palette_support": {
+          "upper": 0.9508,
+          "middle": 0.9153,
+          "lower": 0.9565
+        },
+        "material_cues": {
+          "guide_upper_skin_palette_support": 0.4329,
+          "candidate_upper_skin_palette_support": 0.0683,
+          "guide_bottom_bright_fraction": 0.0,
+          "candidate_bottom_bright_fraction": 0.0283
+        },
+        "findings": [
+          "possible_upper_human_complexion_drift"
+        ],
+        "note": "Five silhouette bands and three palette bands; check face, limbs, clothes and angles visually."
+      },
+      "v14_guide_advice": {
+        "method": "original_guide_geometry_palette_v2",
+        "advisory_only": true,
+        "anatomy_verified": false,
+        "identity_verified": false,
+        "style_verified": false,
+        "available": true,
+        "guide_revision": "original_clothed_fantasy_layout_v14",
+        "profile_id": "catfolk",
+        "view": "front",
+        "pose": "neutral",
+        "guide_aspect": 0.4973,
+        "candidate_aspect": 0.5114,
+        "aspect_ratio_relative": 1.0283,
+        "guide_band_widths": [
+          0.3125,
+          0.6172,
+          0.8945,
+          0.5547,
+          0.5
+        ],
+        "candidate_band_widths": [
+          0.2812,
+          0.625,
+          0.875,
+          0.5078,
+          0.4766
+        ],
+        "band_width_absolute_deltas": [
+          0.0313,
+          0.0078,
+          0.0195,
+          0.0469,
+          0.0234
+        ],
+        "broad_palette_support": {
+          "upper": 0.9508,
+          "middle": 0.9153,
+          "lower": 0.9565
+        },
+        "material_cues": {
+          "middle_low_contrast_fraction": 0.7513,
+          "guide_upper_skin_palette_support": 0.4133,
+          "candidate_upper_skin_palette_support": 0.0683,
+          "guide_bottom_bright_fraction": 0.0,
+          "candidate_bottom_bright_fraction": 0.0283
+        },
+        "findings": [
+          "possible_upper_human_complexion_drift"
+        ],
+        "note": "Five silhouette bands and three palette bands; check face, limbs, clothes and angles visually."
+      },
+      "new_matte_fringe": {
+        "method": "opaque_inner_rim_v1",
+        "edge_pixels": 9344,
+        "near_background_edge_pixels": 499,
+        "near_background_fraction": 0.0534,
+        "possible_color_fringe": false,
+        "advisory_only": true,
+        "pixels_removed": 0
+      },
+      "new_profile_floor_qc": {
+        "passed": true,
+        "issues": []
+      },
+      "technical_repair": {
+        "attempted": true,
+        "applied": true,
+        "method": "paired_tinted_side_pockets_v3",
+        "before_pixel_sha256": "4629ffe7722641003e19e82b0dd3f379f984b1fc1b6f92ee8cbcd956db63b339",
+        "requires_human_review": true,
+        "approved_for_game": false,
+        "approved_for_training": false,
+        "regions": [
+          {
+            "kind": "side_gap",
+            "box": [
+              366,
+              347,
+              426,
+              503
+            ],
+            "pixels": 4212,
+            "median_background_delta": 2.0,
+            "p90_background_delta": 5.0,
+            "rim_contrast_fraction": 0.9679,
+            "median_outer_row_depth_fraction": 0.1903,
+            "strict_extended_depth": true,
+            "strict_extended_light": false
+          },
+          {
+            "kind": "side_gap",
+            "box": [
+              194,
+              346,
+              257,
+              572
+            ],
+            "pixels": 4821,
+            "median_background_delta": 1.0,
+            "p90_background_delta": 7.0,
+            "rim_contrast_fraction": 0.9333,
+            "median_outer_row_depth_fraction": 0.0919,
+            "strict_extended_depth": false,
+            "strict_extended_light": false
+          },
+          {
+            "kind": "side_gap",
+            "box": [
+              404,
+              511,
+              431,
+              572
+            ],
+            "pixels": 994,
+            "median_background_delta": 1.0,
+            "p90_background_delta": 8.0,
+            "rim_contrast_fraction": 0.8832,
+            "median_outer_row_depth_fraction": 0.0866,
+            "strict_extended_depth": false,
+            "strict_extended_light": false
+          }
+        ],
+        "removed_pixels": 10027,
+        "after_pixel_sha256": "d574c429fb00fff105da919689d713b5464c3c485018e521b3f3cd461204ae24",
+        "mask_pixel_sha256": "8d3317b3e100b410c2ac4ffb46557d83ea35a944414e837d27ff39d25aa0e788",
+        "reason": "technical_candidate_only",
+        "candidate_sha256": "ba74363ff0ea6d4bfd6e526249a8990d9acb92dd8e337b159645ddd623910148",
+        "prior_removed_pixels": 5815,
+        "additional_removed_pixels": 4212
+      }
+    },
     {
       "profile_id": "forest_elf",
       "case": "forest_elf_costume_v13",
@@ -319,6 +743,160 @@
       }
     },
     {
+      "profile_id": "rabbitfolk",
+      "case": "rabbitfolk_costume_v13",
+      "seed": 352,
+      "seconds": 184.376,
+      "prior_quality_gate": {
+        "status": "needs_review",
+        "reasons": [],
+        "large_components": 1,
+        "foreground_fraction": 0.1592,
+        "approved_for_training": false,
+        "approved_for_game": false
+      },
+      "art_approved": false,
+      "reason": "Human face and ears visible, but hair looks like a hood/cap and eyes are tiny; straight symmetrical stance, splayed fingers, short boxy coat and absent orange scarf. Clean matte.",
+      "images": [
+        {
+          "run": 51371594892,
+          "case": "rabbitfolk_costume_v13",
+          "kind": "raw",
+          "sha256": "64d24431904ce1fc5f1ed3fc9eba88cd0d858edec37e407e6845e0748a1dea85",
+          "pixel_sha256": "e156f760a53aad853f34b79dcdf8000e3ba4788eb35abfaedb066bc3e6b60a7f",
+          "reason": "Human face and ears visible, but hair looks like a hood/cap and eyes are tiny; straight symmetrical stance, splayed fingers, short boxy coat and absent orange scarf. Clean matte."
+        },
+        {
+          "run": 51371594892,
+          "case": "rabbitfolk_costume_v13",
+          "kind": "matte",
+          "sha256": "d03da0bdd53a74b51b51dfe4b2cc2ec8cc721d6d6966445e3a5b4be9beb19659",
+          "pixel_sha256": "48c1d24304f51ee1c1dc6552771eab0b95ec3c23bc050d8b3a621110f5078399",
+          "reason": "Human face and ears visible, but hair looks like a hood/cap and eyes are tiny; straight symmetrical stance, splayed fingers, short boxy coat and absent orange scarf. Clean matte."
+        },
+        {
+          "run": 51371594892,
+          "case": "rabbitfolk_costume_v13",
+          "kind": "layout",
+          "sha256": "b362bd534ee2bfcf9c7316f45adde705e55d768f151863e65a0dc3c039e18382",
+          "pixel_sha256": "6aaf9d92b2568faf247e77fc6ba0c84d0220a7c8ad2a829dfc8cbebffe2c026c",
+          "reason": "Human face and ears visible, but hair looks like a hood/cap and eyes are tiny; straight symmetrical stance, splayed fingers, short boxy coat and absent orange scarf. Clean matte."
+        }
+      ],
+      "guide_advice": {
+        "method": "original_guide_geometry_palette_v2",
+        "advisory_only": true,
+        "anatomy_verified": false,
+        "identity_verified": false,
+        "style_verified": false,
+        "available": true,
+        "guide_revision": "original_clothed_fantasy_layout_v13",
+        "profile_id": "rabbitfolk",
+        "view": "front",
+        "pose": "neutral",
+        "guide_aspect": 0.4026,
+        "candidate_aspect": 0.4551,
+        "aspect_ratio_relative": 1.1303,
+        "guide_band_widths": [
+          0.3281,
+          0.7031,
+          0.8984,
+          0.6406,
+          0.5781
+        ],
+        "candidate_band_widths": [
+          0.3203,
+          0.7109,
+          0.8477,
+          0.5859,
+          0.5312
+        ],
+        "band_width_absolute_deltas": [
+          0.0078,
+          0.0078,
+          0.0507,
+          0.0547,
+          0.0469
+        ],
+        "broad_palette_support": {
+          "upper": 0.8635,
+          "middle": 0.9567,
+          "lower": 0.9365
+        },
+        "material_cues": {
+          "guide_upper_skin_palette_support": 0.6753,
+          "candidate_upper_skin_palette_support": 0.4717,
+          "guide_bottom_bright_fraction": 0.0181,
+          "candidate_bottom_bright_fraction": 0.0355
+        },
+        "findings": [],
+        "note": "Five silhouette bands and three palette bands; check face, limbs, clothes and angles visually."
+      },
+      "v14_guide_advice": {
+        "method": "original_guide_geometry_palette_v2",
+        "advisory_only": true,
+        "anatomy_verified": false,
+        "identity_verified": false,
+        "style_verified": false,
+        "available": true,
+        "guide_revision": "original_clothed_fantasy_layout_v14",
+        "profile_id": "rabbitfolk",
+        "view": "front",
+        "pose": "neutral",
+        "guide_aspect": 0.4026,
+        "candidate_aspect": 0.4551,
+        "aspect_ratio_relative": 1.1303,
+        "guide_band_widths": [
+          0.3281,
+          0.6562,
+          0.8594,
+          0.6406,
+          0.5781
+        ],
+        "candidate_band_widths": [
+          0.3203,
+          0.7109,
+          0.8477,
+          0.5859,
+          0.5312
+        ],
+        "band_width_absolute_deltas": [
+          0.0078,
+          0.0547,
+          0.0117,
+          0.0547,
+          0.0469
+        ],
+        "broad_palette_support": {
+          "upper": 0.8635,
+          "middle": 0.9567,
+          "lower": 0.9365
+        },
+        "material_cues": {
+          "middle_low_contrast_fraction": 0.7089,
+          "guide_upper_skin_palette_support": 0.6861,
+          "candidate_upper_skin_palette_support": 0.4717,
+          "guide_bottom_bright_fraction": 0.0175,
+          "candidate_bottom_bright_fraction": 0.0355
+        },
+        "findings": [],
+        "note": "Five silhouette bands and three palette bands; check face, limbs, clothes and angles visually."
+      },
+      "new_matte_fringe": {
+        "method": "opaque_inner_rim_v1",
+        "edge_pixels": 8153,
+        "near_background_edge_pixels": 506,
+        "near_background_fraction": 0.0621,
+        "possible_color_fringe": false,
+        "advisory_only": true,
+        "pixels_removed": 0
+      },
+      "new_profile_floor_qc": {
+        "passed": true,
+        "issues": []
+      }
+    },
+    {
       "profile_id": "witch",
       "case": "witch_costume_v13",
       "seed": 322,
@@ -471,14 +1049,6 @@
   ],
   "unreviewed": [
     {
-      "profile_id": "bartender",
-      "reason": "SDXL CPU smoke needs native BF16 and ~9 GiB available RAM, or ~15 GiB for FP32; use a GPU runner"
-    },
-    {
-      "profile_id": "catfolk",
-      "reason": "SDXL CPU smoke needs native BF16 and ~9 GiB available RAM, or ~15 GiB for FP32; use a GPU runner"
-    },
-    {
       "profile_id": "elf_blonde",
       "reason": "SDXL CPU smoke needs native BF16 and ~9 GiB available RAM, or ~15 GiB for FP32; use a GPU runner"
     },
@@ -489,19 +1059,12 @@
     {
       "profile_id": "noblewoman",
       "reason": "SDXL CPU smoke needs native BF16 and ~9 GiB available RAM, or ~15 GiB for FP32; use a GPU runner"
-    },
-    {
-      "profile_id": "rabbitfolk",
-      "reason": "SDXL CPU smoke needs native BF16 and ~9 GiB available RAM, or ~15 GiB for FP32; use a GPU runner"
     }
   ],
   "missing_profiles": [
-    "bartender",
-    "catfolk",
     "elf_blonde",
     "guard",
-    "noblewoman",
-    "rabbitfolk"
+    "noblewoman"
   ],
   "complete": false
 }

@@ -348,3 +348,10 @@ optional style and accessory text. Advisory flat-material and opaque fringe
 metrics never modify art or grant approval. Optional CUDA conditioning caches
 are evicted at low free-memory pressure before replacing the resident model.
 V14 remains a testable new revision, not confirmed artistic equivalence.
+
+V13 retry evidence: two remaining arm windows were observed in the catfolk
+and bartender cutouts. A tightly bounded candidate-only repair adds 4212 and
+4788 transparent pixels respectively over the previous matte. The first
+requires stronger rim and color evidence, paired opposing pockets and the
+existing global area limit; the second permits a small gradient only inside
+a strongly ink-enclosed near-white arm pocket. All RGB pixels remain unchanged.

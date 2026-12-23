@@ -47,6 +47,22 @@ class Studio1025(unittest.TestCase):
         self.assertTrue(r["advisory_only"])
         self.assertIn("middle_low_contrast_fraction",r["material_cues"])
         self.assertEqual(im.tobytes(),before)
+    def test_bartender_gradient_gap_conservative(self):
+        from test_studio_1014 import fixture
+        from sprite_matte import matte_plain_background
+        from enclosed_gap_repair import repair_enclosed_gaps
+        raw=fixture()
+        ImageDraw.Draw(raw).rectangle((84,158,86,211),fill=(239,239,239))
+        im,info=matte_plain_background(raw)
+        out,qc,mask,audit=repair_enclosed_gaps(im,info["background_rgb"],pose="neutral",profile_id="bartender")
+        self.assertTrue(audit["applied"],audit)
+        self.assertTrue(audit["regions"][0]["strict_extended_light"])
+        self.assertEqual(out.getpixel((90,180))[3],0)
+        self.assertEqual(out.getpixel((145,180))[3],255)
+        self.assertEqual(out.convert("RGB").tobytes(),im.convert("RGB").tobytes())
+        other,_,_,audit=repair_enclosed_gaps(im,info["background_rgb"],pose="neutral",profile_id="witch")
+        self.assertFalse(audit["applied"]);self.assertEqual(other.tobytes(),im.tobytes())
+
     def test_cache_pressure_eviction(self):
         c=TrimCuda();f=Factory();e=LocalEngine(EngineConfig(),SimpleNamespace(cuda=c,Generator=FakeGenerator),f)
         e.render("adult fantasy sprite",steps=2,seed=1)
