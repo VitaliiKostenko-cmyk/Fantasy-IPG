@@ -31,6 +31,22 @@ class Studio1025(unittest.TestCase):
                 self.assertIn(hair,args[key]);self.assertIn(eyes,args[key])
                 self.assertIn("fully clothed",args[key]);self.assertIn("cel shading",args[key])
                 if k=="klyvra_dark_elf":self.assertIn("lavender skin",args[key]);self.assertIn("pointed ears",args[key])
+    def test_blond_elf_arm_cues_and_silhouette(self):
+        tok=PunctuationTokenizer()
+        args=bounded_prompts(SimpleNamespace(tokenizer=tok,tokenizer_2=tok),profile_prompt("elf_blonde","front","neutral"),True,True,view="front",pose="neutral",profile_id="elf_blonde",draft=True)
+        self.assertIn("both arms visible",args["prompt"])
+        self.assertIn("both arms visible",args["prompt_2"])
+        self.assertIn("missing arms",args["negative_prompt_2"])
+        # No shoulder-to-wrist span: torso and detached-looking hands remain.
+        im=Image.new("RGBA",(320,512));d=ImageDraw.Draw(im)
+        d.ellipse((130,35,190,110),fill="#e1bc9f")
+        d.rectangle((139,109,181,278),fill="#916b47")
+        d.rectangle((83,262,236,280),fill="#bc925f")
+        d.rectangle((122,278,143,468),fill="#505738")
+        d.rectangle((177,278,198,468),fill="#505738")
+        r=guide_advice(im,"elf_blonde","front","neutral")
+        self.assertIn("possible_upper_limb_silhouette_loss",r["findings"])
+        self.assertTrue(r["advisory_only"])
     def test_rim_is_advisory(self):
         im=Image.new("RGBA",(160,240));d=ImageDraw.Draw(im)
         d.rectangle((30,25,120,215),fill=(224,224,224,255))
@@ -63,6 +79,26 @@ class Studio1025(unittest.TestCase):
         other,_,_,audit=repair_enclosed_gaps(im,info["background_rgb"],pose="neutral",profile_id="witch")
         self.assertFalse(audit["applied"]);self.assertEqual(other.tobytes(),im.tobytes())
 
+    def test_v13_complete_hold_and_repairs(self):
+        import json
+        from pathlib import Path
+        root=Path(__file__).parent
+        report=json.loads((root/"lora_staging/review_run_51371594892.json").read_text())
+        self.assertTrue(report["complete"]);self.assertEqual(report["rendered"],9)
+        self.assertEqual(report["art_approved"],0)
+        self.assertCountEqual([r["profile_id"] for r in report["reviewed"]],profile_ids())
+        ledger=json.loads((root/"lora_rejected_samples.json").read_text())
+        hashes={r["sha256"] for r in ledger["samples"]}
+        for row in report["reviewed"]:
+            self.assertFalse(row["art_approved"])
+            self.assertTrue(all(i["sha256"] in hashes for i in row["images"]))
+            if row["profile_id"]=="elf_blonde":
+                self.assertIn("possible_upper_limb_silhouette_loss",row["v14_guide_advice"]["findings"])
+            if row["profile_id"] in ("catfolk","bartender"):
+                audit=row["technical_repair"]
+                self.assertEqual(audit["additional_removed_pixels"],{"catfolk":4212,"bartender":4788}[row["profile_id"]])
+                self.assertIn(audit["candidate_sha256"],hashes)
+                self.assertFalse(audit["approved_for_training"])
     def test_cache_pressure_eviction(self):
         c=TrimCuda();f=Factory();e=LocalEngine(EngineConfig(),SimpleNamespace(cuda=c,Generator=FakeGenerator),f)
         e.render("adult fantasy sprite",steps=2,seed=1)

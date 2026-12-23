@@ -355,3 +355,12 @@ and bartender cutouts. A tightly bounded candidate-only repair adds 4212 and
 requires stronger rim and color evidence, paired opposing pockets and the
 existing global area limit; the second permits a small gradient only inside
 a strongly ink-enclosed near-white arm pocket. All RGB pixels remain unchanged.
+
+Full run 51371594892: nine real v13 sprites after retrying six initial
+preflight failures. Technical gates returned needs_review for all nine;
+manual review explicitly holds all nine. Blond elf has missing arm spans
+already in the raw image: the new neutral-front silhouette advisory detects
+the unusually narrow upper bands without asserting anatomical recognition.
+Conditioning v9 explicitly requests both arms and penalizes detached hands for
+that profile. The earlier v14 run 51379756822 uses v8 conditioning, so it is
+not evidence that this last corrective change has already succeeded.

@@ -76,6 +76,11 @@ def guide_advice(candidate, profile_id, view, pose):
     findings=[]
     if not .72<=ratio<=1.38 or sum(deltas)/5>.18:
         findings.append("possible_silhouette_drift")
+    # v13 blond elf: upper arms absent in raw SDXL despite an isolated matte.
+    # Detect unusually narrow consecutive upper torso/waist silhouette bands.
+    # This cannot distinguish a different pose, arm occlusion or anatomy.
+    if view=="front" and pose=="neutral" and gw[1]>=.55 and gw[2]>=.70 and cw[1]<gw[1]*.70 and cw[2]<gw[2]*.78:
+        findings.append("possible_upper_limb_silhouette_loss")
     colors=np.asarray([ImageColor.getrgb(c) for c in PROFILE_PALETTES[profile_id][:-1]],dtype=np.int32)
     def support(arr,mask):
         values=arr[:,:,:3][mask].astype(np.int32)

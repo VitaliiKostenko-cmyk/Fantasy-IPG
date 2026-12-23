@@ -228,15 +228,15 @@ def bounded_prompts(pipe, prompt, sprite, single_character=False, negative_detai
         # Pass individual identity clauses so the fitter cannot skip an entire
         # bundle if only its final descriptor exceeds the budget.
         anchors=[identity[0],complexion,hair,eyes,species,ears]
-        args["prompt"]=fit_negative_clauses(tok,core,*anchors,p["wardrobe"][0],shoes,face,costume_focus,art,detail,*identity[1:],*p["wardrobe"][1:])
+        args["prompt"]=fit_negative_clauses(tok,core,*anchors,p["wardrobe"][0],shoes,"both arms visible" if profile_id=="elf_blonde" else "",face,costume_focus,art,detail,*identity[1:],*p["wardrobe"][1:])
         if tok2 is not None:
-            args["prompt_2"]=fit_negative_clauses(tok2,core,*anchors,p["wardrobe"][0],costume_focus,shoes,art,detail,face,*p["wardrobe"][1:],*identity[1:])
+            args["prompt_2"]=fit_negative_clauses(tok2,core,*anchors,p["wardrobe"][0],costume_focus,shoes,"both arms visible" if profile_id=="elf_blonde" else "",art,detail,face,*p["wardrobe"][1:],*identity[1:])
         negatives="wrong costume, cropped head, cropped feet, extra limbs, malformed hands, chibi, ground shadow, pedestal, floor ornament, decorative border, magic circle, modern streetwear"
         specific_by_profile={
           PROFILE_ID:"pale peach skin, brown armor, missing pointed ears, drawn blade, white fur collar, short cape, ankle boots, stiletto heels",
           "guard":"chalk white face, brown hair, red lipstick, wide shoulder pads, gray tunic, drawn sword, helmet, pillars, archway, architecture",
           "witch":"bare feet, exposed toes, chalk white face, bare ankles",
-          "elf_blonde":"eyeglasses, orange hair, pointed curled shoes",
+          "elf_blonde":"missing arms, detached hands, eyeglasses, orange hair, pointed curled shoes",
           "forest_elf":"orange hair, brown hair, oversized leaf pauldrons, jagged hem",
           "bartender":"burgundy sleeves, knee-high boots, bulky shoulders, modern jacket",
           "rabbitfolk":"hood, animal mask, rabbit head, fur collar",

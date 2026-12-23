@@ -1713,6 +1713,78 @@
       "sha256": "ba74363ff0ea6d4bfd6e526249a8990d9acb92dd8e337b159645ddd623910148",
       "pixel_sha256": "d574c429fb00fff105da919689d713b5464c3c485018e521b3f3cd461204ae24",
       "reason": "Alpha-only technical candidate, art not approved"
+    },
+    {
+      "run": 51371594892,
+      "case": "elf_blonde_costume_v13",
+      "kind": "raw",
+      "sha256": "9a7c425164cb81aa8502b787e35173bb9dbd1fa4accc7804771b87784ec427a1",
+      "pixel_sha256": "b52dbd1f390a8b8451ae10650ea8b961d4a77712f978a82dd6c451186d038485",
+      "reason": "Braids, pointed ears, olive trousers readable, but both forearms and upper arms partly absent in raw SDXL, hands appear attached to skirt. Not a matte defect. Costume diverges to brown rather than rust waistcoat/linen, sharp shoe tips and schematic face. Visually rejected despite previous technical pass; v14 silhouette advisory now flags possible_upper_limb_silhouette_loss."
+    },
+    {
+      "run": 51371594892,
+      "case": "elf_blonde_costume_v13",
+      "kind": "matte",
+      "sha256": "756a3f2e379204461ad9f5527235a326f1a08d2adb70513a28d66ecd374d2ded",
+      "pixel_sha256": "652c4157c4a130d1218fe89b96aec649440709707b9f86c9b4402bb5568d3899",
+      "reason": "Braids, pointed ears, olive trousers readable, but both forearms and upper arms partly absent in raw SDXL, hands appear attached to skirt. Not a matte defect. Costume diverges to brown rather than rust waistcoat/linen, sharp shoe tips and schematic face. Visually rejected despite previous technical pass; v14 silhouette advisory now flags possible_upper_limb_silhouette_loss."
+    },
+    {
+      "run": 51371594892,
+      "case": "elf_blonde_costume_v13",
+      "kind": "layout",
+      "sha256": "d2c65a61238e706058d7f31a960771085fdbe522570a2a84548e326e61cb2edd",
+      "pixel_sha256": "c648825cb0f7f52e5a8a17cbf90b2ba65d8d8d3877c66752e308bd0057fb7380",
+      "reason": "Braids, pointed ears, olive trousers readable, but both forearms and upper arms partly absent in raw SDXL, hands appear attached to skirt. Not a matte defect. Costume diverges to brown rather than rust waistcoat/linen, sharp shoe tips and schematic face. Visually rejected despite previous technical pass; v14 silhouette advisory now flags possible_upper_limb_silhouette_loss."
+    },
+    {
+      "run": 51371594892,
+      "case": "guard_costume_v13",
+      "kind": "raw",
+      "sha256": "f7584ae3d9cb7569716eb47a58d8987250109d0be005d520d0a59ed1efe721a3",
+      "pixel_sha256": "315e479119005ef95f57eae63267205d31d3901bbbd930f95f8248026c0a1e10",
+      "reason": "Recognisable navy uniform, short indigo hair and black riding boots, clean matte. Silver shoulder plates and quilt texture are missing, pale simplified face, shoulders stiff and raised, little fold or layered cel shading."
+    },
+    {
+      "run": 51371594892,
+      "case": "guard_costume_v13",
+      "kind": "matte",
+      "sha256": "d9f445e0157dcc97daf24f86e78fd6368a79bde5066eee61671fecc989a5e1c1",
+      "pixel_sha256": "a2177841fbdcb65006d1a072c42039aba6530bc4d96ad2fa286ca973afc23c6e",
+      "reason": "Recognisable navy uniform, short indigo hair and black riding boots, clean matte. Silver shoulder plates and quilt texture are missing, pale simplified face, shoulders stiff and raised, little fold or layered cel shading."
+    },
+    {
+      "run": 51371594892,
+      "case": "guard_costume_v13",
+      "kind": "layout",
+      "sha256": "37e5584cd271f665b4d7eb096d93758f55790e02356bfddaec27c4961726e78d",
+      "pixel_sha256": "a106d8989d3d3717f728cfddaf099b9099d7ab5202d62e195b342bf1523355c2",
+      "reason": "Recognisable navy uniform, short indigo hair and black riding boots, clean matte. Silver shoulder plates and quilt texture are missing, pale simplified face, shoulders stiff and raised, little fold or layered cel shading."
+    },
+    {
+      "run": 51371594892,
+      "case": "noblewoman_costume_v13",
+      "kind": "raw",
+      "sha256": "e9dd4cb967f1c5a2ba9753b29bdabf0a1b6c803033bbaaae7d722e36fe4059cc",
+      "pixel_sha256": "653115efbb8322998933fdd995eb4c4d0505dedff80f165526ee10d3be3a7677",
+      "reason": "Distinct wine-red costume and high collar, long split skirt partly present; hair rolled style became wavy shoulder length, face closed eyes, raised shoulder panels, sleeves stiff, hands simplified, skirt too short and blouse color inconsistent. Pale patch near hair requires visual review, no automatic deletion."
+    },
+    {
+      "run": 51371594892,
+      "case": "noblewoman_costume_v13",
+      "kind": "matte",
+      "sha256": "b41f1f6666fd9887dcdea0e88b6b07f94ddabbb9915326ba24fc5369facdc02d",
+      "pixel_sha256": "13b660fa8a11d379b11156d5d37470be19a46070e417cbedd232da951b2957a5",
+      "reason": "Distinct wine-red costume and high collar, long split skirt partly present; hair rolled style became wavy shoulder length, face closed eyes, raised shoulder panels, sleeves stiff, hands simplified, skirt too short and blouse color inconsistent. Pale patch near hair requires visual review, no automatic deletion."
+    },
+    {
+      "run": 51371594892,
+      "case": "noblewoman_costume_v13",
+      "kind": "layout",
+      "sha256": "958e11c1c603833286100144c69eb25cbcb98f0447435e8764aab368f9661d87",
+      "pixel_sha256": "76ece61517f4e76ad0204d8fecd4b6d55635bbce29f6765e61ae7ed1e67534d1",
+      "reason": "Distinct wine-red costume and high collar, long split skirt partly present; hair rolled style became wavy shoulder length, face closed eyes, raised shoulder panels, sleeves stiff, hands simplified, skirt too short and blouse color inconsistent. Pale patch near hair requires visual review, no automatic deletion."
     }
   ]
 }
