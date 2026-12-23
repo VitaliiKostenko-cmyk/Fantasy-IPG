@@ -44,7 +44,7 @@ jobs:
       - name: Test graphics tools, APIs and actual tiny SDXL denoising
         env:
           KLYVRA_REQUIRE_DIFFUSERS: '1'
-        run: python -m unittest -v test_graphics_generation test_diffusers_contract test_sprite_tools test_real_diffusion test_pose_training test_reference_trial test_reference_metrics test_reference_stability test_reference_compare test_roi_refinement test_lora_readiness test_lora_pilot test_studio_refine test_studio_103 test_studio_train test_studio_105 test_studio_106 test_studio_107 test_studio_108 test_studio_109 test_studio_1010 test_studio_1011 test_studio_1012 test_studio_1013 test_studio_1014 test_studio_1015 test_studio_1016 test_studio_1017 test_studio_1018 test_studio_1019 test_studio_1020 test_studio_1021 test_studio_1022
+        run: python -m unittest -v test_graphics_generation test_diffusers_contract test_sprite_tools test_real_diffusion test_pose_training test_reference_trial test_reference_metrics test_reference_stability test_reference_compare test_roi_refinement test_lora_readiness test_lora_pilot test_studio_refine test_studio_103 test_studio_train test_studio_105 test_studio_106 test_studio_107 test_studio_108 test_studio_109 test_studio_1010 test_studio_1011 test_studio_1012 test_studio_1013 test_studio_1014 test_studio_1015 test_studio_1016 test_studio_1017 test_studio_1018 test_studio_1019 test_studio_1020 test_studio_1021 test_studio_1022 test_studio_1023
   pretrained-smoke:
     if: (github.event_name == 'workflow_dispatch' && inputs.roster_case == 'smoke') || contains(github.event.head_commit.message, '[pretrained]')
     runs-on: ubuntu-latest

@@ -52,11 +52,11 @@ class SimpleApp:
         self.refs=[];self.busy=False;self.q=queue.Queue();self.stop=threading.Event()
         self.previews=[];self.current=None;self.active_prompt=None;self.phase='Готово';self.started=0
         bg='#14201b'; panel='#24352c'; ink='#e9eee5'; muted='#a3b5a7'; accent='#b7d39c'
-        win.title('KLYVRA • Local Studio 10.22'); win.geometry('960x760'); win.minsize(480,480);win.configure(bg=bg)
+        win.title('KLYVRA • Local Studio 10.23'); win.geometry('960x760'); win.minsize(480,480);win.configure(bg=bg)
         win.protocol('WM_DELETE_WINDOW',self.close)
         header=tk.Frame(win,bg=bg);header.pack(fill='x',padx=26,pady=(18,8))
         tk.Label(header,text='✦  K L Y V R A',bg=bg,fg=accent,font=('Segoe UI',16,'bold')).pack(side='left')
-        tk.Label(header,text='LOCAL / 10.22',bg=bg,fg=muted,font=('Segoe UI',10)).pack(side='right')
+        tk.Label(header,text='LOCAL / 10.23',bg=bg,fg=muted,font=('Segoe UI',10)).pack(side='right')
         footer=tk.Frame(win,bg=bg);footer.pack(side='bottom',fill='x',padx=26,pady=(8,18))
         self.status=tk.Label(footer,text='Готово • напишіть «Допомога»',bg=bg,fg=muted,font=('Segoe UI',10),wraplength=720)
         self.status.pack(fill='x',pady=(0,6))

@@ -7,14 +7,14 @@ from PIL import Image, ImageDraw
 from pose_guides import joints, HEAD_HEIGHT
 from math import hypot
 
-DRAFT_REVISION="original_clothed_fantasy_layout_v11"
+DRAFT_REVISION="original_clothed_fantasy_layout_v12"
 DRAFT_STRENGTH=.88
 DRAFT_RETRY_STRENGTH=.80
 # Preserve identity-sensitive guide features, especially human faces and
 # closed footwear. Explicit benchmark/user strength remains respected.
-PROFILE_STRENGTH={"catfolk":.65,"rabbitfolk":.70,"witch":.68,
-                  "klyvra_dark_elf":.71,"elf_blonde":.74,"guard":.74,
-                  "forest_elf":.74,"noblewoman":.74,"bartender":.72}
+PROFILE_STRENGTH={"catfolk":.69,"rabbitfolk":.73,"witch":.70,
+                  "klyvra_dark_elf":.75,"elf_blonde":.80,"guard":.77,
+                  "forest_elf":.77,"noblewoman":.77,"bartender":.75}
 def profile_draft_strength(profile_id,retry=False):
     value=PROFILE_STRENGTH[profile_id]
     return max(.55,value-.05) if retry else value
@@ -25,7 +25,7 @@ DRAFT_POSES=("neutral","alert","seated")
 # The generic geometry is unchanged; named profiles also add costume geometry.
 PROFILE_PALETTES={
  "elf_blonde":("#bc925f","#916b47","#505738","#364027","#e1bc9f","#be967e","#d9ad61","#f3d38f","#79563d","#c18c41","#dce7ec"),
- "guard":("#485371","#303a55","#353a48","#252a36","#dfbba1","#b99080","#323950","#687292","#33313f","#bdab85","#f2efe7"),
+ "guard":("#485371","#303a55","#353a48","#252a36","#dfbba1","#b99080","#323950","#687292","#33313f","#bdab85","#ccd8e2"),
  "klyvra_dark_elf":("#78506e","#543751","#47354c","#362b40","#bf97b9","#9a7295","#d8c0df","#f0daed","#513b53","#d4aa58","#e0e8ec"),
  "witch":("#6e486f","#50364f","#4a4657","#363141","#e2bfae","#ba968c","#b7a0c7","#dfc7e4","#48414f","#b58c66","#f4f0e6"),
  "forest_elf":("#8b9b69","#62754e","#6e5546","#4f3e34","#debe9e","#b69675","#526345","#91a170","#544239","#cfad65","#f5eee2"),
@@ -139,14 +139,14 @@ def make_draft(size, view="front", pose="neutral", *, wide_margin=False,profile_
         if view=="threequarter":sign=1
         def boot(dx,dy):return (round(x+sign*dx*scale),round(y+dy*scale))
         poly([boot(-.14,-.28),boot(.14,-.28),boot(.15,.03),
-              boot(.28,.14),boot(.32,.24),boot(.28,.32),boot(-.20,.32),boot(-.21,.14)],
+              boot(.24,.13),boot(.27,.23),boot(.23,.30),boot(-.20,.30),boot(-.21,.14)],
              boot_color)
         # Dark toe-cap shading makes closed boots legible to img2img.
         if profile_id:
-            poly([boot(-.19,.23),boot(.27,.23),boot(.29,.28),boot(.25,.32),boot(-.20,.32)],pants_dark,None)
+            poly([boot(-.19,.23),boot(.24,.23),boot(.25,.27),boot(.23,.30),boot(-.20,.30)],pants_dark,None)
             d.line([boot(.01,.08),boot(.21,.13)],fill=highlight,width=max(1,round(.016*scale)))
         d.line([boot(-.14,-.20),boot(.14,-.20)],fill=ink,width=max(1,round(.022*scale)))
-        d.line([boot(-.17,.26),boot(.32,.26)],fill=ink,width=max(1,round(.03*scale)))
+        d.line([boot(-.17,.26),boot(.25,.26)],fill=ink,width=max(1,round(.03*scale)))
     # Linen sleeve material belongs beneath the vest, not burgundy armor.
     sleeve,sleeve_shadow=("#e6d8b8","#bcab90") if profile_id in ("elf_blonde","bartender") else (coat,shadow)
     # Natural upper/lower arm widths and one continuous sleeve silhouette.
@@ -177,6 +177,12 @@ def make_draft(size, view="front", pose="neutral", *, wide_margin=False,profile_
            (.73,1.65),(.83,1.32),(.67,1.16),(.30,1.03)],coat)
     shape([(.46,1.48),(.73,1.65),(.58,2.16),(.48,2.55),
            (.94,3.00),(.85,hem),(.34,hem),(.24,2.93),(.30,2.31)],shadow,None)
+    if profile_id:
+        # Narrow offset cloth highlights and two shorter waist folds keep
+        # the conditioning guide from reading as a flat paper cutout.
+        shape([(-.58,1.53),(-.47,1.64),(-.43,2.14),(-.50,2.02)],highlight,None)
+        shape([(-.47,2.34),(-.18,2.45),(-.43,2.50)],shadow,None)
+        shape([(-.69,3.02),(-.51,2.82),(-.56,hem-.05)],shadow,None)
     # Costume-specific shapes, not only recolors. Keep these on the torso
     # and leave exposed hands visible. The seated hem does not cross knees.
     if profile_id=="guard":
@@ -220,6 +226,12 @@ def make_draft(size, view="front", pose="neutral", *, wide_margin=False,profile_
     elif profile_id=="catfolk":
         shape([(-.24,1.16),(.24,1.16),(.22,2.54),(-.22,2.54)],"#70404c")
         oval(point(project((.54,1.38))),.075,.075,metal,ink)
+    if profile_id=="elf_blonde":
+        # Pale linen collar and rust waistcoat seams add contrast near the face.
+        shape([(-.37,1.09),(-.18,1.14),(0,1.45),(-.17,1.54)],sleeve)
+        shape([(.37,1.09),(.18,1.14),(0,1.45),(.17,1.54)],sleeve)
+        for sx in (-1,1):
+            d.line([point(project((sx*.38,1.65))),point(project((sx*.32,2.44)))],fill=metal,width=max(1,round(.021*scale)))
     # Neck and opaque raised collar overlap the shirt, not a gap.
     oval(xy["neck"],.205,.235,skin)
     shape([(-.31,1.12),(-.26,1.34),(0,1.46),(.26,1.34),(.31,1.12),
@@ -278,12 +290,13 @@ def make_draft(size, view="front", pose="neutral", *, wide_margin=False,profile_
           "witch":"#8a699f","forest_elf":"#bd8b42","noblewoman":"#58916d",
           "bartender":"#82563c","rabbitfolk":"#568e70","catfolk":"#b98c47"}.get(profile_id,ink)
     for x in (shift-.15,shift+.15):
-        poly([head(x-.10,.49),head(x+.09,.49),head(x+.09,.57),head(x,.61),head(x-.09,.57)],
+        poly([head(x-.115,.52),head(x-.06,.48),head(x+.065,.48),head(x+.111,.52),head(x+.075,.583),head(x,.613),head(x-.075,.58)],
              "#f5e9dc")
         if profile_id:
-            oval(head(x+.012,.55),.046,.055,iris,ink)
+            oval(head(x+.008,.548),.053,.062,iris,ink)
             oval(head(x+.017,.55),.025,.039,ink)
-            oval(head(x-.004,.526),.012,.014,"#fff6d9")
+            oval(head(x-.009,.519),.017,.016,"#fff6d9")
+            d.line([head(x-.115,.52),head(x-.06,.48),head(x+.065,.48),head(x+.111,.52)],fill=ink,width=max(1,round(.026*scale)))
         else:
             oval(head(x+.012,.55),.037,.049,ink)
         d.line([head(x-.081,.465),head(x+.07,.46)],fill=ink,width=max(1,round(.022*scale)))
@@ -292,6 +305,8 @@ def make_draft(size, view="front", pose="neutral", *, wide_margin=False,profile_
     d.line([head(shift-.075,.80),head(shift+.06,.79)],fill=ink,width=max(1,round(.018*scale)))
     if profile_id:
         # Small warm face accents, distinct nose bridge and lip plane.
+        poly([head(shift-.23,.60),head(shift-.13,.61),head(shift-.17,.64)],highlight,None)
+        d.line([head(shift-.02,.67),head(shift+.012,.675)],fill=highlight,width=max(1,round(.018*scale)))
         oval(head(shift-.19,.66),.055,.022,skin_dark)
         oval(head(shift+.15,.66),.050,.021,skin_dark)
         d.line([head(shift+.006,.62),head(shift+.021,.68)],fill=skin_dark,width=max(1,round(.016*scale)))

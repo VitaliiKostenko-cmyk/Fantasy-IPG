@@ -1145,6 +1145,182 @@
       "sha256": "de3b05f7ae7480f9eb627b36e10daaaa26f3423180578564c883a00cf05a694d",
       "pixel_sha256": "3f0ea763bbf4c4f85b66118cf248d49273efad9169aa3ca3d6dbf491fab34125",
       "reason": "Complete figure on plain background, wine jacket and cream collar, but short brown bob rather than rolled hairstyle, missing pearl brooch, short split jacket and trousers rather than long split plum skirt, stiff pose and generic face. Not approved."
+    },
+    {
+      "run": 51360358637,
+      "case": "bartender_costume_v11",
+      "kind": "raw",
+      "sha256": "68a8373d35fd6f5ad7efbb2f1b7ad71441a1e5d06b9bcdd10ad4a12354ed43ec",
+      "pixel_sha256": "efbcacdea21e0ff36ae4c4818b84c5146be9f1ea9372ad3931abaeab5e7ebd4a",
+      "reason": "Auburn curls and cream blouse/burgundy vest improved; apron readable. Both boots remain tall rather than ankle-length; face and spread fingers are schematic, flat fabric and a pale ground trace beside a boot. No art approval."
+    },
+    {
+      "run": 51360358637,
+      "case": "bartender_costume_v11",
+      "kind": "matte",
+      "sha256": "454c146e8d7f310136a144d0ac27a928aed1dbcaddfbae5887459738f97bc462",
+      "pixel_sha256": "94a2aa9d431e14958803369df8889aab27c23711a7aea0ab073318d4ae17e031",
+      "reason": "Auburn curls and cream blouse/burgundy vest improved; apron readable. Both boots remain tall rather than ankle-length; face and spread fingers are schematic, flat fabric and a pale ground trace beside a boot. No art approval."
+    },
+    {
+      "run": 51360358637,
+      "case": "bartender_costume_v11",
+      "kind": "layout",
+      "sha256": "2e3c15b69f444747ab1ab1df55ae6c8ee19927caecc13c016f1c24d2f8b46863",
+      "pixel_sha256": "603f6ac480100fa45baecc5c8163b56bcc57afc8e9242c5dac5922977b63afe1",
+      "reason": "Auburn curls and cream blouse/burgundy vest improved; apron readable. Both boots remain tall rather than ankle-length; face and spread fingers are schematic, flat fabric and a pale ground trace beside a boot. No art approval."
+    },
+    {
+      "run": 51360358637,
+      "case": "catfolk_costume_v11",
+      "kind": "raw",
+      "sha256": "11ecf742b948f95aec058d9fd533b438e1f805fbcefff0486d84b817ce59a29c",
+      "pixel_sha256": "4562ad1521a66580be9ac1aa80b91b58fe816a7f52ec4d104a2be3fc32c1cd32",
+      "reason": "Human face and visible dark hair recovered, ears and tail retained. Charcoal jacket and dark trousers readable, but shoulders stiff, face and fingertips underspecified, styling still skeletal and flat; bronze clasp missing. No art approval."
+    },
+    {
+      "run": 51360358637,
+      "case": "catfolk_costume_v11",
+      "kind": "matte",
+      "sha256": "8c948a2c3d986ab0cbe00bf40423e8b0d4ddaec267befa741ed4f79e799126d1",
+      "pixel_sha256": "7dcecb5fdd99b3385c364db0da01c095efd1ab7f9003035202d40b090a9b3469",
+      "reason": "Human face and visible dark hair recovered, ears and tail retained. Charcoal jacket and dark trousers readable, but shoulders stiff, face and fingertips underspecified, styling still skeletal and flat; bronze clasp missing. No art approval."
+    },
+    {
+      "run": 51360358637,
+      "case": "catfolk_costume_v11",
+      "kind": "layout",
+      "sha256": "7cd7a0ba75516b1f64890f76cf6c4c24988dbd7df7e0444c5cadffd7e02db689",
+      "pixel_sha256": "5cd0907eb1a3b11cd7d5cd2c0483b4e36ba58329581305e241203a4871187dde",
+      "reason": "Human face and visible dark hair recovered, ears and tail retained. Charcoal jacket and dark trousers readable, but shoulders stiff, face and fingertips underspecified, styling still skeletal and flat; bronze clasp missing. No art approval."
+    },
+    {
+      "run": 51360358637,
+      "case": "elf_blonde_costume_v11",
+      "kind": "raw",
+      "sha256": "d19fedaf5f96bbc85d49d75e4a4045f955fa302370321cc6d9fefbaf95834b47",
+      "pixel_sha256": "dd0bbd5f6ba459d1dff4bfb387b9bf3777f6a67298d29c64366e7f1341e89bcd",
+      "reason": "Blond braids/pointed ears and rust bodice clear, but head-detail gate rejects unusually dominant flat upper color. Hands/angular fingers, tiny curled shoe toes and short skirt silhouette, muted detail and hard facial outlines. No art approval."
+    },
+    {
+      "run": 51360358637,
+      "case": "elf_blonde_costume_v11",
+      "kind": "matte",
+      "sha256": "e4ba8a78d7659e730aa79dccb9ac071564b63049b72434335f9cd7d5cf170ff9",
+      "pixel_sha256": "4dd10772df2dd00fc8fb4eb9d009cbe35910db5bcd3e723269ac1dccd0c5e235",
+      "reason": "Blond braids/pointed ears and rust bodice clear, but head-detail gate rejects unusually dominant flat upper color. Hands/angular fingers, tiny curled shoe toes and short skirt silhouette, muted detail and hard facial outlines. No art approval."
+    },
+    {
+      "run": 51360358637,
+      "case": "forest_elf_costume_v11",
+      "kind": "raw",
+      "sha256": "41ae0c005f7a3d67268f9d06b24dcdbb83084d782f0655e20424283e14f8f69e",
+      "pixel_sha256": "0ab353ff9679440b885c46aedcb8de9bb32d510f28ab9a10031d15b93e0464ae",
+      "reason": "Green tunic, braided hair, pointed ears and boots. Hair dark brown rather than moss green; cuff and leaf clasp indistinct, geometric hems, hands and face coarse. No art approval."
+    },
+    {
+      "run": 51360358637,
+      "case": "forest_elf_costume_v11",
+      "kind": "matte",
+      "sha256": "297b7122b7a16355fa1c2212a4270763db406db45defeedf5031484db1d9ed57",
+      "pixel_sha256": "121f36711c116494be6e7a8f7565d9b7ccb9ef8100d124a99ca62eca4089b535",
+      "reason": "Green tunic, braided hair, pointed ears and boots. Hair dark brown rather than moss green; cuff and leaf clasp indistinct, geometric hems, hands and face coarse. No art approval."
+    },
+    {
+      "run": 51360358637,
+      "case": "forest_elf_costume_v11",
+      "kind": "layout",
+      "sha256": "5ef9000fe7e0ca32548a97c8f9e42e9bcb888ab6bb1710711bcb672d402753a3",
+      "pixel_sha256": "e4cf237df0f2d94cddc05bc57e5aa63351633d9945ed1aecb507bf3108890528",
+      "reason": "Green tunic, braided hair, pointed ears and boots. Hair dark brown rather than moss green; cuff and leaf clasp indistinct, geometric hems, hands and face coarse. No art approval."
+    },
+    {
+      "run": 51360358637,
+      "case": "guard_costume_v11",
+      "kind": "raw",
+      "sha256": "e446c1353c9c47fcbfe8b9b17b6abb3bcd13b3de38f646a24265dae4450d50b7",
+      "pixel_sha256": "256f81ebf5cfea9ed7c532b0dcf6cb04f43aee75881f61e84e18ae0b4d2330d7",
+      "reason": "Indigo hair and navy jacket plausible but missing distinct metal shoulder plates; pale upper details lost or ambiguous in the matte, largest unstable region 5209 pixels versus 1703 limit. Eyes and hands simplified; rigid pose. No art approval."
+    },
+    {
+      "run": 51360358637,
+      "case": "guard_costume_v11",
+      "kind": "matte",
+      "sha256": "1c788af18d1a71b656635b71156d33cf07517427e410980efcf53f68ca43198e",
+      "pixel_sha256": "21cb16f99cbf8e900badafa8ca18230e5df781f7b3b82794db32e8c04142cbbe",
+      "reason": "Indigo hair and navy jacket plausible but missing distinct metal shoulder plates; pale upper details lost or ambiguous in the matte, largest unstable region 5209 pixels versus 1703 limit. Eyes and hands simplified; rigid pose. No art approval."
+    },
+    {
+      "run": 51360358637,
+      "case": "klyvra_dark_elf_costume_v11",
+      "kind": "raw",
+      "sha256": "595c1bedac192c65d91fc702a23e73938c2bb58500ab69cf90383a3a040ee8a4",
+      "pixel_sha256": "55c1278e6fab8f48d52dba18a3baf7f7c9bea0586748d30bbf999cfba9ff1e62",
+      "reason": "Lavender face and silver-lilac hair, plum garment and cape improved. Face and hands still thin detail, gold edging and pouch/boot lacing insufficient; pale face hue not consistently lavender, silhouette mannequin-like. No art approval."
+    },
+    {
+      "run": 51360358637,
+      "case": "klyvra_dark_elf_costume_v11",
+      "kind": "matte",
+      "sha256": "a3d81562e952ba21cb9993f6ef69dae0c3b2420ff63f0924563f080badbf721e",
+      "pixel_sha256": "fcdfb65a55f873fad6b9b45e11ec238d53576b019e0f685748fe77c7ac0198fe",
+      "reason": "Lavender face and silver-lilac hair, plum garment and cape improved. Face and hands still thin detail, gold edging and pouch/boot lacing insufficient; pale face hue not consistently lavender, silhouette mannequin-like. No art approval."
+    },
+    {
+      "run": 51360358637,
+      "case": "klyvra_dark_elf_costume_v11",
+      "kind": "layout",
+      "sha256": "423721edf0274ba705385f28def34c7441f78cd0814a34cbbcd605287e156f0c",
+      "pixel_sha256": "88fc37695535db4a8dd89fae52e61ab8ac356dbb97c1677dbf635abe84ac65b9",
+      "reason": "Lavender face and silver-lilac hair, plum garment and cape improved. Face and hands still thin detail, gold edging and pouch/boot lacing insufficient; pale face hue not consistently lavender, silhouette mannequin-like. No art approval."
+    },
+    {
+      "run": 51360358637,
+      "case": "noblewoman_costume_v11",
+      "kind": "raw",
+      "sha256": "d48f9b6af8122704df416c7e6bd9706e18003ec972e69df04d713d4f5a543389",
+      "pixel_sha256": "5587f06613be7cd6f1fe12da7f5f0228f003f3c3729036ea98f3d569f5661f61",
+      "reason": "Wine jacket, high lace collar and split skirt now readable, but short/sideswept hair instead of rolled hairstyle, brooch missing, face/eyes less expressive, boots ambiguous and straight rigid pose. No art approval."
+    },
+    {
+      "run": 51360358637,
+      "case": "noblewoman_costume_v11",
+      "kind": "matte",
+      "sha256": "ea8d0b9e683cf3f87646a76e8c5f160c2ce4b89d64576731534fc07ccdd64f3e",
+      "pixel_sha256": "ddadb9665a4b2dd54d4396d70a5c17f16e6233ece65cb1b15ff322877c80d3c9",
+      "reason": "Wine jacket, high lace collar and split skirt now readable, but short/sideswept hair instead of rolled hairstyle, brooch missing, face/eyes less expressive, boots ambiguous and straight rigid pose. No art approval."
+    },
+    {
+      "run": 51360358637,
+      "case": "noblewoman_costume_v11",
+      "kind": "layout",
+      "sha256": "2c86e93345bdb4fe231ab69e906852aff6f4ee5a9d338aaa988adc1dadc899d5",
+      "pixel_sha256": "58b1de98693e9c20764a6e5b292f369373fe70fe59c7982d0177c99cad6d077d",
+      "reason": "Wine jacket, high lace collar and split skirt now readable, but short/sideswept hair instead of rolled hairstyle, brooch missing, face/eyes less expressive, boots ambiguous and straight rigid pose. No art approval."
+    },
+    {
+      "run": 51360358637,
+      "case": "rabbitfolk_costume_v11",
+      "kind": "raw",
+      "sha256": "414beda56e161dae152eac97c407e73cc31d5782ebef895eaec5ce690084ed5f",
+      "pixel_sha256": "54b364b9447e5852cd5c872a14156a3332c39ac9d5e405ba48eaf653ba0a91ed",
+      "reason": "Visible human face and ears, teal spring coat, brown legwear. Hair is very pale instead of peach brown, scarf and small tail not visible, coat too simple, hands splayed and body stiff. No art approval."
+    },
+    {
+      "run": 51360358637,
+      "case": "rabbitfolk_costume_v11",
+      "kind": "matte",
+      "sha256": "ac08da36a8ef40217854103669a1a636acbe0147036ee84111aa74d1ccb75be7",
+      "pixel_sha256": "0aa67194466460d59fda51639f560f666f462e8df8ac46a9d98ae512a730e6d0",
+      "reason": "Visible human face and ears, teal spring coat, brown legwear. Hair is very pale instead of peach brown, scarf and small tail not visible, coat too simple, hands splayed and body stiff. No art approval."
+    },
+    {
+      "run": 51360358637,
+      "case": "rabbitfolk_costume_v11",
+      "kind": "layout",
+      "sha256": "4465b150d98c50ae409fdf65354031c53b2db925f6ea05ee84af5d07e3daced6",
+      "pixel_sha256": "4b6742a71ec8e2b18da245647f22dde6413771cb2f092e069019e5c389a10e97",
+      "reason": "Visible human face and ears, teal spring coat, brown legwear. Hair is very pale instead of peach brown, scarf and small tail not visible, coat too simple, hands splayed and body stiff. No art approval."
     }
   ]
 }

@@ -197,7 +197,7 @@ def bounded_prompts(pipe, prompt, sprite, single_character=False, negative_detai
         # a wardrobe slot for footwear, then add other complete descriptors.
         pose_text= {"neutral":"standing", "alert":"ready stance", "seated":"seated"}[pose]
         view_text= {"front":"front view", "threequarter":"three-quarter view", "side":"side profile", "back":"rear view"}[view]
-        background="plain pale blue-gray background" if profile_id in (PROFILE_ID,"elf_blonde","rabbitfolk","catfolk") else "plain light background"
+        background="plain pale blue-gray background" if profile_id in (PROFILE_ID,"elf_blonde","guard","rabbitfolk","catfolk") else "plain light background"
         # Do not repeat animal-species tokens in either encoder. Distinct
         # human facial features and visible hair receive priority over ears.
         ears=""
@@ -205,7 +205,7 @@ def bounded_prompts(pipe, prompt, sprite, single_character=False, negative_detai
             ears="rabbit ears above hair" if profile_id=="rabbitfolk" else "cat ears above hair"
             identity=[v for v in identity[1:] if " ears" not in v]
             identity.insert(0,"adult human-faced woman" if view!="back" else "adult human woman")
-        face="expressive human face, detailed hands" if view!="back" else "coherent hairstyle, detailed hands"
+        face="expressive eyes, defined eyelids, detailed hands" if view!="back" else "coherent hairstyle, detailed hands"
         if profile_id in ("rabbitfolk","catfolk"):
             face="human nose, human mouth, visible hair" if view!="back" else "coherent hairstyle"
         if profile_id==PROFILE_ID and view!="back":
@@ -213,12 +213,16 @@ def bounded_prompts(pipe, prompt, sprite, single_character=False, negative_detai
         core=f"full-body, solo adult woman, {view_text}, {pose_text}, {background}, cel shading, fully clothed"
         shoes=next((v for v in p["wardrobe"] if "boots" in v),"")
         primary=", ".join(identity[:4])
-        art="compact adult proportions, fine ink contours, soft secondary shadows, medieval fantasy"
+        art="compact adult proportions, fine tapered ink, soft secondary shadows, layered cel shadows, medieval fantasy"
         # Prioritize actual requested head and costume colors on both encoders;
         # retain style, framing and closed footwear even under CLIP trimming.
         key_identity=", ".join(identity[:2])
         secondary_wardrobe=p["wardrobe"][1] if len(p["wardrobe"])>1 else ""
-        costume_focus={"noblewoman":"long split plum skirt", "bartender":"ochre waist apron"}.get(profile_id,"")
+        costume_focus={"noblewoman":"long split plum skirt", "bartender":"ochre waist apron",
+                       "elf_blonde":"rust embroidered waistcoat", "guard":"silver shoulder plates",
+                       "klyvra_dark_elf":"gold cape edging", "forest_elf":"ochre cuffs",
+                       "rabbitfolk":"orange neck scarf", "catfolk":"bronze shoulder clasp",
+                       "witch":"copper star brooch"}.get(profile_id,"")
         args["prompt"]=fit_negative_clauses(tok,core,key_identity,face,ears,p["wardrobe"][0],shoes,art,costume_focus,secondary_wardrobe,primary,", ".join(identity[4:]),", ".join(p["wardrobe"][1:]))
         if tok2 is not None:
             args["prompt_2"]=fit_negative_clauses(tok2,core,key_identity,ears,p["wardrobe"][0],shoes,art,costume_focus,face,secondary_wardrobe,", ".join(p["wardrobe"][1:]),", ".join(identity[2:]),"natural shoulders, graphic hair highlights")
@@ -239,7 +243,7 @@ def bounded_prompts(pipe, prompt, sprite, single_character=False, negative_detai
         identity_defects="male character, beard, mustache"
         if profile_id in ("rabbitfolk","catfolk"):
             identity_defects="animal head, muzzle, snout, furry face, paws, "+identity_defects
-        detail_defects="oversized shoulders, rigid mannequin, featureless shading, malformed fingers, photorealism, 3D render"
+        detail_defects="rigid mannequin, flat paper cutout, featureless face, pointed footwear, oversized shoulders, malformed fingers, photorealism, 3D render"
         scene_defects="cast shadow, architecture, archway, pillars, scenery, picture frame"
         args["negative_prompt"]=fit_negative_clauses(tok,identity_defects if profile_id in ("rabbitfolk","catfolk") else "",negatives,specific,scene_defects,identity_defects,negative_detail,detail_defects,ART_NEGATIVE_CORE)
         if tok2 is not None:args["negative_prompt_2"]=fit_negative_clauses(tok2,identity_defects,specific,detail_defects,scene_defects,negative_detail,negatives,ART_NEGATIVE_CORE)
@@ -572,6 +576,24 @@ class LocalEngine:
         except (AttributeError,RuntimeError,TypeError,ValueError):
             return previous
 
+    def _trim_idle_cuda_cache(self, diag):
+        """Only trim unused allocator blocks under warm low-free pressure.
+
+        Live weights/embeddings remain resident. Never change explicit sizes or
+        drop a pipeline based solely on an allocator statistic.
+        """
+        if diag.get("device")!="cuda" or diag["free_gib"]>=1.5 or self._cuda_disabled:
+            return diag,False
+        try:
+            cuda=self.torch().cuda
+            idle=(cuda.memory_reserved()-cuda.memory_allocated())/2**30
+            if not isfinite(idle) or idle<.5:
+                return diag,False
+            cuda.empty_cache()
+            return self.diagnostics(),True
+        except (AttributeError,RuntimeError,TypeError,ValueError):
+            return diag,False
+
     def _vram_measure(self, policy, reset=False):
         """Best-effort CUDA allocator telemetry. No invented measurements on CPU."""
         if policy=="cpu" or self._cuda_disabled: return None
@@ -836,6 +858,11 @@ class LocalEngine:
                 status("GPU: " + diag["error"])
             if diag["device"]=="cpu" and not self.config.cpu_fallback:
                 raise RuntimeError(diag["error"] or "CUDA GPU unavailable; CPU fallback disabled")
+            cache_trimmed=False
+            if self._key is not None and self._key[3]=="cuda":
+                diag,cache_trimmed=self._trim_idle_cuda_cache(diag)
+            if diag["device"]=="cpu" and not self.config.cpu_fallback:
+                raise RuntimeError(diag["error"] or "CUDA GPU unavailable; CPU fallback disabled")
             first = self._initial_policy(diag, guide is not None or ident is not None)
             # Cold sizing uses available rather than total VRAM. Reusing a resident
             # pipeline keeps its last safe auto-size, including OOM recovery.
@@ -949,7 +976,8 @@ class LocalEngine:
                 self.last_run = dict(seed=seed, family=self.config.family, device=policy, size=size,
                                      attempts=i+1, mode=mode, recovery=last_error, steps=settings["num_inference_steps"],
                                      vram={"before":memory_before,"after":memory_after,"auto_budget_gib":round(budget,2),
-                                           "auto_recovery_level":level,"explicit_size":requested_size is not None},
+                                           "auto_recovery_level":level,"explicit_size":requested_size is not None,
+                                           "idle_cache_trimmed":cache_trimmed},
                                      model=self.config.model or MODELS[self.config.family],
                                      style_profile=STYLE_ID if sprite else None,
                                      art_revision=ART_REVISION if single_character and sprite else None,
