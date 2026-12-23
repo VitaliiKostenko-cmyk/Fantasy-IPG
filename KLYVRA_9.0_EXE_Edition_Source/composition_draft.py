@@ -7,14 +7,14 @@ from PIL import Image, ImageDraw
 from pose_guides import joints, HEAD_HEIGHT
 from math import hypot
 
-DRAFT_REVISION="original_clothed_fantasy_layout_v13"
+DRAFT_REVISION="original_clothed_fantasy_layout_v14"
 DRAFT_STRENGTH=.88
 DRAFT_RETRY_STRENGTH=.80
 # Preserve identity-sensitive guide features, especially human faces and
 # closed footwear. Explicit benchmark/user strength remains respected.
-PROFILE_STRENGTH={"catfolk":.69,"rabbitfolk":.73,"witch":.70,
-                  "klyvra_dark_elf":.75,"elf_blonde":.74,"guard":.73,
-                  "forest_elf":.76,"noblewoman":.71,"bartender":.72}
+PROFILE_STRENGTH={"catfolk":.69,"rabbitfolk":.73,"witch":.73,
+                  "klyvra_dark_elf":.71,"elf_blonde":.74,"guard":.73,
+                  "forest_elf":.78,"noblewoman":.71,"bartender":.72}
 def profile_draft_strength(profile_id,retry=False):
     value=PROFILE_STRENGTH[profile_id]
     return max(.55,value-.05) if retry else value
@@ -57,14 +57,14 @@ def make_draft(size, view="front", pose="neutral", *, wide_margin=False,profile_
         if profile_id is not None and profile_id!="guard":
             weight=max(0.,min(1.,(y-.90)/.28,(2.85-y)/.60))
             x*=1-.10*weight
-        return (x*.76+(y-2.5)*.035,y) if view=="threequarter" else q
+        return (x*.76+(y-2.5)*.035,y) if view=="threequarter" else (x,y)
     p={k:project(q) for k,q in p.items()}
     # Include head, hair, hands and footwear in bounds BEFORE calculating scale.
     # Enough margin even on alert poses with wide arms. Do not crop the guide.
     minx=min(x for x,y in p.values())-.53; maxx=max(x for x,y in p.values())+.53
     miny=min(0,min(y for x,y in p.values())-.42);maxy=max(y for x,y in p.values())+.45
     if profile_id=="rabbitfolk":miny=min(miny,-.90)
-    if profile_id in ("klyvra_dark_elf","catfolk","noblewoman"):miny=min(miny,-.40)
+    if profile_id in ("klyvra_dark_elf","catfolk","noblewoman"):miny=min(miny,-.55)
     if profile_id=="catfolk":maxx=max(maxx,1.85)
     if type(wide_margin) is not bool:raise ValueError("wide_margin must be boolean")
     width_budget,height_budget=(.75,.78) if wide_margin else (.80,.86)
@@ -139,7 +139,7 @@ def make_draft(size, view="front", pose="neutral", *, wide_margin=False,profile_
         if view=="threequarter":sign=1
         def boot(dx,dy):return (round(x+sign*dx*scale),round(y+dy*scale))
         poly([boot(-.14,-.28),boot(.14,-.28),boot(.15,.03),
-              boot(.24,.13),boot(.27,.23),boot(.23,.30),boot(-.20,.30),boot(-.21,.14)],
+              boot(.24,.12),boot(.29,.19),boot(.28,.25),boot(.23,.30),boot(-.20,.30),boot(-.23,.22),boot(-.21,.14)],
              boot_color)
         # Dark toe-cap shading makes closed boots legible to img2img.
         if profile_id:
@@ -158,11 +158,12 @@ def make_draft(size, view="front", pose="neutral", *, wide_margin=False,profile_
         ux,uy=(x-X)/length,(y-Y)/length
         nx,ny=-uy,ux
         def hand(along,across):
+            if profile_id and side=="l":across=-across
             return (round(x+(along*ux+across*nx)*scale),
                     round(y+(along*uy+across*ny)*scale))
         poly([hand(-.06,-.09),hand(.13,-.12),hand(.21,-.17),
               hand(.28,-.13),hand(.23,-.065),hand(.41,-.075),
-              hand(.45,-.025),hand(.43,.075),hand(.34,.12),hand(.12,.12),
+              hand(.425,-.025),hand(.415,.075),hand(.34,.12),hand(.12,.12),
               hand(-.03,.085)],skin)
         for across in (-.025,.035,.085):
             d.line([hand(.28,across),hand(.39,across)],fill=skin_dark,
@@ -171,10 +172,10 @@ def make_draft(size, view="front", pose="neutral", *, wide_margin=False,profile_
     # fabric, collar, belt and an offset closure, without a copied design.
     # The seated guide keeps the lower hem clear of the projected knees.
     hem=3.18 if pose=="seated" else 3.38
-    shape([(-.30,1.03),(-.67,1.16),(-.83,1.32),(-.73,1.65),
+    shape([(-.30,1.03),(-.55,1.15),(-.69,1.23),(-.76,1.34),(-.73,1.65),
            (-.58,2.16),(-.48,2.55),(-.94,3.00),(-.85,hem),
            (.85,hem),(.94,3.00),(.48,2.55),(.58,2.16),
-           (.73,1.65),(.83,1.32),(.67,1.16),(.30,1.03)],coat)
+           (.73,1.65),(.76,1.34),(.69,1.23),(.55,1.15),(.30,1.03)],coat)
     shape([(.46,1.48),(.73,1.65),(.58,2.16),(.48,2.55),
            (.94,3.00),(.85,hem),(.34,hem),(.24,2.93),(.30,2.31)],shadow,None)
     if profile_id:
@@ -183,6 +184,8 @@ def make_draft(size, view="front", pose="neutral", *, wide_margin=False,profile_
         shape([(-.58,1.53),(-.47,1.64),(-.43,2.14),(-.50,2.02)],highlight,None)
         shape([(-.47,2.34),(-.18,2.45),(-.43,2.50)],shadow,None)
         shape([(-.69,3.02),(-.51,2.82),(-.56,hem-.05)],shadow,None)
+        shape([(-.49,1.60),(-.23,1.73),(-.42,1.87),(-.50,2.06)],shadow,None)
+        shape([(.12,2.08),(.31,2.40),(.10,2.29)],highlight,None)
     # Costume-specific shapes, not only recolors. Keep these on the torso
     # and leave exposed hands visible. The seated hem does not cross knees.
     if profile_id=="guard":
@@ -250,6 +253,16 @@ def make_draft(size, view="front", pose="neutral", *, wide_margin=False,profile_
     belt_y=2.55
     shape([(-.51,belt_y),(.51,belt_y),(.55,belt_y+.16),(-.55,belt_y+.16)],"#655960")
     oval(point(project((.05,belt_y+.08))),.07,.065,metal,ink)
+    if profile_id=="witch":
+        # A separate star clasp is unmistakable against the robe, not a seam.
+        from math import cos,sin,pi
+        q=point(project((-.22,1.52)))
+        poly([(round(q[0]+scale*(.105 if i%2==0 else .045)*cos(i*pi/5-pi/2)),
+               round(q[1]+scale*(.105 if i%2==0 else .045)*sin(i*pi/5-pi/2))) for i in range(10)],metal)
+    if profile_id=="klyvra_dark_elf":
+        shape([(.29,2.63),(.61,2.67),(.65,3.05),(.34,3.09)],"#79563d")
+        shape([(.29,2.63),(.61,2.67),(.60,2.83),(.34,2.82)],"#ab7953")
+        oval(point(project((.46,2.82))),.045,.045,metal,ink)
     # Head: tapered jaw, subtle expressive facial marks, broad hair locks.
     # Face is not copied from any reference; no character likeness encoded.
     center=p["nose"][0]
@@ -268,8 +281,9 @@ def make_draft(size, view="front", pose="neutral", *, wide_margin=False,profile_
             poly([head(sx*.16,.08),head(sx*.43,-.29),head(sx*.53,.19)],hair,ink)
             poly([head(sx*.25,.06),head(sx*.42,-.17),head(sx*.45,.10)],"#bd8e98",None)
     if profile_id in ("klyvra_dark_elf","noblewoman"):
-        oval(head(.06,-.055),.30,.29,hair,ink)
-        oval(head(.015,-.10),.18,.10,highlight)
+        bun_y=-.19 if profile_id=="klyvra_dark_elf" else -.055
+        oval(head(.06,bun_y),.29,.27,hair,ink)
+        oval(head(.015,bun_y-.07),.17,.10,highlight)
     if profile_id=="noblewoman":
         for sx in (-1,1):
             oval(head(sx*.36,.36),.21,.18,hair,ink)
@@ -278,7 +292,7 @@ def make_draft(size, view="front", pose="neutral", *, wide_margin=False,profile_
         for sx in (-1,1):
             poly([head(sx*.31,.22),head(sx*.45,.30),head(sx*.46,.63),
                   head(sx*.31,.78),head(sx*.36,.51)],hair,ink)
-    if profile_id in ("witch","catfolk","elf_blonde","forest_elf","bartender"):
+    if profile_id in ("witch","catfolk","elf_blonde","forest_elf","bartender","klyvra_dark_elf"):
         for sx in (-1,1):
             poly([head(sx*.29,.24),head(sx*.49,.38),head(sx*.44,1.20),head(sx*.23,1.12)],hair,ink)
             if profile_id in ("elf_blonde","forest_elf"):
@@ -304,7 +318,7 @@ def make_draft(size, view="front", pose="neutral", *, wide_margin=False,profile_
         poly([head(x-.115,.52),head(x-.06,.48),head(x+.065,.48),head(x+.111,.52),head(x+.075,.583),head(x,.613),head(x-.075,.58)],
              "#f5e9dc")
         if profile_id:
-            oval(head(x+.008,.548),.053,.062,iris,ink)
+            oval(head(x+.008,.548),.057,.065,iris,ink)
             oval(head(x+.017,.55),.025,.039,ink)
             oval(head(x-.009,.519),.017,.016,"#fff6d9")
             d.line([head(x-.115,.52),head(x-.06,.48),head(x+.065,.48),head(x+.111,.52)],fill=ink,width=max(1,round(.026*scale)))

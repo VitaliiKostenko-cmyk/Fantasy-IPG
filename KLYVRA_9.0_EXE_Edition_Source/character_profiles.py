@@ -25,7 +25,7 @@ PROFILE = {
 # pretrained style model. The original dark-elf record remains byte-compatible
 # with 10.15 local imports; all other entries are proposed original designs.
 STYLE_LOCK = "tenko_original_cel_rpg_v1"
-PROFILE_CONDITIONING_REVISION = "tenko_costume_conditioning_v7"
+PROFILE_CONDITIONING_REVISION = "tenko_costume_conditioning_v8"
 PROFILE_STYLE = (
     "hand-drawn 2D fantasy RPG", "warm fine ink outlines",
     "two-tone cel shading", "soft secondary shadows", "graphic hair highlights",

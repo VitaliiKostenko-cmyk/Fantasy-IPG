@@ -205,27 +205,32 @@ def bounded_prompts(pipe, prompt, sprite, single_character=False, negative_detai
             ears="rabbit ears above hair" if profile_id=="rabbitfolk" else "cat ears above hair"
             identity=[v for v in identity[1:] if " ears" not in v]
             identity.insert(0,"adult human-faced woman" if view!="back" else "adult human woman")
-        face="expressive eyes, defined eyelids, detailed hands" if view!="back" else "coherent hairstyle, detailed hands"
+        # Allocate identity before optional style clauses. CLIP counts punctuation
+        # and subwords, not whitespace; don't spend both encoders on repetitions.
+        hair=next((v for v in identity if any(k in v for k in ("hair","updo","braid"))),"")
+        eyes=next((v for v in identity if v.endswith(" eyes")),"")
+        species=next((v for v in identity if v=="pointed ears"),"")
+        complexion="lavender skin" if profile_id==PROFILE_ID else ""
+        key_identity=", ".join(v for v in (identity[0],complexion,hair,eyes,species,ears) if v)
+        face="defined eyelids, natural hands" if view!="back" else "natural hands"
         if profile_id in ("rabbitfolk","catfolk"):
-            face="human nose, human mouth, visible hair" if view!="back" else "coherent hairstyle"
-        if profile_id==PROFILE_ID and view!="back":
-            face="lavender face, pointed ears, expressive eyes"
-        core=f"full-body, solo adult woman, {view_text}, {pose_text}, {background}, cel shading, fully clothed"
+            face="human nose, human mouth, visible hair" if view!="back" else "natural hands"
+        if pose=="neutral":pose_text="relaxed standing"
+        core=f"full-body, {view_text}, {pose_text}, {background}, cel shading, fully clothed"
         shoes=next((v for v in p["wardrobe"] if "boots" in v),"")
-        primary=", ".join(identity[:4])
-        art="compact adult proportions, fine tapered ink, soft secondary shadows, layered cel shadows, medieval fantasy"
-        # Prioritize actual requested head and costume colors on both encoders;
-        # retain style, framing and closed footwear even under CLIP trimming.
-        key_identity=", ".join(identity[:2])
-        secondary_wardrobe=p["wardrobe"][1] if len(p["wardrobe"])>1 else ""
+        art="compact adult proportions, fine ink, layered cel shadows"
+        detail="soft secondary shadows, medieval fantasy"
         costume_focus={"noblewoman":"long split plum skirt", "bartender":"ochre waist apron",
                        "elf_blonde":"rust embroidered waistcoat", "guard":"silver shoulder plates",
                        "klyvra_dark_elf":"gold cape edging", "forest_elf":"ochre cuffs",
                        "rabbitfolk":"orange neck scarf", "catfolk":"bronze shoulder clasp",
                        "witch":"copper star brooch"}.get(profile_id,"")
-        args["prompt"]=fit_negative_clauses(tok,core,key_identity,face,ears,p["wardrobe"][0],shoes,art,costume_focus,secondary_wardrobe,primary,", ".join(identity[4:]),", ".join(p["wardrobe"][1:]))
+        # Pass individual identity clauses so the fitter cannot skip an entire
+        # bundle if only its final descriptor exceeds the budget.
+        anchors=[identity[0],complexion,hair,eyes,species,ears]
+        args["prompt"]=fit_negative_clauses(tok,core,*anchors,p["wardrobe"][0],shoes,face,costume_focus,art,detail,*identity[1:],*p["wardrobe"][1:])
         if tok2 is not None:
-            args["prompt_2"]=fit_negative_clauses(tok2,core,key_identity,ears,p["wardrobe"][0],shoes,art,costume_focus,face,secondary_wardrobe,", ".join(p["wardrobe"][1:]),", ".join(identity[2:]),"natural shoulders, graphic hair highlights")
+            args["prompt_2"]=fit_negative_clauses(tok2,core,*anchors,p["wardrobe"][0],costume_focus,shoes,art,detail,face,*p["wardrobe"][1:],*identity[1:])
         negatives="wrong costume, cropped head, cropped feet, extra limbs, malformed hands, chibi, ground shadow, pedestal, floor ornament, decorative border, magic circle, modern streetwear"
         specific_by_profile={
           PROFILE_ID:"pale peach skin, brown armor, missing pointed ears, drawn blade, white fur collar, short cape, ankle boots, stiletto heels",
@@ -860,7 +865,15 @@ class LocalEngine:
             if diag["device"]=="cpu" and not self.config.cpu_fallback:
                 raise RuntimeError(diag["error"] or "CUDA GPU unavailable; CPU fallback disabled")
             cache_trimmed=False
+            conditioning_evicted=False
             if self._key is not None and self._key[3]=="cuda":
+                if diag["device"]=="cuda" and diag["free_gib"]<1.5 and (self._text_cache is not None or self._identity_cache is not None):
+                    # Optional GPU embeddings may hold allocator blocks. Evict
+                    # before considering a costly full pipeline replacement.
+                    self._text_cache=self._identity_cache=None
+                    gc.collect()
+                    conditioning_evicted=True
+                    diag=self.diagnostics()
                 diag,cache_trimmed=self._trim_idle_cuda_cache(diag)
             if diag["device"]=="cpu" and not self.config.cpu_fallback:
                 raise RuntimeError(diag["error"] or "CUDA GPU unavailable; CPU fallback disabled")
@@ -997,7 +1010,7 @@ class LocalEngine:
                                      attempts=i+1, mode=mode, recovery=last_error, steps=settings["num_inference_steps"],
                                      vram={"before":memory_before,"after":memory_after,"auto_budget_gib":round(budget,2),
                                            "auto_recovery_level":level,"explicit_size":requested_size is not None,
-                                           "idle_cache_trimmed":cache_trimmed,"proactive_offload":proactive_offload},
+                                           "idle_cache_trimmed":cache_trimmed,"conditioning_cache_evicted":conditioning_evicted,"proactive_offload":proactive_offload},
                                      model=self.config.model or MODELS[self.config.family],
                                      style_profile=STYLE_ID if sprite else None,
                                      art_revision=ART_REVISION if single_character and sprite else None,

@@ -86,6 +86,17 @@ def guide_advice(candidate, profile_id, view, pose):
         supports[name]=support(cn[lo:hi],cm[lo:hi])
     if min(supports.values())<.30:findings.append("possible_material_palette_drift")
     material_cues={}
+    if pose=="neutral":
+        # Interior horizontal detail, excluding silhouette/background edges.
+        # Flat cel-shaded panels are legitimate; only an advisory measurement.
+        mid=cn[60:112,35:93,:3].astype(np.int16)
+        valid=cm[60:112,35:93]
+        adjacent=valid[:,1:] & valid[:,:-1]
+        change=np.max(np.abs(mid[:,1:]-mid[:,:-1]),axis=2)
+        if int(adjacent.sum())>=300:
+            fraction=float((change[adjacent]<=3).mean())
+            material_cues["middle_low_contrast_fraction"]=round(fraction,4)
+            if fraction>.94:findings.append("possible_flat_costume_shading")
     # Compare broad head and boot material bands to original guides. These
     # are color cues, not face/foot/keypoint recognition. If the guide has
     # little usable evidence or nonmatching placement, avoid a claim.

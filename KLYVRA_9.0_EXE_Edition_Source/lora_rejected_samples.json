@@ -1553,6 +1553,78 @@
       "sha256": "ac2396d1e8408a0f7b01745593e75a9605371e7a0a81e5ce1bc0f14fa8667025",
       "pixel_sha256": "206d105b8cb022b2a567408d7b461c75ed24470fcc0d9a2f8c86cd13f17ef4d4",
       "reason": "Plum cape with gold trim, fitted bodice, trousers and tall closed boots recovered; clean matte and framing. Skin is peach instead of lavender, hair too short/purple and lacks silver updo, earrings/pouch missing, hands schematic and face small. Not the approved elf identity; hold."
+    },
+    {
+      "run": 51371594892,
+      "case": "forest_elf_costume_v13",
+      "kind": "raw",
+      "sha256": "5dd84fe050b966cd6c790eb2e982cbf5f6dfcedac290a22fcc2662efd10f57c2",
+      "pixel_sha256": "40c4a3fa572185842e3196606b4a23117d45de077074ffa1ae8a4c1718478f81",
+      "reason": "Green braids and pointed ears, sage tunic and closed boots readable. Clean matte; stiff symmetric stance, small schematic face and hands, flat torso and angular sleeve/hem; leaf clasp not distinct."
+    },
+    {
+      "run": 51371594892,
+      "case": "forest_elf_costume_v13",
+      "kind": "matte",
+      "sha256": "caec9041087b5463788dc49e14e445a6b0c1d53f13c7c129e03db1f0dccf79ab",
+      "pixel_sha256": "bc24865d05e5f6383a114c228e8b48f71a67ecae0301f43eade70b7c3748f3e7",
+      "reason": "Green braids and pointed ears, sage tunic and closed boots readable. Clean matte; stiff symmetric stance, small schematic face and hands, flat torso and angular sleeve/hem; leaf clasp not distinct."
+    },
+    {
+      "run": 51371594892,
+      "case": "forest_elf_costume_v13",
+      "kind": "layout",
+      "sha256": "9f9ff1b4091ccec5f588724609224ce4868aa86462e92e47bcb9e3386389e251",
+      "pixel_sha256": "e4f18e90c59e22a47164a00dd8e6d56f05577ddcd632d851c5536cec2291bf95",
+      "reason": "Green braids and pointed ears, sage tunic and closed boots readable. Clean matte; stiff symmetric stance, small schematic face and hands, flat torso and angular sleeve/hem; leaf clasp not distinct."
+    },
+    {
+      "run": 51371594892,
+      "case": "klyvra_dark_elf_costume_v13",
+      "kind": "raw",
+      "sha256": "9fd5ddd51179bf64b7b47297ab1917013b354bf2f1ae9742b3aef15283247976",
+      "pixel_sha256": "80a67d703c068f180d04334b9864e8e097a2829c8120bcf2eb7ec8ac2a2ed6a2",
+      "reason": "Lavender complexion and gold-edged plum cape improved. Short bob instead of silver-lilac updo, ears and earrings not legible; belt pouch absent, compact but small subject in frame, flat torso/arms; clean matte."
+    },
+    {
+      "run": 51371594892,
+      "case": "klyvra_dark_elf_costume_v13",
+      "kind": "matte",
+      "sha256": "724ff886db2e7dea415ebdae8fc9c70fcebb412a5dc3c2741ba129d0c3dcf80a",
+      "pixel_sha256": "49c4adc355a809a52f989636055fa4e629c3cf36747e70e12e2f3bddd99ec03b",
+      "reason": "Lavender complexion and gold-edged plum cape improved. Short bob instead of silver-lilac updo, ears and earrings not legible; belt pouch absent, compact but small subject in frame, flat torso/arms; clean matte."
+    },
+    {
+      "run": 51371594892,
+      "case": "klyvra_dark_elf_costume_v13",
+      "kind": "layout",
+      "sha256": "2bd75cb4a6c2618f89444dad437a11327e23f1a12ffecfcdc82dd079f2cbeb43",
+      "pixel_sha256": "45f3a1bdfa369f734d786569925a2de3efcaf41a18757306d02839713cdc77a3",
+      "reason": "Lavender complexion and gold-edged plum cape improved. Short bob instead of silver-lilac updo, ears and earrings not legible; belt pouch absent, compact but small subject in frame, flat torso/arms; clean matte."
+    },
+    {
+      "run": 51371594892,
+      "case": "witch_costume_v13",
+      "kind": "raw",
+      "sha256": "6c22731fa89d01ea56c34cc7708acbeeca91880a81d86e0cb8218fd447c2337c",
+      "pixel_sha256": "5ed440dd795c444af2aa2f73d4073c878d592fdd2faeb120926ca2a76efbbab6",
+      "reason": "Layered purple robe and dark boots recognizable. Short bob instead of wavy shoulder hair, pointed toes, squared shoulders, schematic face/hands and missing copper star clasp; clean matte."
+    },
+    {
+      "run": 51371594892,
+      "case": "witch_costume_v13",
+      "kind": "matte",
+      "sha256": "3317c0cab8b8f7fc6c5116ac29f8ecba4e9fb2664a9f5b0a0fcbbc446f05c25a",
+      "pixel_sha256": "67e91e19c97e8cfe9f7d40b4b7d371cfe9ea54c43ae8c54b1eb312cecb7822ca",
+      "reason": "Layered purple robe and dark boots recognizable. Short bob instead of wavy shoulder hair, pointed toes, squared shoulders, schematic face/hands and missing copper star clasp; clean matte."
+    },
+    {
+      "run": 51371594892,
+      "case": "witch_costume_v13",
+      "kind": "layout",
+      "sha256": "b2c15c180af397cb1a8a40ee5cac3c3068fde10bf64d6c870032ecde34e2c9b1",
+      "pixel_sha256": "50844d08bfbd0da33b370c05476f2797977b2b7795d000085c5f05d4b8d66049",
+      "reason": "Layered purple robe and dark boots recognizable. Short bob instead of wavy shoulder hair, pointed toes, squared shoulders, schematic face/hands and missing copper star clasp; clean matte."
     }
   ]
 }

@@ -88,6 +88,25 @@ def matte_plain_background(source, tolerance=28):
     return im,report
 
 
+def profile_edge_fringe(candidate, background_rgb, tolerance=28):
+    """Measure a near-background opaque rim; never erase fine silhouette detail."""
+    import numpy as np
+    from PIL import ImageFilter
+    im=candidate.convert("RGBA")
+    a=im.getchannel("A").point(lambda v:255 if v>=128 else 0)
+    # Compare only the inner two-pixel opaque strip, not the transparent RGB.
+    band=np.asarray(a)>np.asarray(a.filter(ImageFilter.MinFilter(5)))
+    rgb=np.asarray(im)[:,:,:3].astype(np.int16)
+    dist=np.max(np.abs(rgb-np.asarray(background_rgb,dtype=np.int16)),axis=2)
+    near=band & (dist<=min(64,tolerance+14))
+    pixels=int(band.sum())
+    ratio=float(near.sum())/max(1,pixels)
+    return {"method":"opaque_inner_rim_v1","edge_pixels":pixels,
+            "near_background_edge_pixels":int(near.sum()),"near_background_fraction":round(ratio,4),
+            "possible_color_fringe":bool(pixels>=80 and ratio>.22),
+            "advisory_only":True,"pixels_removed":0}
+
+
 def profile_matte_stability(source, baseline, tolerance=28):
     """Detect a large unstable upper-silhouette region without restoring pixels.
 
@@ -198,6 +217,8 @@ def save_candidate(source, output, tolerance=28, *, mask=None, draft_pose=None, 
             raise ValueError("Mask and output must be different files")
         im,report=apply_subject_mask(source,mask)
         report["mask_sha256"]=hashlib.sha256(mask.read_bytes()).hexdigest()
+    if profile_check and mask is None:
+        report["profile_edge_fringe"]=profile_edge_fringe(im,report["background_rgb"],tolerance)
     report["source_sha256"]=hashlib.sha256(source.read_bytes()).hexdigest()
     with output.open("xb") as f: im.save(f,format="PNG")
     report["candidate_sha256"]=hashlib.sha256(output.read_bytes()).hexdigest()

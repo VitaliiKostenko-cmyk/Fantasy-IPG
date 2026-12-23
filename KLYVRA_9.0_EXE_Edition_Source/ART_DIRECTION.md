@@ -334,3 +334,17 @@ The retry succeeded: all nine real SDXL v11 renders are now retrieved, seven tec
 
 ### 10.24 / v13
 Original costumed profile design only. Strength reduced selectively to keep costume geometry (not a likeness guarantee), with distinct silver guard plates, noble jacket lapels, leaf clasp, and courier scarf. Signature-like detached marks are held for review; paired tinted arm pockets are candidate-only alpha repairs. No game screenshots or unapproved candidates enter LoRA.
+
+### 10.25 — v14 (original clothed fantasy, TENKO direction)
+On v13 run 51371594892 the initial three successful sprites show recognisable
+costume palettes but simplified faces, static shoulders and insufficient
+identity-specific features. Six first attempts were rejected by conservative
+CPU RAM/BF16 preflight and were rerun. Results and holds are hash-bound in the
+review ledger; no screenshot or unapproved image is a training source.
+The frontal projection now actually applies the named-profile shoulder taper;
+hands mirror their thumb side, cape/pouch, robe clasp, closed boot shape and
+hair bun are reinforced. Two CLIP encoders put hair/eye/complexion cues before
+optional style and accessory text. Advisory flat-material and opaque fringe
+metrics never modify art or grant approval. Optional CUDA conditioning caches
+are evicted at low free-memory pressure before replacing the resident model.
+V14 remains a testable new revision, not confirmed artistic equivalence.

@@ -63,15 +63,15 @@ class Studio1024(unittest.TestCase):
         self.assertEqual(e.last_run["size"],(640,960))
         self.assertEqual(len(f.builds),2)
         self.assertEqual(e._key[3],"offload")
-    def test_v13_design_and_prompt(self):
-        self.assertTrue(DRAFT_REVISION.endswith("v13"))
+    def test_current_design_and_prompt(self):
+        self.assertTrue(DRAFT_REVISION.endswith("v14"))
         p=SimpleNamespace(tokenizer=Tok(),tokenizer_2=Tok())
         keys=[]
         for name in ("benchmark_sdxl_profile.json","benchmark_sdxl_roster_b.json","benchmark_sdxl_roster_c.json"):
             spec=json.loads(Path(__file__).with_name(name).read_text())
             for c in spec["cases"]:
                 k=c["options"]["profile_id"];keys.append(k)
-                self.assertTrue(c["id"].endswith("_v13"))
+                self.assertTrue(c["id"].endswith("_v14"))
                 self.assertEqual(c["options"]["strength"],PROFILE_STRENGTH[k])
                 args=bounded_prompts(p,profile_prompt(k,"front","neutral"),True,True,view="front",pose="neutral",profile_id=k,draft=True)
                 self.assertIn("signature",args["negative_prompt_2"])

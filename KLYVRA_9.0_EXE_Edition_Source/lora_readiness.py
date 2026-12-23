@@ -113,8 +113,23 @@ def readiness(records, root):
         if not reasons and sample is not None:
             approved.append(sample)
         results.append({"sample_id":key,"eligible":not reasons,"blockers":reasons})
+    # A source cannot count as independent even if a staging record was
+    # duplicated under a different family. Hold both conflicting rows.
+    families_by_source={}
+    for sample in approved:
+        original=sample["provenance"]["original_source_sha256"]
+        families_by_source.setdefault(original,set()).add(sample["group"])
+    conflicting={key for key,val in families_by_source.items() if len(val)>1}
+    if conflicting:
+        held={a["provenance"]["sample_id"] for a in approved
+              if a["provenance"]["original_source_sha256"] in conflicting}
+        approved=[a for a in approved if a["provenance"]["sample_id"] not in held]
+        for row in results:
+            if row["sample_id"] in held:
+                row["eligible"]=False
+                row["blockers"].append("original_source_family_conflict")
     groups={x["group"] for x in approved}
-    blockers=[]
+    blockers=["original_source_family_conflict"] if conflicting else []
     if len(approved)<2:
         blockers.append("at_least_two_approved_samples_required")
     if len(groups)<2:
