@@ -7,13 +7,13 @@
     "elf_blonde": "3bfd18c12daea0914a392efa5d73b4b8e6c79129a84e4a457aca9b129df07eb7",
     "forest_elf": "2c323fe276f016b0ba3595b46d5271ee2e635fc25073cc0daadaf2d20e5b5baf",
     "guard": "bed34cb7c0211bbb1e6212f23b35c21ef5c662ee77848e7ba5b4ab3965b80c50",
-    "klyvra_dark_elf": "a9930ac9f66b53e52e17846e787bd87a3506431a109144be633a4f856b65077a",
+    "klyvra_dark_elf": "1e7b63de975216ee246f4af8836e0939320ca15a91b85898095970510e5095ef",
     "noblewoman": "4a3bd4340479da0836d9a9ae751e4b2bfd061a48a438a8d0b263f90fb7a1b6d8",
     "rabbitfolk": "1d5ee60115cd63e5dfaafc9dd225ca21d6699a0cc179a472efac77553d084990",
-    "witch": "57f1a554a307823d8f5ac85f634ce5dfcdc68b74d503037222716d883061d036"
+    "witch": "cabcd83c69fbb16600be82f9ff734a41b1a106be794fbbb2193c588cb1aee3ea"
   },
-  "rendered": 7,
-  "technical_pass": 5,
+  "rendered": 9,
+  "technical_pass": 7,
   "art_approved": 0,
   "reviewed": [
     {
@@ -556,6 +556,102 @@
       }
     },
     {
+      "profile_id": "klyvra_dark_elf",
+      "case": "klyvra_dark_elf_costume_v12",
+      "seed": 137,
+      "seconds": 350.355,
+      "prior_quality_gate": {
+        "status": "needs_review",
+        "reasons": [],
+        "large_components": 1,
+        "foreground_fraction": 0.2206,
+        "approved_for_training": false,
+        "approved_for_game": false
+      },
+      "art_approved": false,
+      "reason": "Plum cape with gold trim, fitted bodice, trousers and tall closed boots recovered; clean matte and framing. Skin is peach instead of lavender, hair too short/purple and lacks silver updo, earrings/pouch missing, hands schematic and face small. Not the approved elf identity; hold.",
+      "images": [
+        {
+          "run": 51365612550,
+          "case": "klyvra_dark_elf_costume_v12",
+          "kind": "raw",
+          "sha256": "0ff8f64758b3fb25ce40e8fc6715e45beb761455db37a91827072ad7fd20f068",
+          "pixel_sha256": "39ebceaeef270bb0f0f952934b0f141b0a9c55ba0f75302d76b89d3c19a4ec8b",
+          "reason": "Plum cape with gold trim, fitted bodice, trousers and tall closed boots recovered; clean matte and framing. Skin is peach instead of lavender, hair too short/purple and lacks silver updo, earrings/pouch missing, hands schematic and face small. Not the approved elf identity; hold."
+        },
+        {
+          "run": 51365612550,
+          "case": "klyvra_dark_elf_costume_v12",
+          "kind": "matte",
+          "sha256": "45f2d705bbd06fde86c1e7e2497f03b3b3c039d8c98f5c57c36e5b02ea523605",
+          "pixel_sha256": "eedde687def575431af53176551174ca3e8924b86723d2c8442813af17066842",
+          "reason": "Plum cape with gold trim, fitted bodice, trousers and tall closed boots recovered; clean matte and framing. Skin is peach instead of lavender, hair too short/purple and lacks silver updo, earrings/pouch missing, hands schematic and face small. Not the approved elf identity; hold."
+        },
+        {
+          "run": 51365612550,
+          "case": "klyvra_dark_elf_costume_v12",
+          "kind": "layout",
+          "sha256": "ac2396d1e8408a0f7b01745593e75a9605371e7a0a81e5ce1bc0f14fa8667025",
+          "pixel_sha256": "206d105b8cb022b2a567408d7b461c75ed24470fcc0d9a2f8c86cd13f17ef4d4",
+          "reason": "Plum cape with gold trim, fitted bodice, trousers and tall closed boots recovered; clean matte and framing. Skin is peach instead of lavender, hair too short/purple and lacks silver updo, earrings/pouch missing, hands schematic and face small. Not the approved elf identity; hold."
+        }
+      ],
+      "guide_advice": {
+        "method": "original_guide_geometry_palette_v2",
+        "advisory_only": true,
+        "anatomy_verified": false,
+        "identity_verified": false,
+        "style_verified": false,
+        "available": true,
+        "guide_revision": "original_clothed_fantasy_layout_v13",
+        "profile_id": "klyvra_dark_elf",
+        "view": "front",
+        "pose": "neutral",
+        "guide_aspect": 0.4304,
+        "candidate_aspect": 0.4441,
+        "aspect_ratio_relative": 1.0319,
+        "guide_band_widths": [
+          0.2891,
+          0.75,
+          0.9141,
+          0.7578,
+          0.6094
+        ],
+        "candidate_band_widths": [
+          0.2539,
+          0.7656,
+          0.9336,
+          0.7656,
+          0.7539
+        ],
+        "band_width_absolute_deltas": [
+          0.0352,
+          0.0156,
+          0.0195,
+          0.0078,
+          0.1445
+        ],
+        "broad_palette_support": {
+          "upper": 0.9711,
+          "middle": 0.9468,
+          "lower": 0.9774
+        },
+        "material_cues": {
+          "guide_bottom_bright_fraction": 0.0159,
+          "candidate_bottom_bright_fraction": 0.0206,
+          "upper_center_warm_peach_fraction": 0.2367
+        },
+        "findings": [
+          "possible_lavender_complexion_drift"
+        ],
+        "note": "Five silhouette bands and three palette bands; check face, limbs, clothes and angles visually."
+      },
+      "new_profile_floor_qc": {
+        "passed": true,
+        "issues": []
+      }
+    },
+    {
       "profile_id": "noblewoman",
       "case": "noblewoman_costume_v12",
       "seed": 321,
@@ -742,21 +838,102 @@
         "passed": true,
         "issues": []
       }
-    }
-  ],
-  "unreviewed": [
-    {
-      "profile_id": "klyvra_dark_elf",
-      "reason": "SDXL CPU smoke needs native BF16 and ~9 GiB available RAM, or ~15 GiB for FP32; use a GPU runner"
     },
     {
       "profile_id": "witch",
-      "reason": "SDXL CPU smoke needs native BF16 and ~9 GiB available RAM, or ~15 GiB for FP32; use a GPU runner"
+      "case": "witch_costume_v12",
+      "seed": 322,
+      "seconds": 315.797,
+      "prior_quality_gate": {
+        "status": "needs_review",
+        "reasons": [],
+        "large_components": 1,
+        "foreground_fraction": 0.2083,
+        "approved_for_training": false,
+        "approved_for_game": false
+      },
+      "art_approved": false,
+      "reason": "Lilac hair, purple robe and charcoal legwear present; clear full-body matte, but rigid squared shoulders, pointed footwear, thin distorted hands, nearly flat shadows and missing copper star brooch. Hold.",
+      "images": [
+        {
+          "run": 51365612550,
+          "case": "witch_costume_v12",
+          "kind": "raw",
+          "sha256": "11e2a89b004bf142102092f7a07efe3c93c8c12b33f66c1cd8db1dc831fac7ad",
+          "pixel_sha256": "d7430c651f64aeeb5e407eefbb1b1e50b892a1b692803d760b49dc0b55def54a",
+          "reason": "Lilac hair, purple robe and charcoal legwear present; clear full-body matte, but rigid squared shoulders, pointed footwear, thin distorted hands, nearly flat shadows and missing copper star brooch. Hold."
+        },
+        {
+          "run": 51365612550,
+          "case": "witch_costume_v12",
+          "kind": "matte",
+          "sha256": "b2bebb18b46dde9f4c6b23a0190e7c92d734ead8a3b16f056613c886d6ef4f0c",
+          "pixel_sha256": "1711c8825b7f9a4a0b72ae337526935c5161c0f4ee0368a5e00d18fe30794b46",
+          "reason": "Lilac hair, purple robe and charcoal legwear present; clear full-body matte, but rigid squared shoulders, pointed footwear, thin distorted hands, nearly flat shadows and missing copper star brooch. Hold."
+        },
+        {
+          "run": 51365612550,
+          "case": "witch_costume_v12",
+          "kind": "layout",
+          "sha256": "358ddac5ca52b82e448031f71b34fbcd6eef2414c114eec8fd0ec859da81fd12",
+          "pixel_sha256": "fca61edf9d52626fd2596e982dc957ef34c3a6fd752f075b60163fa55c86e6ac",
+          "reason": "Lilac hair, purple robe and charcoal legwear present; clear full-body matte, but rigid squared shoulders, pointed footwear, thin distorted hands, nearly flat shadows and missing copper star brooch. Hold."
+        }
+      ],
+      "guide_advice": {
+        "method": "original_guide_geometry_palette_v2",
+        "advisory_only": true,
+        "anatomy_verified": false,
+        "identity_verified": false,
+        "style_verified": false,
+        "available": true,
+        "guide_revision": "original_clothed_fantasy_layout_v13",
+        "profile_id": "witch",
+        "view": "front",
+        "pose": "neutral",
+        "guide_aspect": 0.4476,
+        "candidate_aspect": 0.4443,
+        "aspect_ratio_relative": 0.9927,
+        "guide_band_widths": [
+          0.3516,
+          0.8047,
+          0.9219,
+          0.6484,
+          0.5859
+        ],
+        "candidate_band_widths": [
+          0.3359,
+          0.8047,
+          0.9062,
+          0.6562,
+          0.5469
+        ],
+        "band_width_absolute_deltas": [
+          0.0157,
+          0.0,
+          0.0157,
+          0.0078,
+          0.039
+        ],
+        "broad_palette_support": {
+          "upper": 0.9805,
+          "middle": 0.9707,
+          "lower": 0.9379
+        },
+        "material_cues": {
+          "guide_bottom_bright_fraction": 0.0168,
+          "candidate_bottom_bright_fraction": 0.0295
+        },
+        "findings": [],
+        "note": "Five silhouette bands and three palette bands; check face, limbs, clothes and angles visually."
+      },
+      "new_profile_floor_qc": {
+        "passed": true,
+        "issues": []
+      }
     }
   ],
-  "missing_profiles": [
-    "klyvra_dark_elf",
-    "witch"
-  ],
-  "complete": false
+  "unreviewed": [],
+  "missing_profiles": [],
+  "complete": true
 }

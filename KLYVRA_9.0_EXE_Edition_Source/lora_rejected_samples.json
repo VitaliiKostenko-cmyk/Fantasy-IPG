@@ -1505,6 +1505,54 @@
       "sha256": "ea962b6c92929b8c3898862c982ae90a574b2ba05e24b200969e1f741bacad46",
       "pixel_sha256": "13af707f055d4b3a21e52373e3d619657076aa2b8b30b87f30ec3ff45ed04898",
       "reason": "Partial paired tinted gap repair; art not approved"
+    },
+    {
+      "run": 51365612550,
+      "case": "witch_costume_v12",
+      "kind": "raw",
+      "sha256": "11e2a89b004bf142102092f7a07efe3c93c8c12b33f66c1cd8db1dc831fac7ad",
+      "pixel_sha256": "d7430c651f64aeeb5e407eefbb1b1e50b892a1b692803d760b49dc0b55def54a",
+      "reason": "Lilac hair, purple robe and charcoal legwear present; clear full-body matte, but rigid squared shoulders, pointed footwear, thin distorted hands, nearly flat shadows and missing copper star brooch. Hold."
+    },
+    {
+      "run": 51365612550,
+      "case": "witch_costume_v12",
+      "kind": "matte",
+      "sha256": "b2bebb18b46dde9f4c6b23a0190e7c92d734ead8a3b16f056613c886d6ef4f0c",
+      "pixel_sha256": "1711c8825b7f9a4a0b72ae337526935c5161c0f4ee0368a5e00d18fe30794b46",
+      "reason": "Lilac hair, purple robe and charcoal legwear present; clear full-body matte, but rigid squared shoulders, pointed footwear, thin distorted hands, nearly flat shadows and missing copper star brooch. Hold."
+    },
+    {
+      "run": 51365612550,
+      "case": "witch_costume_v12",
+      "kind": "layout",
+      "sha256": "358ddac5ca52b82e448031f71b34fbcd6eef2414c114eec8fd0ec859da81fd12",
+      "pixel_sha256": "fca61edf9d52626fd2596e982dc957ef34c3a6fd752f075b60163fa55c86e6ac",
+      "reason": "Lilac hair, purple robe and charcoal legwear present; clear full-body matte, but rigid squared shoulders, pointed footwear, thin distorted hands, nearly flat shadows and missing copper star brooch. Hold."
+    },
+    {
+      "run": 51365612550,
+      "case": "klyvra_dark_elf_costume_v12",
+      "kind": "raw",
+      "sha256": "0ff8f64758b3fb25ce40e8fc6715e45beb761455db37a91827072ad7fd20f068",
+      "pixel_sha256": "39ebceaeef270bb0f0f952934b0f141b0a9c55ba0f75302d76b89d3c19a4ec8b",
+      "reason": "Plum cape with gold trim, fitted bodice, trousers and tall closed boots recovered; clean matte and framing. Skin is peach instead of lavender, hair too short/purple and lacks silver updo, earrings/pouch missing, hands schematic and face small. Not the approved elf identity; hold."
+    },
+    {
+      "run": 51365612550,
+      "case": "klyvra_dark_elf_costume_v12",
+      "kind": "matte",
+      "sha256": "45f2d705bbd06fde86c1e7e2497f03b3b3c039d8c98f5c57c36e5b02ea523605",
+      "pixel_sha256": "eedde687def575431af53176551174ca3e8924b86723d2c8442813af17066842",
+      "reason": "Plum cape with gold trim, fitted bodice, trousers and tall closed boots recovered; clean matte and framing. Skin is peach instead of lavender, hair too short/purple and lacks silver updo, earrings/pouch missing, hands schematic and face small. Not the approved elf identity; hold."
+    },
+    {
+      "run": 51365612550,
+      "case": "klyvra_dark_elf_costume_v12",
+      "kind": "layout",
+      "sha256": "ac2396d1e8408a0f7b01745593e75a9605371e7a0a81e5ce1bc0f14fa8667025",
+      "pixel_sha256": "206d105b8cb022b2a567408d7b461c75ed24470fcc0d9a2f8c86cd13f17ef4d4",
+      "reason": "Plum cape with gold trim, fitted bodice, trousers and tall closed boots recovered; clean matte and framing. Skin is peach instead of lavender, hair too short/purple and lacks silver updo, earrings/pouch missing, hands schematic and face small. Not the approved elf identity; hold."
     }
   ]
 }
