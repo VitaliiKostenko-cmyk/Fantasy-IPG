@@ -48,3 +48,12 @@ def art_checklist(view=None, pose=None):
         "original_design": None,
         "status": "pending_human_review",
     }
+
+# Parameters only for the nine fixed original costume profiles. Higher steps
+# trade time for a candidate; acceptance still requires separate art review.
+PROFILE_QUALITY = {"balanced": (24, 30), "detail": (36, 40)}
+
+def profile_steps(quality, draft=False):
+    if quality not in PROFILE_QUALITY:
+        raise ValueError("Невідомий режим профілю")
+    return PROFILE_QUALITY[quality][int(bool(draft))]

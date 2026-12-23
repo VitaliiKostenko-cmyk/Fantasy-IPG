@@ -1,0 +1,79 @@
+import json
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+from game_projects import Projects, SHOP, ADVENTURE, starter
+from studio_dialog import parse
+from autonomous import Autonomous
+
+class GameProjectTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp=tempfile.TemporaryDirectory()
+        self.registry=Projects(Path(self.tmp.name)/'Projects')
+    def tearDown(self):
+        self.tmp.cleanup()
+    def test_selection_and_scope(self):
+        a,pa=self.registry.create('shopkeeper','Крамниця')
+        b,pb=self.registry.create('adventure','Мандрівка')
+        self.assertEqual(self.registry.active(),'legacy')
+        self.registry.select(a['id'])
+        self.assertEqual(Projects(self.registry.root).active(),a['id'])
+        self.assertEqual(len(self.registry.list()),2)
+        self.assertNotEqual(pa,pb)
+        da=self.registry.developer(a['id']); db=self.registry.developer(b['id'])
+        self.assertNotEqual(da.goal,db.goal)
+        agent=Autonomous(da,lambda ctx:{})
+        agent.enqueue('Тест')
+        self.assertFalse(Autonomous(db,lambda ctx:{}).data['tasks'])
+        self.registry.select('legacy')
+        self.assertEqual(self.registry.active(),'legacy')
+        with self.assertRaises(ValueError):self.registry.select('../legacy')
+    def test_new_scope_and_tool_restriction(self):
+        row,root=self.registry.create('shopkeeper','Trade')
+        dev=self.registry.developer(row['id'])
+        seen=[]
+        def choose(ctx):
+            seen.append(ctx)
+            return {'tool':'integrate'} if len(seen)==1 else {'tool':'inspect','done':True}
+        agent=Autonomous(dev,choose,lambda p:'ok')
+        agent.enqueue('test');agent.run(status=lambda s:None)
+        self.assertIn('торгівлю',seen[0]['goal'])
+        self.assertNotIn('integrate',seen[0]['allowed_tools'])
+        self.assertIn('Tool unavailable',seen[1]['feedback'])
+        self.assertEqual(agent.data['tasks'][0]['status'],'review')
+    def test_routes_and_html_escape(self):
+        self.assertEqual(parse('Створи гру Shopkeeper: Вітряк')[0],'project_create')
+        self.assertEqual(parse('Створи гру Adventure: Ліс')[0],'project_create')
+        self.assertEqual(parse('Вибери проєкт legacy')[0],'project_select')
+        self.assertEqual(parse('Перевір проєкт')[0],'project_check')
+        self.assertNotIn('<script>alert(1)</script>',starter('shopkeeper','<script>alert(1)</script>'))
+    @unittest.skipUnless(shutil.which('node'),'Node required')
+    def test_mechanics(self):
+        checks=[
+            (SHOP, "let s=initial(); [s]=action(s,'buy'); assert.equal(s.gold,35); assert.equal(s.stock,3); [s]=action(s,'sell'); assert.equal(s.gold,43); assert.equal(s.stock,2); for(let i=0;i<100;i++)[s]=action(s,'sell');assert.equal(s.stock,0);assert.equal(s.gold,59); [s]=action({...s,gold:0},'buy');assert.equal(s.stock,0);"),
+            (ADVENTURE,"let s=initial(); [s]=action(s,'explore');[s]=action(s,'attack');assert.equal(s.hp,10);assert.equal(s.foe,3);[s]=action(s,'attack');assert.equal(s.gold,5);assert.equal(s.foe,0);[s]=action(s,'rest');assert.equal(s.hp,12); [s]=action({...s,hp:0},'explore');assert.equal(s.foe,0);")]
+        for source,check in checks:
+            with self.subTest(source=source[:30]):
+                proc=subprocess.run(['node','-e',"const assert=require('node:assert/strict');"+source+check],capture_output=True,text=True,timeout=10)
+                self.assertEqual(proc.returncode,0,proc.stderr)
+        for kind in ('shopkeeper','adventure'):
+            row,root=self.registry.create(kind,kind)
+            dev=self.registry.developer(row['id']);entry=dev.path('index.html')
+            dev.validate(entry,entry.read_text(encoding='utf-8'))
+
+if __name__=='__main__':unittest.main()
+
+class CostumeQualityPresetTests(unittest.TestCase):
+    def test_profile_only_preset(self):
+        from character_art import profile_steps
+        from local_engine import EngineConfig,LocalEngine
+        self.assertEqual(profile_steps('balanced'),24)
+        self.assertEqual(profile_steps('balanced',True),30)
+        self.assertEqual(profile_steps('detail'),36)
+        self.assertEqual(profile_steps('detail',True),40)
+        with self.assertRaises(ValueError):profile_steps('unknown')
+        command='Згенеруй профіль klyvra_dark_elf ракурс три-чверті поза стоячи режим деталізація'
+        self.assertEqual(parse(command),('profile_sprite',('klyvra_dark_elf','threequarter','neutral','detail')))
+        with self.assertRaises(ValueError):LocalEngine(EngineConfig()).generate_checked('original character',profile_quality='detail')

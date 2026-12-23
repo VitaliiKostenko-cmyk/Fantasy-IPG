@@ -1169,7 +1169,7 @@ class LocalEngine:
 
     def generate_checked(self, prompt, status=lambda s:None, *, reference=None,
                          control=None, identity=None, strength=.35, seed=None,
-                         stop=lambda:False, candidates=2, view=None, pose=None, guided=False, draft=False, profile_id=None):
+                         stop=lambda:False, candidates=2, view=None, pose=None, guided=False, draft=False, profile_id=None, profile_quality="balanced"):
         """User-facing single-sprite flow; raw output + technical candidate audit.
         The established render API remains available for benchmark and masked-edit tools.
         """
@@ -1181,6 +1181,10 @@ class LocalEngine:
                 raise ValueError("Profile generation requires the canonical description.")
         if type(guided) is not bool or type(draft) is not bool:
             raise ValueError("guided and draft must be boolean")
+        from character_art import profile_steps
+        profile_steps(profile_quality)
+        if profile_quality!="balanced" and (profile_id is None or self.config.family!="sdxl"):
+            raise ValueError("Деталізація призначена для фіксованих SDXL-профілів у костюмах.")
         from composition_draft import DRAFT_VIEWS, DRAFT_POSES, DRAFT_STRENGTH, DRAFT_RETRY_STRENGTH, profile_draft_strength
         if draft and (guided or self.config.family!="sdxl" or view not in DRAFT_VIEWS or pose not in DRAFT_POSES or reference is not None or control is not None):
             raise ValueError("Draft requires SDXL front/threequarter with an explicit pose and no edit/control input")
@@ -1222,7 +1226,7 @@ class LocalEngine:
                 image=self.render(prompt,status,reference=reference,control=control,identity=identity,
                                   strength=(profile_draft_strength(profile_id,prior_draft and framing_retry) if profile_id else DRAFT_RETRY_STRENGTH if prior_draft and framing_retry else DRAFT_STRENGTH) if draft_retry else strength,seed=current_seed,sprite=True,single_character=True,view=view,pose=pose,draft=draft_retry,
                                   preserve_alpha=reference is not None,stop=stop,negative_detail=feedback,framing_retry=framing_retry,
-                                  steps=(30 if draft_retry else 24) if self.config.family=="sdxl" else None,
+                                  steps=profile_steps(profile_quality,draft_retry) if self.config.family=="sdxl" else None,
                                   guidance_scale=6.5 if self.config.family=="sdxl" else None,
                                   **({"profile_id":profile_id} if profile_id is not None else {}))
                 if stop(): raise GenerationCancelled("Генерацію зупинено.")
@@ -1263,7 +1267,7 @@ class LocalEngine:
                             art_review=art_checklist(view,pose))
                 if profile_id:
                     from character_profiles import STYLE_LOCK
-                    report["profile_review"]={"id":profile_id,"style_lock":STYLE_LOCK,"reference_conditioned":identity is not None,"required_wardrobe_match":None,"required_identity_match":None,
+                    report["profile_review"]={"id":profile_id,"style_lock":STYLE_LOCK,"quality_mode":profile_quality,"reference_conditioned":identity is not None,"required_wardrobe_match":None,"required_identity_match":None,
                          "required_proportion_match":None,"status":"pending_human_review","verified":False}
                     from profile_review import guide_advice
                     report["profile_review"]["guide_advice"]=guide_advice(image,profile_id,view,pose)

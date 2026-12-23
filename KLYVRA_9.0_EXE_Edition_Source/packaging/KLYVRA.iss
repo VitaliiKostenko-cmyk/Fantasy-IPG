@@ -1,7 +1,7 @@
 ﻿[Setup]
 AppId=KLYVRA.LocalStudio
 AppName=KLYVRA
-AppVersion=10.25
+AppVersion=10.26
 DefaultDirName={localappdata}\Programs\KLYVRA
 UsePreviousAppDir=no
 DisableDirPage=no
@@ -10,7 +10,7 @@ PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir=..\release
-OutputBaseFilename=KLYVRA_10.25_Setup_x64
+OutputBaseFilename=KLYVRA_10.26_RC_Setup_x64
 Compression=lzma2
 SolidCompression=yes
 DisableProgramGroupPage=yes
@@ -31,6 +31,9 @@ Filename: "{app}\KLYVRA.exe"; Description: "KLYVRA"; Flags: nowait postinstall s
 english.UnwritableFolder=KLYVRA cannot write to the selected folder. Choose a writable folder (for example, the suggested folder in your user profile). No drive permissions were changed.
 ukrainian.UnwritableFolder=KLYVRA: немає доступу для запису до вибраної папки. Виберіть доступну папку, наприклад запропоновану папку профілю користувача. Права диска не змінювалися.
 
+english.UseFallback=The selected folder is not writable. Switch to the writable user-profile folder below?%n%1%nYour game data and disk permissions will not be changed.
+ukrainian.UseFallback=Вибрана папка недоступна для запису. Перейти до доступної папки профілю користувача?%n%1%nІгрові дані та права диска не змінюватимуться.
+
 [Code]
 function CheckWritableFolder(Dir: String): Boolean;
 var
@@ -50,11 +53,21 @@ begin
 end;
 
 function NextButtonClick(CurPageID: Integer): Boolean;
+var
+  Alternate: String;
 begin
   Result := True;
   if (not WizardSilent) and (CurPageID = wpSelectDir) and not CheckWritableFolder(WizardDirValue) then
   begin
-    MsgBox(CustomMessage('UnwritableFolder'), mbError, MB_OK);
+    Alternate := ExpandConstant('{localappdata}\Programs\KLYVRA');
+    if (CompareText(Alternate, WizardDirValue) <> 0) and CheckWritableFolder(Alternate) then
+    begin
+      if MsgBox(FmtMessage(CustomMessage('UseFallback'), [Alternate]), mbConfirmation, MB_YESNO) = IDYES then
+        WizardForm.DirEdit.Text := Alternate;
+    end
+    else
+      MsgBox(CustomMessage('UnwritableFolder'), mbError, MB_OK);
+    { Keep the directory page visible so the selected target is clear. }
     Result := False;
   end;
 end;

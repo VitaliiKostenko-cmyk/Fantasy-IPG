@@ -23,7 +23,7 @@ Check $p.ExitCode
 $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6/ISCC.exe'
 & $iscc packaging/KLYVRA.iss
 Check $LASTEXITCODE
-$setup = (Resolve-Path release/KLYVRA_10.25_Setup_x64.exe).Path
+$setup = (Resolve-Path release/KLYVRA_10.26_RC_Setup_x64.exe).Path
 if ($env:RUNNER_TEMP) {
     $smoke = Join-Path $env:RUNNER_TEMP 'KLYVRA-install-smoke'
     $p = Start-Process -FilePath $setup -ArgumentList ('/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR="' + $smoke + '"') -Wait -PassThru
@@ -50,6 +50,11 @@ if ($env:RUNNER_TEMP) {
     $stale = Join-Path $env:RUNNER_TEMP 'KLYVRA9-stale-file'
     Set-Content -LiteralPath $stale -Value 'Protected marker'
     $staleHash = (Get-FileHash $stale).Hash
+    # An explicit unusable destination must fail silently, not redirect.
+    $invalidDir = Join-Path $stale 'setup'
+    $p = Start-Process -FilePath $setup -ArgumentList ('/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR="' + $invalidDir + '"') -Wait -PassThru
+    if ($p.ExitCode -eq 0) { throw 'Installer accepted unusable explicit destination' }
+    if ((Get-FileHash $stale).Hash -ne $staleHash) { throw 'Installer damaged invalid path marker' }
     $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\KLYVRA.LocalStudio_is1'
     New-Item -Path $key -Force | Out-Null
     New-ItemProperty -Path $key -Name 'DisplayName' -Value 'KLYVRA' -PropertyType String -Force | Out-Null

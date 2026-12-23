@@ -7,6 +7,10 @@ def parse(text,has_reference=False):
     original=text.strip()
     norm=original.rstrip('!.').strip()
     patterns=[
+      (r'створи (?:гру|проєкт) (shopkeeper|adventure)\s*:\s*(.+)', 'project_create'),
+      (r'список проєктів', 'projects'),
+      (r'вибери проєкт\s+([a-f0-9]{12}|legacy)', 'project_select'),
+      (r'перевір проєкт', 'project_check'),
       (r'(?:допомога|команди|що ти вмієш|help)', 'help'),
       (r'(?:список спрайтів|покажи кандидатів|кандидати)', 'assets'),
       (r'(?:діагностика|перевір систему|стан системи)', 'diagnose'),
@@ -25,6 +29,7 @@ def parse(text,has_reference=False):
       (r'стан профілю\s+([a-z0-9_-]+)', 'profile_progress'),
       (r'додай референс профілю\s+([a-z0-9_-]+)\s+до lora\s*:\s*(.+)', 'lora_stage_profile'),
       (r'збережи референс профілю\s+([a-z0-9_-]+)', 'profile_reference'),
+      (r'згенеруй профіль\s+([a-z0-9_-]+)\s+ракурс\s+([^\s:]+)\s+поза\s+([^\s:]+)\s+режим\s+(баланс|деталізація)', 'profile_quality_sprite'),
       (r'згенеруй профіль\s+([a-z0-9_-]+)\s+ракурс\s+([^\s:]+)\s+поза\s+([^\s:]+)', 'profile_sprite'),
       (r'експортуй шар одягу\s+([a-f0-9]{6,32})', 'wardrobe_export'),
       (r'(?:доопрацюй|перероби) спрайт(?:\s+([a-f0-9]{6,32}))?\s*:\s*(.+)', 'refine'),
@@ -46,6 +51,10 @@ def parse(text,has_reference=False):
             args=tuple(x or '' for x in m.groups())
             if action in ('profile_reference','profile_progress','lora_stage_profile'):
                 return action,(args[0].lower(),*args[1:])
+            if action=='profile_quality_sprite':
+                profile,view,pose,quality=args
+                return 'profile_sprite',(profile.lower(),VIEW_UA.get(view.lower(),view.lower()),POSE_UA.get(pose.lower(),pose.lower()),
+                                          'detail' if quality.lower()=='деталізація' else 'balanced')
             if action=='profile_sprite':
                 profile,view,pose=args
                 return action,(profile.lower(),VIEW_UA.get(view.lower(),view.lower()),POSE_UA.get(pose.lower(),pose.lower()))
@@ -72,6 +81,10 @@ def parse(text,has_reference=False):
     return action,(task,)
 
 HELP="""Керування повідомленнями:
+• Створи гру Shopkeeper: Назва / Створи гру Adventure: Назва — окремий оригінальний ігровий прототип.
+• Список проєктів / Вибери проєкт ID / Вибери проєкт legacy — повернутися до Fantasy I.P.G. 2.
+• Перевір проєкт — синтаксис та браузерна перевірка основних дій.
+• У вибраному проєкті «Виправ ...», «Продовжуй», «Затверджую» — окрема черга, пам’ять і резервні копії.
 • Згенеруй [опис персонажа] у затвердженому стилі
 • Згенеруй ракурс три-чверті поза стоячи: опис дорослого персонажа в одязі.
   Ракурси: спереду, три-чверті, збоку, ззаду. Пози: стоячи, бойова, сидячи.
@@ -84,6 +97,7 @@ HELP="""Керування повідомленнями:
 • Профілі персонажів — дев’ять оригінальних профілів TENKO та стан локальних референсів.
 • Збережи референс профілю klyvra_dark_elf — прикріпіть один свій затверджений спрайт у костюмі; збереження лише локальне.
 • Згенеруй профіль klyvra_dark_elf ракурс три-чверті поза стоячи — фіксований опис одягу й ідентичності (будь-який ID зі списку профілів). Для більшої схожості спочатку додайте референс.
+  Додайте «режим деталізація» для 36–40 кроків SDXL лише для фіксованого профілю в костюмі. Звичайний режим 24–30 кроків. Якість потрібно оцінити.
   Це обмеження опису, не гарантія ідентичних пікселів; перевірте художню якість.
 • Експортуй шар одягу ID — після затвердження бази і локальної правки одягу.
   Окремий PNG-шар, база, маска і точна перевірена композиція.

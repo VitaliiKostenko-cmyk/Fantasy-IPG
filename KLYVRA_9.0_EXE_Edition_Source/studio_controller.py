@@ -50,7 +50,7 @@ def approve_task(agent):
     return 'Затверджено: '+task['goal']
 
 def execute(dev,action,text,status,memory=None):
-    memory=memory or ProjectMemory()
+    memory=memory or ProjectMemory(dev.root.parent/'project_memory.json' if dev.game_kind else None)
     if action=='remember':
         memory.add('requirement',text)
         return 'Збережено у пам’яті проєкту.'

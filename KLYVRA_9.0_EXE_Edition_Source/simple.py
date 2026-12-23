@@ -21,6 +21,7 @@ from studio_lora import TrainingStudio
 from studio_gpu import gpu_smoke
 from studio_train import train_pilot, checked_weights, STYLE_TRIGGER
 from studio_lora_compare import compare_lora
+from game_projects import Projects
 
 ROOT=Path(__file__).resolve().parent
 DATA=Path.home()/'KLYVRA-data'
@@ -46,17 +47,24 @@ def instance_lock(folder=DATA):
 class SimpleApp:
     def __init__(self, win):
         self.win=win; self.engine=None; self.trial_lora_base=None; self.trial_weight_sha=None; self.chat=ChatEngine()
-        self.dev=DeveloperEngine(ROOT/'game');self.graphics=GraphicsEngine(self.dev.root)
+        self.legacy_dev=DeveloperEngine(ROOT/'game');self.graphics=GraphicsEngine(self.legacy_dev.root)
+        self.projects=Projects(DATA/'Projects')
+        self.project_error=None
+        try:
+            self.project_id=self.projects.active()
+            self.dev=self.legacy_dev if self.project_id=='legacy' else self.projects.developer(self.project_id)
+        except Exception as exc:
+            self.project_error=str(exc);self.project_id='legacy';self.dev=self.legacy_dev
         self.output=Path(os.getenv('KLYVRA_GRAPHICS_OUTPUT',str(Path.home()/'Documents'/'KLYVRA'/'LOCAL'))).resolve()
         self.library=SpriteLibrary(self.output,DATA/'sprite_review.json',self.graphics)
         self.refs=[];self.busy=False;self.q=queue.Queue();self.stop=threading.Event()
         self.previews=[];self.current=None;self.active_prompt=None;self.phase='Готово';self.started=0
         bg='#14201b'; panel='#24352c'; ink='#e9eee5'; muted='#a3b5a7'; accent='#b7d39c'
-        win.title('KLYVRA • Local Studio 10.25'); win.geometry('960x760'); win.minsize(480,480);win.configure(bg=bg)
+        win.title('KLYVRA • Local Studio 10.26 RC'); win.geometry('960x760'); win.minsize(480,480);win.configure(bg=bg)
         win.protocol('WM_DELETE_WINDOW',self.close)
         header=tk.Frame(win,bg=bg);header.pack(fill='x',padx=26,pady=(18,8))
         tk.Label(header,text='✦  K L Y V R A',bg=bg,fg=accent,font=('Segoe UI',16,'bold')).pack(side='left')
-        tk.Label(header,text='LOCAL / 10.25',bg=bg,fg=muted,font=('Segoe UI',10)).pack(side='right')
+        tk.Label(header,text='LOCAL / 10.26 RC',bg=bg,fg=muted,font=('Segoe UI',10)).pack(side='right')
         footer=tk.Frame(win,bg=bg);footer.pack(side='bottom',fill='x',padx=26,pady=(8,18))
         self.status=tk.Label(footer,text='Готово • напишіть «Допомога»',bg=bg,fg=muted,font=('Segoe UI',10),wraplength=720)
         self.status.pack(fill='x',pady=(0,6))
@@ -84,6 +92,8 @@ class SimpleApp:
             if data['candidates']:
                 r=data['candidates'][-1];self.append('Останній спрайт: '+r['id'][:12]+'. Напишіть «Покажи спрайт».\n')
         except Exception as exc:self.append('Помилка журналу спрайтів: '+str(exc)+'\n')
+        self.append('Активний проєкт: '+self.project_id+'\n')
+        if self.project_error:self.append('Не вдалося відновити проєкт: '+self.project_error+'\n')
         self.entry.focus_set();win.after(80,self.poll)
     def get_engine(self):
         if self.engine is None:
@@ -154,7 +164,7 @@ class SimpleApp:
                 logging.exception('Studio operation')
                 self.q.put(('error',str(exc)))
         threading.Thread(target=worker,daemon=True).start()
-    def generate(self,prompt,refs,status,*,style=False,parent=None,identity=None,reference=None,control=None,view=None,pose=None,guided=False,draft=False,profile_id=None,expected_reference_sha=None):
+    def generate(self,prompt,refs,status,*,style=False,parent=None,identity=None,reference=None,control=None,view=None,pose=None,guided=False,draft=False,profile_id=None,expected_reference_sha=None,profile_quality="balanced"):
         if not prompt:raise ValueError('Опишіть потрібного персонажа або зміни.')
         validate_direction(view,pose)
         if len(refs)>2:raise ValueError('Максимум два файли.')
@@ -176,8 +186,8 @@ class SimpleApp:
         options={'reference':str(reference) if reference else None,'control':str(control) if control else None,'identity':str(identity) if identity else None,'style':style,'view':view,'pose':pose,'guided':guided,'draft':draft}
         extra={}
         if profile_id is not None:
-            options.update(character_profile=profile_id,profile_sha256=profile_sha256(profile_id),identity_sha256=expected_reference_sha,style_lock=STYLE_LOCK)
-            extra["profile_id"]=profile_id
+            options.update(character_profile=profile_id,profile_sha256=profile_sha256(profile_id),identity_sha256=expected_reference_sha,style_lock=STYLE_LOCK,profile_quality=profile_quality)
+            extra["profile_id"]=profile_id;extra["profile_quality"]=profile_quality
         try:
             result=engine.generate_checked(english,status,reference=reference,identity=identity,control=control,stop=self.stop.is_set,view=view,pose=pose,guided=guided,draft=draft,**extra)
         except QualityRejected as exc:
@@ -244,6 +254,27 @@ class SimpleApp:
         return studio
     def perform(self,action,args,refs,status):
         if action=='help':return HELP,None
+        if action=='projects':
+            rows=self.projects.list()
+            return 'Активний: '+self.project_id+'\nlegacy — Fantasy I.P.G. 2\n'+'\n'.join(r['id']+' — '+r['title']+' ('+r['kind']+')' for r in rows),None
+        if action in ('project_create','project_select'):
+            self.release()
+            if action=='project_create':
+                row,root=self.projects.create(args[0],args[1]); ident=row['id']
+            else:ident=args[0].lower()
+            dev=self.legacy_dev if ident=='legacy' else self.projects.developer(ident)
+            self.projects.select(ident)
+            self.project_id=ident;self.dev=dev
+            entry=dev.path(dev.entry or 'Fantasy_IPG_2_Alpha_004.html')
+            return 'Активний проєкт: '+ident+'\nФайл гри: '+str(entry)+'\nНапишіть «Перевір проєкт» або завдання розробки.',None
+        if action=='project_check':
+            from autonomous import browser_check
+            entry=self.dev.path(self.dev.entry or 'Fantasy_IPG_2_Alpha_004.html')
+            self.dev.validate(entry,entry.read_text(encoding='utf-8'))
+            result=browser_check(entry,self.dev.game_kind)
+            return 'Синтаксис і браузерна перевірка пройдені: '+result,None
+        if action in ('install','restore') and self.project_id!='legacy':
+            raise ValueError('Ця команда призначена для старої Fantasy I.P.G. 2. Перемкніть проєкт або редагуйте новий окремо.')
         if action=='assets':return self.library.list_text(),None
         if action=='character_profiles':
             return roster_status(ProfileReferences(DATA/'CharacterProfiles')),None
@@ -260,13 +291,14 @@ class SimpleApp:
             return "Локальний референс збережено. SHA-256: "+rec["sha256"]+". Це не дозвіл на LoRA.",None
         if action=='profile_sprite':
             if refs:raise ValueError("Спочатку збережіть референс профілю окремою командою.")
-            profile_id,view,pose=args
+            profile_id,view,pose=args[:3]
+            quality=args[3] if len(args)>3 else "balanced"
             prompt=profile_prompt(profile_id,view,pose)
             attached=ProfileReferences(DATA/'CharacterProfiles').get(profile_id)
             identity,sha=attached or (None,None)
             if not attached:status("Модель використовує текстовий профіль без зображення; схожість потребує ручної перевірки.")
             return self.generate(prompt,[],status,identity=identity,view=view,pose=pose,
-                draft=preferred_draft(profile_id,view,identity is not None),profile_id=profile_id,expected_reference_sha=sha)
+                draft=preferred_draft(profile_id,view,identity is not None),profile_id=profile_id,expected_reference_sha=sha,profile_quality=quality)
         if action=='generate':return self.generate(args[0],refs,status,style=args[1])
         if action=='draft_sprite':
             view,pose,prompt=args
@@ -304,7 +336,7 @@ class SimpleApp:
                     raise ValueError("Попередній референс профілю змінився або відсутній.")
                 return self.generate(row["prompt"],[],status,parent=row["id"],identity=options.get("identity"),
                     view=options["view"],pose=options["pose"],draft=bool(options.get("draft")),profile_id=profile_id,
-                    expected_reference_sha=options.get("identity_sha256"))
+                    expected_reference_sha=options.get("identity_sha256"),profile_quality=options.get("profile_quality","balanced"))
             if options.get('mode')=='masked_refine':
                 return self.refine_local(row['parent'],row['prompt'],status,mask=retry_mask(self.library,row))
             for name in ('reference','control','identity'):
