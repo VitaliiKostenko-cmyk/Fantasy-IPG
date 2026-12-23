@@ -1,0 +1,51 @@
+name: KLYVRA single elf SDXL lab
+on:
+  push:
+    branches: [klyvra-dark-elf-lab]
+    paths:
+      - '.github/workflows/klyvra-elf-lab.yml'
+      - 'KLYVRA_9.0_EXE_Edition_Source/elf_lab.py'
+      - 'KLYVRA_9.0_EXE_Edition_Source/test_elf_lab.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  reference-img2img:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        trial: [retain, refine]
+    defaults:
+      run:
+        working-directory: KLYVRA_9.0_EXE_Edition_Source
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify trial contract
+        run: |
+          python -m pip install "Pillow>=10,<13"
+          python -m unittest -v test_elf_lab
+      - name: Install CPU inference runtime
+        run: |
+          python -m pip install --no-cache-dir torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install --no-cache-dir diffusers==0.32.2 transformers==4.49.0 accelerate==1.4.0 peft==0.14.0 "Pillow>=10,<13" "safetensors>=0.4" psutil numpy opencv-python-headless
+      - name: Run reference-preserving SDXL edit
+        env:
+          PYTHONUNBUFFERED: '1'
+          OMP_NUM_THREADS: '4'
+          MKL_NUM_THREADS: '4'
+        run: python elf_lab.py ${{ matrix.trial }} ci-elf
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: klyvra-elf-lab-${{ matrix.trial }}
+          path: |
+            KLYVRA_9.0_EXE_Edition_Source/ci-elf/preflight.json
+            KLYVRA_9.0_EXE_Edition_Source/ci-elf/manifest.json
+            KLYVRA_9.0_EXE_Edition_Source/ci-elf/review.json
+            KLYVRA_9.0_EXE_Edition_Source/ci-elf/candidates/
+          if-no-files-found: warn
