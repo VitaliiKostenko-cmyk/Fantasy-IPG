@@ -229,14 +229,14 @@ def bounded_prompts(pipe, prompt, sprite, single_character=False, negative_detai
         negatives="wrong costume, cropped head, cropped feet, extra limbs, malformed hands, chibi, ground shadow, pedestal, floor ornament, decorative border, magic circle, modern streetwear"
         specific_by_profile={
           PROFILE_ID:"pale peach skin, brown armor, missing pointed ears, drawn blade, white fur collar, short cape, ankle boots, stiletto heels",
-          "guard":"brown hair, red lipstick, wide shoulder pads, gray tunic, drawn sword, helmet, pillars, archway, architecture",
+          "guard":"chalk white face, brown hair, red lipstick, wide shoulder pads, gray tunic, drawn sword, helmet, pillars, archway, architecture",
           "witch":"bare feet, exposed toes, chalk white face, bare ankles",
           "elf_blonde":"eyeglasses, orange hair, pointed curled shoes",
           "forest_elf":"orange hair, brown hair, oversized leaf pauldrons, jagged hem",
           "bartender":"burgundy sleeves, knee-high boots, bulky shoulders, modern jacket",
           "rabbitfolk":"hood, animal mask, rabbit head, fur collar",
           "catfolk":"cat face, cat mask, fur covered head, feline muzzle",
-          "noblewoman":"short bob, short peplum, drawn sword, modern jacket, oversized shoulders"}
+          "noblewoman":"walking stick, cane, staff, short bob, shoulder cape, short peplum, drawn sword, modern jacket, oversized shoulders"}
         specific=specific_by_profile.get(profile_id,"")
         if profile_id not in (PROFILE_ID,"guard"):
             specific=fit_negative_clauses(None,specific,"sword, weapon, oversized shoulder armor")
@@ -244,9 +244,9 @@ def bounded_prompts(pipe, prompt, sprite, single_character=False, negative_detai
         if profile_id in ("rabbitfolk","catfolk"):
             identity_defects="animal head, muzzle, snout, furry face, paws, "+identity_defects
         detail_defects="rigid mannequin, flat paper cutout, featureless face, pointed footwear, oversized shoulders, malformed fingers, photorealism, 3D render"
-        scene_defects="cast shadow, architecture, archway, pillars, scenery, picture frame"
-        args["negative_prompt"]=fit_negative_clauses(tok,identity_defects if profile_id in ("rabbitfolk","catfolk") else "",negatives,specific,scene_defects,identity_defects,negative_detail,detail_defects,ART_NEGATIVE_CORE)
-        if tok2 is not None:args["negative_prompt_2"]=fit_negative_clauses(tok2,identity_defects,specific,detail_defects,scene_defects,negative_detail,negatives,ART_NEGATIVE_CORE)
+        scene_defects="signature, watermark, cast shadow, architecture, archway, pillars, scenery, picture frame"
+        args["negative_prompt"]=fit_negative_clauses(tok,identity_defects if profile_id in ("rabbitfolk","catfolk") else "",negatives,specific,"signature, watermark",scene_defects,identity_defects,negative_detail,detail_defects,ART_NEGATIVE_CORE)
+        if tok2 is not None:args["negative_prompt_2"]=fit_negative_clauses(tok2,identity_defects,specific,"signature, watermark",detail_defects,scene_defects,negative_detail,negatives,ART_NEGATIVE_CORE)
     return args
 
 
@@ -417,6 +417,7 @@ def qc_retry_negative(issues):
       "possible_profile_contact_oval":"wide ground shadow, oval floor shadow, contact ellipse",
       "possible_profile_floor_line":"ground line, floor stroke, cast shadow",
       "possible_profile_shadow_fragment":"cast shadow, floor shadow, detached gray fragment, floor ornament",
+      "possible_profile_detached_mark":"signature, watermark, stray marks, ground shadow",
       "possible_ground_shadow":"ground shadow, floor, stray signature, isolated background",
     }
     return ", ".join(dict.fromkeys(hints[k] for k in issues if k in hints))[:500]
@@ -863,7 +864,26 @@ class LocalEngine:
                 diag,cache_trimmed=self._trim_idle_cuda_cache(diag)
             if diag["device"]=="cpu" and not self.config.cpu_fallback:
                 raise RuntimeError(diag["error"] or "CUDA GPU unavailable; CPU fallback disabled")
+            # A resident CUDA pipeline with less than 512 MiB free after
+            # reclaiming idle blocks is at high risk of a warm OOM. Release it
+            # before inference, then move to managed offload (not smaller
+            # explicit images). Unknown telemetry retains the old behavior.
+            proactive_offload=False
+            if self._key is not None and self._key[3]=="cuda" and diag["device"]=="cuda" and diag["free_gib"]<.5:
+                try:
+                    cuda=self.torch().cuda
+                    idle=(cuda.memory_reserved()-cuda.memory_allocated())/2**30
+                    proactive_offload=isfinite(idle) and 0<=idle<.5
+                except (AttributeError,RuntimeError,TypeError,ValueError):
+                    pass
+                if proactive_offload:
+                    self._clear()
+                    diag=self.diagnostics()
+                    status("VRAM: критичний тиск; перехід на кероване вивантаження моделі.")
             first = self._initial_policy(diag, guide is not None or ident is not None)
+            if proactive_offload and first=="cuda":first="offload"
+            if first=="cpu" and not self.config.cpu_fallback:
+                raise RuntimeError(diag["error"] or "CUDA GPU unavailable; CPU fallback disabled")
             # Cold sizing uses available rather than total VRAM. Reusing a resident
             # pipeline keeps its last safe auto-size, including OOM recovery.
             budget=diag["free_gib"]
@@ -977,7 +997,7 @@ class LocalEngine:
                                      attempts=i+1, mode=mode, recovery=last_error, steps=settings["num_inference_steps"],
                                      vram={"before":memory_before,"after":memory_after,"auto_budget_gib":round(budget,2),
                                            "auto_recovery_level":level,"explicit_size":requested_size is not None,
-                                           "idle_cache_trimmed":cache_trimmed},
+                                           "idle_cache_trimmed":cache_trimmed,"proactive_offload":proactive_offload},
                                      model=self.config.model or MODELS[self.config.family],
                                      style_profile=STYLE_ID if sprite else None,
                                      art_revision=ART_REVISION if single_character and sprite else None,
@@ -1086,7 +1106,7 @@ class LocalEngine:
                 all((generation.get("adapter_scales") or {}).get(k) is None for k in ("identity","control","lora"))):
                 from enclosed_gap_repair import repair_enclosed_gaps
                 cleaned,gap_qc,_,audit=repair_enclosed_gaps(best,matte_info["background_rgb"],
-                    pose=generation.get("requested_pose"),raw_edges=raw_edges)
+                    pose=generation.get("requested_pose"),raw_edges=raw_edges,profile_id=generation.get("character_profile"))
                 if audit["applied"]:
                     shadow_audit=report.get("ground_shadow_repair")
                     best=cleaned;method+="+enclosed_pockets"

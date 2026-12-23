@@ -9,7 +9,7 @@ from ground_shadow_repair import _components, _hash
 from studio_sprite_qc import inspect_sprite, apply_draft_detail_gate
 
 
-def repair_enclosed_gaps(source, background, *, pose=None, raw_edges=None):
+def repair_enclosed_gaps(source, background, *, pose=None, raw_edges=None, profile_id=None):
     import numpy as np
     im=source.convert("RGBA")
     before=apply_draft_detail_gate(im,inspect_sprite(im))
@@ -27,8 +27,13 @@ def repair_enclosed_gaps(source, background, *, pose=None, raw_edges=None):
             or max(im.size)>1536):
         return fail("ineligible_pose_or_other_technical_defect")
     if (not isinstance(background,(tuple,list)) or len(background)!=3
-            or any(type(c) is not int or not 0<=c<=255 for c in background)
-            or min(background)<225 or max(background)-min(background)>18):
+            or any(type(c) is not int or not 0<=c<=255 for c in background)):
+        return fail("invalid_background")
+    # For the dark explorer jacket only, allow a pale blue-gray backdrop
+    # when two opposed, ink-enclosed arm pockets independently match it.
+    tinted=min(background)<225 or max(background)-min(background)>18
+    if tinted and not (profile_id=="catfolk" and min(background)>=200 and
+                       max(background)-min(background)<=40 and background[2]>=background[0]):
         return fail("background_not_plain_near_white")
     # Hard alpha is a prerequisite: we do not color-key a preexisting soft mask.
     if sum(im.getchannel("A").histogram()[1:255]):
@@ -97,6 +102,15 @@ def repair_enclosed_gaps(source, background, *, pose=None, raw_edges=None):
              "median_outer_row_depth_fraction":round(depth,4)})
     n=int(np.count_nonzero(picked))
     if not n:return fail("no_confident_pockets")
+    if tinted:
+        regions=[r for r in audit["regions"] if r["kind"]=="side_gap"]
+        left=[r for r in regions if r["box"][2]<cx]
+        right=[r for r in regions if r["box"][0]>cx]
+        paired=any(min(a["box"][3],b["box"][3])-max(a["box"][1],b["box"][1])>=h*.06
+                   for a in left for b in right)
+        if not paired or len(regions)!=len(audit["regions"]):
+            return fail("tinted_pocket_pair_ambiguous",flag=True)
+        audit["method"]="paired_tinted_side_pockets_v2"
     if n>fg*.085:return fail("combined_pocket_area_ambiguous",flag=True)
     selection=Image.fromarray(picked)
     out=im.copy();alpha=out.getchannel("A");alpha.paste(0,mask=selection);out.putalpha(alpha)

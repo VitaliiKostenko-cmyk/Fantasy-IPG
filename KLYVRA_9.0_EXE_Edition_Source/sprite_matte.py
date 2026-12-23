@@ -144,7 +144,7 @@ def apply_subject_mask(source, mask):
     return im,report
 
 
-def save_candidate(source, output, tolerance=28, *, mask=None, draft_pose=None, profile_check=False):
+def save_candidate(source, output, tolerance=28, *, mask=None, draft_pose=None, profile_check=False, profile_id=None):
     source=Path(source).resolve();output=Path(output).resolve()
     if source==output or output.suffix.lower()!=".png":
         raise ValueError("Use a separate PNG path")
@@ -175,7 +175,7 @@ def save_candidate(source, output, tolerance=28, *, mask=None, draft_pose=None, 
                               substantial_regions=significant_components(im.getchannel("A")))
             from enclosed_gap_repair import repair_enclosed_gaps
             cleaned,gap_qc,removal,gap_audit=repair_enclosed_gaps(im,report["background_rgb"],
-                pose=draft_pose,raw_edges=raw_edge_evidence(open_image(source)))
+                pose=draft_pose,raw_edges=raw_edge_evidence(open_image(source)),profile_id=profile_id)
             report["enclosed_gap_repair"]=gap_audit
             if gap_audit["applied"]:
                 before_path=output.with_suffix(".before_gaps.png")

@@ -190,7 +190,7 @@ def run_manifest(manifest_path, output, factory=LocalEngine, status=print, *, ma
                             try:
                                 matte_name=Path(name).stem+"_matte.png"
                                 draft_pose=opts.get("pose") if opts.get("draft") and not cfg.lora and not any(k in opts for k in ASSET_KEYS) else None
-                                row["matte"]=save_candidate(folder/name,folder/matte_name,draft_pose=draft_pose,profile_check=bool(opts.get("profile_id")))
+                                row["matte"]=save_candidate(folder/name,folder/matte_name,draft_pose=draft_pose,profile_check=bool(opts.get("profile_id")),profile_id=opts.get("profile_id"))
                                 row["matte"]["image"]=matte_name
                                 if opts.get("single_character"):
                                     with Image.open(folder/matte_name) as candidate:

@@ -7,14 +7,14 @@ from PIL import Image, ImageDraw
 from pose_guides import joints, HEAD_HEIGHT
 from math import hypot
 
-DRAFT_REVISION="original_clothed_fantasy_layout_v12"
+DRAFT_REVISION="original_clothed_fantasy_layout_v13"
 DRAFT_STRENGTH=.88
 DRAFT_RETRY_STRENGTH=.80
 # Preserve identity-sensitive guide features, especially human faces and
 # closed footwear. Explicit benchmark/user strength remains respected.
 PROFILE_STRENGTH={"catfolk":.69,"rabbitfolk":.73,"witch":.70,
-                  "klyvra_dark_elf":.75,"elf_blonde":.80,"guard":.77,
-                  "forest_elf":.77,"noblewoman":.77,"bartender":.75}
+                  "klyvra_dark_elf":.75,"elf_blonde":.74,"guard":.73,
+                  "forest_elf":.76,"noblewoman":.71,"bartender":.72}
 def profile_draft_strength(profile_id,retry=False):
     value=PROFILE_STRENGTH[profile_id]
     return max(.55,value-.05) if retry else value
@@ -188,7 +188,9 @@ def make_draft(size, view="front", pose="neutral", *, wide_margin=False,profile_
     if profile_id=="guard":
         # Quilted navy gambeson and small metal pauldrons.
         for sx in (-1,1):
-            shape([(sx*.35,1.16),(sx*.70,1.13),(sx*.86,1.32),(sx*.74,1.51),(sx*.43,1.42)],"#b7bec7")
+            shape([(sx*.35,1.16),(sx*.68,1.10),(sx*.88,1.26),(sx*.87,1.43),(sx*.71,1.58),(sx*.40,1.43)],"#b7bec7")
+            shape([(sx*.43,1.39),(sx*.71,1.47),(sx*.86,1.34),(sx*.87,1.43),(sx*.71,1.58),(sx*.40,1.43)],"#8e99aa")
+            d.line([point(project((sx*.42,1.20))),point(project((sx*.65,1.17))),point(project((sx*.80,1.29)))],fill="#e0e5e9",width=max(1,round(.025*scale)))
         for yy in (1.63,1.88,2.13,2.38):
             d.line([point(project((-.40,yy))),point(project((.40,yy+.10)))],fill=shadow,width=max(1,round(.016*scale)))
             d.line([point(project((.40,yy))),point(project((-.40,yy+.10)))],fill=shadow,width=max(1,round(.016*scale)))
@@ -211,6 +213,9 @@ def make_draft(size, view="front", pose="neutral", *, wide_margin=False,profile_
             shape([(-.48,2.70),(-.88,end),(-.21,end-.08),(-.04,3.04)],pants)
             shape([(.48,2.70),(.88,end),(.21,end-.08),(.04,3.04)],pants_dark)
             shape([(-.26,1.17),(0,1.35),(.26,1.17),(.23,1.91),(-.23,1.91)],"#e9dcc4")
+            for sx in (-1,1):
+                shape([(sx*.30,1.21),(sx*.50,1.42),(sx*.22,2.28),(sx*.10,1.79)],highlight)
+                d.line([point(project((sx*.38,2.16))),point(project((sx*.35,2.50)))],fill=metal,width=max(1,round(.018*scale)))
         else:
             oval(point(project((0,1.60))),.085,.09,metal,ink)
     elif profile_id=="elf_blonde":
@@ -219,10 +224,12 @@ def make_draft(size, view="front", pose="neutral", *, wide_margin=False,profile_
         for sx in (-1,1):
             x,y=xy[("r" if sx<0 else "l")+"_wrist"]
             oval((x,y),.13,.075,metal,ink)
-        shape([(-.08,2.55),(.12,2.39),(.21,2.55),(.02,2.71)],metal)
+        shape([(-.09,1.57),(.14,1.44),(.18,1.56),(.02,1.72)],metal)
+        d.line([point(project((-.05,1.64))),point(project((.12,1.49)))],fill=shadow,width=max(1,round(.019*scale)))
     elif profile_id=="rabbitfolk":
         shape([(-.20,1.11),(.20,1.11),(.20,2.47),(-.20,2.47)],"#e1cfb1")
-        shape([(-.27,1.16),(.26,1.18),(.19,1.38),(-.18,1.35)],"#c27c4c")
+        shape([(-.30,1.24),(.29,1.23),(.21,1.48),(-.20,1.45)],"#c27c4c")
+        shape([(.16,1.41),(.31,1.49),(.30,1.89),(.13,1.81)],"#c27c4c")
     elif profile_id=="catfolk":
         shape([(-.24,1.16),(.24,1.16),(.22,2.54),(-.22,2.54)],"#70404c")
         oval(point(project((.54,1.38))),.075,.075,metal,ink)
@@ -263,6 +270,10 @@ def make_draft(size, view="front", pose="neutral", *, wide_margin=False,profile_
     if profile_id in ("klyvra_dark_elf","noblewoman"):
         oval(head(.06,-.055),.30,.29,hair,ink)
         oval(head(.015,-.10),.18,.10,highlight)
+    if profile_id=="noblewoman":
+        for sx in (-1,1):
+            oval(head(sx*.36,.36),.21,.18,hair,ink)
+            oval(head(sx*.36,.29),.11,.06,highlight)
     if profile_id=="rabbitfolk":
         for sx in (-1,1):
             poly([head(sx*.31,.22),head(sx*.45,.30),head(sx*.46,.63),

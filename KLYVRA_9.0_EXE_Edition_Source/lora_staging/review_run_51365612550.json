@@ -1,0 +1,762 @@
+{
+  "run": 51365612550,
+  "expected": 9,
+  "artifact_sha256": {
+    "bartender": "3bfd118c1e3487d473575e7bdf31a2ee591a30ec8c270b50446856e57b9ce1ec",
+    "catfolk": "198ad59e554126acb073d1a35442c32389cf929fef3e8e79701e180ca0658463",
+    "elf_blonde": "3bfd18c12daea0914a392efa5d73b4b8e6c79129a84e4a457aca9b129df07eb7",
+    "forest_elf": "2c323fe276f016b0ba3595b46d5271ee2e635fc25073cc0daadaf2d20e5b5baf",
+    "guard": "bed34cb7c0211bbb1e6212f23b35c21ef5c662ee77848e7ba5b4ab3965b80c50",
+    "klyvra_dark_elf": "a9930ac9f66b53e52e17846e787bd87a3506431a109144be633a4f856b65077a",
+    "noblewoman": "4a3bd4340479da0836d9a9ae751e4b2bfd061a48a438a8d0b263f90fb7a1b6d8",
+    "rabbitfolk": "1d5ee60115cd63e5dfaafc9dd225ca21d6699a0cc179a472efac77553d084990",
+    "witch": "57f1a554a307823d8f5ac85f634ce5dfcdc68b74d503037222716d883061d036"
+  },
+  "rendered": 7,
+  "technical_pass": 5,
+  "art_approved": 0,
+  "reviewed": [
+    {
+      "profile_id": "bartender",
+      "case": "bartender_costume_v12",
+      "seed": 331,
+      "seconds": 567.671,
+      "prior_quality_gate": {
+        "status": "needs_review",
+        "reasons": [],
+        "large_components": 1,
+        "foreground_fraction": 0.2062,
+        "approved_for_training": false,
+        "approved_for_game": false
+      },
+      "art_approved": false,
+      "reason": "Auburn curls, cream blouse, rust vest and apron improved; tall rather than ankle boots, simplified hands, detached gray signature-like mark near left boot; hold.",
+      "images": [
+        {
+          "run": 51365612550,
+          "case": "bartender_costume_v12",
+          "kind": "raw",
+          "sha256": "cc3aade356c069600fb2a53ddab645ef82eb87403a88ba7a2968a3feffd33102",
+          "pixel_sha256": "83782245519851e8745cde0c130cbbb9dad548bf876366a80107d77521adc4f1",
+          "reason": "Auburn curls, cream blouse, rust vest and apron improved; tall rather than ankle boots, simplified hands, detached gray signature-like mark near left boot; hold."
+        },
+        {
+          "run": 51365612550,
+          "case": "bartender_costume_v12",
+          "kind": "matte",
+          "sha256": "203ce220ac34cdc241aef5c18f38f4d89b05abf37a9d7505a1db71bf0693a0ce",
+          "pixel_sha256": "0efdc71c466fec6c320190a0e23887e62fca78294cae515bd8e7d81b7a6595ef",
+          "reason": "Auburn curls, cream blouse, rust vest and apron improved; tall rather than ankle boots, simplified hands, detached gray signature-like mark near left boot; hold."
+        },
+        {
+          "run": 51365612550,
+          "case": "bartender_costume_v12",
+          "kind": "layout",
+          "sha256": "f645c3a581058be11bc7464fd6ca8289620e118dadf40bf7b166135757145ca6",
+          "pixel_sha256": "ece95195a34c9b2870feced17e36f34c2b9d844ffed5388f7e9477bcc2071de4",
+          "reason": "Auburn curls, cream blouse, rust vest and apron improved; tall rather than ankle boots, simplified hands, detached gray signature-like mark near left boot; hold."
+        }
+      ],
+      "guide_advice": {
+        "method": "original_guide_geometry_palette_v2",
+        "advisory_only": true,
+        "anatomy_verified": false,
+        "identity_verified": false,
+        "style_verified": false,
+        "available": true,
+        "guide_revision": "original_clothed_fantasy_layout_v13",
+        "profile_id": "bartender",
+        "view": "front",
+        "pose": "neutral",
+        "guide_aspect": 0.4476,
+        "candidate_aspect": 0.5164,
+        "aspect_ratio_relative": 1.1539,
+        "guide_band_widths": [
+          0.3516,
+          0.8047,
+          0.9219,
+          0.6484,
+          0.582
+        ],
+        "candidate_band_widths": [
+          0.3672,
+          0.7188,
+          0.8047,
+          0.5625,
+          0.5586
+        ],
+        "band_width_absolute_deltas": [
+          0.0156,
+          0.0859,
+          0.1172,
+          0.0859,
+          0.0234
+        ],
+        "broad_palette_support": {
+          "upper": 0.9119,
+          "middle": 0.8982,
+          "lower": 0.7059
+        },
+        "material_cues": {
+          "guide_bottom_bright_fraction": 0.0,
+          "candidate_bottom_bright_fraction": 0.0379
+        },
+        "findings": [],
+        "note": "Five silhouette bands and three palette bands; check face, limbs, clothes and angles visually."
+      },
+      "new_profile_floor_qc": {
+        "passed": false,
+        "issues": [
+          "possible_profile_detached_mark"
+        ],
+        "profile_detached_mark_regions": [
+          {
+            "box": [
+              112,
+              714,
+              208,
+              775
+            ],
+            "pixels": 524
+          }
+        ]
+      }
+    },
+    {
+      "profile_id": "catfolk",
+      "case": "catfolk_costume_v12",
+      "seed": 362,
+      "seconds": 318.26,
+      "prior_quality_gate": {
+        "status": "needs_review",
+        "reasons": [],
+        "large_components": 1,
+        "foreground_fraction": 0.194,
+        "approved_for_training": false,
+        "approved_for_game": false
+      },
+      "art_approved": false,
+      "reason": "Human face, dark hair, ears and tail retained; charcoal jacket, but two tinted enclosed arm gaps and missing bronze clasp. Alpha-only partial repair on copy, face and costume need review.",
+      "images": [
+        {
+          "run": 51365612550,
+          "case": "catfolk_costume_v12",
+          "kind": "raw",
+          "sha256": "f05eb83cbe54283443a784ed1272a0852a7d4bb942698c2d8765f58a6347ec63",
+          "pixel_sha256": "1ea4ff0b5626f5e93336f4c56750539f64b376ba04aff562526ac86683a43f1e",
+          "reason": "Human face, dark hair, ears and tail retained; charcoal jacket, but two tinted enclosed arm gaps and missing bronze clasp. Alpha-only partial repair on copy, face and costume need review."
+        },
+        {
+          "run": 51365612550,
+          "case": "catfolk_costume_v12",
+          "kind": "matte",
+          "sha256": "811f439276201cef6d7595d617554f66ef3dfd2072aebc199396b0e4b150f15f",
+          "pixel_sha256": "8cba62e72f54c73967d3e861545cc87f19a9539ed8723fa308ed0d1a2b8d4ef9",
+          "reason": "Human face, dark hair, ears and tail retained; charcoal jacket, but two tinted enclosed arm gaps and missing bronze clasp. Alpha-only partial repair on copy, face and costume need review."
+        },
+        {
+          "run": 51365612550,
+          "case": "catfolk_costume_v12",
+          "kind": "layout",
+          "sha256": "d71f5ac4d21dfa8d4f716e1e63d2e2984542c4ca49df27ac2e4da54d5682c268",
+          "pixel_sha256": "b0398d474a44d7a4a6e6a61e4b8c6ec5c64407f1b8c8c615b7edeee0fb7ea7fb",
+          "reason": "Human face, dark hair, ears and tail retained; charcoal jacket, but two tinted enclosed arm gaps and missing bronze clasp. Alpha-only partial repair on copy, face and costume need review."
+        }
+      ],
+      "guide_advice": {
+        "method": "original_guide_geometry_palette_v2",
+        "advisory_only": true,
+        "anatomy_verified": false,
+        "identity_verified": false,
+        "style_verified": false,
+        "available": true,
+        "guide_revision": "original_clothed_fantasy_layout_v13",
+        "profile_id": "catfolk",
+        "view": "front",
+        "pose": "neutral",
+        "guide_aspect": 0.5,
+        "candidate_aspect": 0.5114,
+        "aspect_ratio_relative": 1.0229,
+        "guide_band_widths": [
+          0.3008,
+          0.6719,
+          0.9297,
+          0.5469,
+          0.5
+        ],
+        "candidate_band_widths": [
+          0.2812,
+          0.6172,
+          0.8828,
+          0.5156,
+          0.4766
+        ],
+        "band_width_absolute_deltas": [
+          0.0196,
+          0.0547,
+          0.0469,
+          0.0313,
+          0.0234
+        ],
+        "broad_palette_support": {
+          "upper": 0.911,
+          "middle": 0.8255,
+          "lower": 0.969
+        },
+        "material_cues": {
+          "guide_upper_skin_palette_support": 0.4329,
+          "candidate_upper_skin_palette_support": 0.0748,
+          "guide_bottom_bright_fraction": 0.0,
+          "candidate_bottom_bright_fraction": 0.0384
+        },
+        "findings": [
+          "possible_upper_human_complexion_drift"
+        ],
+        "note": "Five silhouette bands and three palette bands; check face, limbs, clothes and angles visually."
+      },
+      "new_profile_floor_qc": {
+        "passed": true,
+        "issues": []
+      },
+      "technical_repair": {
+        "attempted": true,
+        "applied": true,
+        "method": "paired_tinted_side_pockets_v2",
+        "before_pixel_sha256": "8cba62e72f54c73967d3e861545cc87f19a9539ed8723fa308ed0d1a2b8d4ef9",
+        "requires_human_review": true,
+        "approved_for_game": false,
+        "approved_for_training": false,
+        "regions": [
+          {
+            "kind": "side_gap",
+            "box": [
+              194,
+              347,
+              257,
+              573
+            ],
+            "pixels": 4835,
+            "median_background_delta": 1.0,
+            "p90_background_delta": 7.0,
+            "rim_contrast_fraction": 0.9223,
+            "median_outer_row_depth_fraction": 0.0921
+          },
+          {
+            "kind": "side_gap",
+            "box": [
+              404,
+              512,
+              431,
+              570
+            ],
+            "pixels": 977,
+            "median_background_delta": 1.0,
+            "p90_background_delta": 9.0,
+            "rim_contrast_fraction": 0.8684,
+            "median_outer_row_depth_fraction": 0.0842
+          }
+        ],
+        "removed_pixels": 5812,
+        "after_pixel_sha256": "13af707f055d4b3a21e52373e3d619657076aa2b8b30b87f30ec3ff45ed04898",
+        "mask_pixel_sha256": "240a743ab457c9947ad633e7a8cf528951732220b1afdd83be5cad37e887ebb5",
+        "reason": "technical_candidate_only",
+        "source_sha256": "811f439276201cef6d7595d617554f66ef3dfd2072aebc199396b0e4b150f15f",
+        "candidate_sha256": "ea962b6c92929b8c3898862c982ae90a574b2ba05e24b200969e1f741bacad46",
+        "mask_sha256": "e2d75b3d3809ebb97bdcb8e3aa8144ebe94aa727e4f50c050ca55a59cfed9a1e"
+      }
+    },
+    {
+      "profile_id": "elf_blonde",
+      "case": "elf_blonde_costume_v12",
+      "seed": 301,
+      "seconds": 215.993,
+      "prior_quality_gate": {
+        "status": "rejected",
+        "reasons": [
+          "possible_profile_contact_oval",
+          "possible_upper_matte_loss"
+        ],
+        "large_components": 1,
+        "foreground_fraction": 0.2469,
+        "approved_for_training": false,
+        "approved_for_game": false
+      },
+      "art_approved": false,
+      "reason": "Full body present; turquoise contact ellipse distorts silhouette bounds, pale upper matte loss, muted/missing ivory/rust wardrobe and schematic face; hold.",
+      "images": [
+        {
+          "run": 51365612550,
+          "case": "elf_blonde_costume_v12",
+          "kind": "raw",
+          "sha256": "8082e8368f92bbaaa9ee141e22021110de255d9fe12a180595124bdbe7079734",
+          "pixel_sha256": "c149a897162055f2428959ddf9f31f350b79e1a9d3044a18ad1dcbbd275d6d8a",
+          "reason": "Full body present; turquoise contact ellipse distorts silhouette bounds, pale upper matte loss, muted/missing ivory/rust wardrobe and schematic face; hold."
+        },
+        {
+          "run": 51365612550,
+          "case": "elf_blonde_costume_v12",
+          "kind": "matte",
+          "sha256": "a43d7420ee9020c1c6fab24d5dce0caef219768dd0e1d5d51c24aa0d1f487ef2",
+          "pixel_sha256": "f342177c85df2f9d4efd186716e2117c010850869a15e27e0d38582a740caa92",
+          "reason": "Full body present; turquoise contact ellipse distorts silhouette bounds, pale upper matte loss, muted/missing ivory/rust wardrobe and schematic face; hold."
+        }
+      ],
+      "guide_advice": {
+        "method": "original_guide_geometry_palette_v2",
+        "advisory_only": true,
+        "anatomy_verified": false,
+        "identity_verified": false,
+        "style_verified": false,
+        "available": true,
+        "guide_revision": "original_clothed_fantasy_layout_v13",
+        "profile_id": "elf_blonde",
+        "view": "front",
+        "pose": "neutral",
+        "guide_aspect": 0.4476,
+        "candidate_aspect": 0.5573,
+        "aspect_ratio_relative": 1.2451,
+        "guide_band_widths": [
+          0.3516,
+          0.8047,
+          0.9219,
+          0.6328,
+          0.5859
+        ],
+        "candidate_band_widths": [
+          0.2383,
+          0.4766,
+          0.6562,
+          0.4922,
+          0.4336
+        ],
+        "band_width_absolute_deltas": [
+          0.1133,
+          0.3281,
+          0.2657,
+          0.1406,
+          0.1523
+        ],
+        "broad_palette_support": {
+          "upper": 0.7298,
+          "middle": 0.7702,
+          "lower": 0.3839
+        },
+        "material_cues": {
+          "guide_bottom_bright_fraction": 0.0,
+          "candidate_bottom_bright_fraction": 0.7455
+        },
+        "findings": [
+          "possible_silhouette_drift",
+          "possible_closed_footwear_drift"
+        ],
+        "note": "Five silhouette bands and three palette bands; check face, limbs, clothes and angles visually."
+      },
+      "new_profile_floor_qc": {
+        "passed": false,
+        "issues": [
+          "possible_profile_contact_oval"
+        ],
+        "profile_contact_oval_rows": [
+          830,
+          866
+        ]
+      }
+    },
+    {
+      "profile_id": "forest_elf",
+      "case": "forest_elf_costume_v12",
+      "seed": 211,
+      "seconds": 217.612,
+      "prior_quality_gate": {
+        "status": "needs_review",
+        "reasons": [],
+        "large_components": 1,
+        "foreground_fraction": 0.1866,
+        "approved_for_training": false,
+        "approved_for_game": false
+      },
+      "art_approved": false,
+      "reason": "Green hair and tunic recovered, slight weight shift; leaf clasp and ochre cuffs unclear; small face and simplified hands.",
+      "images": [
+        {
+          "run": 51365612550,
+          "case": "forest_elf_costume_v12",
+          "kind": "raw",
+          "sha256": "5c943aafec8d67defc80c210316ff5d755c6251a2621dfe01ab816d2b4d01aa4",
+          "pixel_sha256": "11e0886bac3800591f9e3e4f3ab4cf55aafb21a41d389097f6b0da10803fd587",
+          "reason": "Green hair and tunic recovered, slight weight shift; leaf clasp and ochre cuffs unclear; small face and simplified hands."
+        },
+        {
+          "run": 51365612550,
+          "case": "forest_elf_costume_v12",
+          "kind": "matte",
+          "sha256": "ce60548b3c7729bd7fe323512b44d8af661710ec4430f72aa0fc6b4b141d1ef7",
+          "pixel_sha256": "4664e611def6a6996a754310673ed029f982905c6f96fd8c5654a43f7379762d",
+          "reason": "Green hair and tunic recovered, slight weight shift; leaf clasp and ochre cuffs unclear; small face and simplified hands."
+        },
+        {
+          "run": 51365612550,
+          "case": "forest_elf_costume_v12",
+          "kind": "layout",
+          "sha256": "c13950a215a507e6a6683b2d1951d8dfc13cf421c0bbe340c1176f0f32df5110",
+          "pixel_sha256": "cc9a1f7303b4eec273d07c8b30e47ba578b5ce5ccaa08b30098c375d77a61e21",
+          "reason": "Green hair and tunic recovered, slight weight shift; leaf clasp and ochre cuffs unclear; small face and simplified hands."
+        }
+      ],
+      "guide_advice": {
+        "method": "original_guide_geometry_palette_v2",
+        "advisory_only": true,
+        "anatomy_verified": false,
+        "identity_verified": false,
+        "style_verified": false,
+        "available": true,
+        "guide_revision": "original_clothed_fantasy_layout_v13",
+        "profile_id": "forest_elf",
+        "view": "front",
+        "pose": "neutral",
+        "guide_aspect": 0.4476,
+        "candidate_aspect": 0.3695,
+        "aspect_ratio_relative": 0.8256,
+        "guide_band_widths": [
+          0.3516,
+          0.8047,
+          0.9219,
+          0.6328,
+          0.5859
+        ],
+        "candidate_band_widths": [
+          0.3672,
+          0.9141,
+          0.9844,
+          0.7266,
+          0.6875
+        ],
+        "band_width_absolute_deltas": [
+          0.0156,
+          0.1094,
+          0.0625,
+          0.0938,
+          0.1016
+        ],
+        "broad_palette_support": {
+          "upper": 0.9201,
+          "middle": 0.9669,
+          "lower": 0.9174
+        },
+        "material_cues": {
+          "guide_bottom_bright_fraction": 0.0,
+          "candidate_bottom_bright_fraction": 0.0205
+        },
+        "findings": [],
+        "note": "Five silhouette bands and three palette bands; check face, limbs, clothes and angles visually."
+      },
+      "new_profile_floor_qc": {
+        "passed": true,
+        "issues": []
+      }
+    },
+    {
+      "profile_id": "guard",
+      "case": "guard_costume_v12",
+      "seed": 137,
+      "seconds": 585.4,
+      "prior_quality_gate": {
+        "status": "rejected",
+        "reasons": [
+          "possible_profile_shadow_fragment"
+        ],
+        "large_components": 1,
+        "foreground_fraction": 0.1971,
+        "approved_for_training": false,
+        "approved_for_game": false
+      },
+      "art_approved": false,
+      "reason": "Navy clothing and closed boots, missing silver shoulder plates, stiff hands, chalky complexion and blue-gray floor flecks; hold.",
+      "images": [
+        {
+          "run": 51365612550,
+          "case": "guard_costume_v12",
+          "kind": "raw",
+          "sha256": "e88448fdf4e501e7fe2297a9501e9358b80ed5a73b84b1c692d3df32e3923657",
+          "pixel_sha256": "db8bcd9ce5996df6d09060185f0727e964ef0b67878b4c56394544128e09ffb2",
+          "reason": "Navy clothing and closed boots, missing silver shoulder plates, stiff hands, chalky complexion and blue-gray floor flecks; hold."
+        },
+        {
+          "run": 51365612550,
+          "case": "guard_costume_v12",
+          "kind": "matte",
+          "sha256": "48015dbbc1c002043f523e6f62d461415ea1ee95b715d88c9f44bfbbdb7d3c41",
+          "pixel_sha256": "4e7b7aa09a3694034c4a4f5a8c2e2e71de99815e47dfeeb141d9e879094462f8",
+          "reason": "Navy clothing and closed boots, missing silver shoulder plates, stiff hands, chalky complexion and blue-gray floor flecks; hold."
+        }
+      ],
+      "guide_advice": {
+        "method": "original_guide_geometry_palette_v2",
+        "advisory_only": true,
+        "anatomy_verified": false,
+        "identity_verified": false,
+        "style_verified": false,
+        "available": true,
+        "guide_revision": "original_clothed_fantasy_layout_v13",
+        "profile_id": "guard",
+        "view": "front",
+        "pose": "neutral",
+        "guide_aspect": 0.4476,
+        "candidate_aspect": 0.5906,
+        "aspect_ratio_relative": 1.3196,
+        "guide_band_widths": [
+          0.3281,
+          0.8281,
+          0.9219,
+          0.6328,
+          0.5859
+        ],
+        "candidate_band_widths": [
+          0.2578,
+          0.6016,
+          0.7031,
+          0.4844,
+          0.4297
+        ],
+        "band_width_absolute_deltas": [
+          0.0703,
+          0.2265,
+          0.2188,
+          0.1484,
+          0.1562
+        ],
+        "broad_palette_support": {
+          "upper": 0.8825,
+          "middle": 0.9481,
+          "lower": 0.9015
+        },
+        "material_cues": {
+          "guide_bottom_bright_fraction": 0.0,
+          "candidate_bottom_bright_fraction": 0.2214
+        },
+        "findings": [],
+        "note": "Five silhouette bands and three palette bands; check face, limbs, clothes and angles visually."
+      },
+      "new_profile_floor_qc": {
+        "passed": false,
+        "issues": [
+          "possible_profile_shadow_fragment"
+        ],
+        "profile_shadow_fragments": [
+          {
+            "box": [
+              509,
+              806,
+              543,
+              836
+            ],
+            "pixels": 318
+          }
+        ]
+      }
+    },
+    {
+      "profile_id": "noblewoman",
+      "case": "noblewoman_costume_v12",
+      "seed": 321,
+      "seconds": 193.944,
+      "prior_quality_gate": {
+        "status": "needs_review",
+        "reasons": [],
+        "large_components": 1,
+        "foreground_fraction": 0.224,
+        "approved_for_training": false,
+        "approved_for_game": false
+      },
+      "art_approved": false,
+      "reason": "Wine/plum material visible, but unrequested cane/staff, loose hair, cape instead of fitted jacket, simplified hands; hold.",
+      "images": [
+        {
+          "run": 51365612550,
+          "case": "noblewoman_costume_v12",
+          "kind": "raw",
+          "sha256": "5f1b06419d667a63002785f12025ab0cdce9c296690826934be3f7452395accc",
+          "pixel_sha256": "9413f1c4e4c5dcdbecf8af5e8988570cc76694fdbe94dd98363c274c1f450e2f",
+          "reason": "Wine/plum material visible, but unrequested cane/staff, loose hair, cape instead of fitted jacket, simplified hands; hold."
+        },
+        {
+          "run": 51365612550,
+          "case": "noblewoman_costume_v12",
+          "kind": "matte",
+          "sha256": "50f886b6d719cfe922fae41cf596ff3a263859d6dd762aed7f0445320aeaa885",
+          "pixel_sha256": "4d0ba07dfad9fc48d4b61bd6e3cabb7a0038a680aed035a31cd3c6f406be85bf",
+          "reason": "Wine/plum material visible, but unrequested cane/staff, loose hair, cape instead of fitted jacket, simplified hands; hold."
+        },
+        {
+          "run": 51365612550,
+          "case": "noblewoman_costume_v12",
+          "kind": "layout",
+          "sha256": "4a762ad65cbac1750a8c452c201dd22bea964f78afc921c492ef48f2f49e40a4",
+          "pixel_sha256": "f89d4b446d185110cd93fe1cb62831bb94541c295830b3657960058314abc497",
+          "reason": "Wine/plum material visible, but unrequested cane/staff, loose hair, cape instead of fitted jacket, simplified hands; hold."
+        }
+      ],
+      "guide_advice": {
+        "method": "original_guide_geometry_palette_v2",
+        "advisory_only": true,
+        "anatomy_verified": false,
+        "identity_verified": false,
+        "style_verified": false,
+        "available": true,
+        "guide_revision": "original_clothed_fantasy_layout_v13",
+        "profile_id": "noblewoman",
+        "view": "front",
+        "pose": "neutral",
+        "guide_aspect": 0.4304,
+        "candidate_aspect": 0.4333,
+        "aspect_ratio_relative": 1.0067,
+        "guide_band_widths": [
+          0.2891,
+          0.75,
+          0.9141,
+          0.6797,
+          0.5781
+        ],
+        "candidate_band_widths": [
+          0.3398,
+          0.75,
+          0.9297,
+          0.8438,
+          0.8047
+        ],
+        "band_width_absolute_deltas": [
+          0.0507,
+          0.0,
+          0.0156,
+          0.1641,
+          0.2266
+        ],
+        "broad_palette_support": {
+          "upper": 0.931,
+          "middle": 0.9087,
+          "lower": 0.8992
+        },
+        "material_cues": {
+          "guide_bottom_bright_fraction": 0.0,
+          "candidate_bottom_bright_fraction": 0.0403
+        },
+        "findings": [],
+        "note": "Five silhouette bands and three palette bands; check face, limbs, clothes and angles visually."
+      },
+      "new_profile_floor_qc": {
+        "passed": true,
+        "issues": []
+      }
+    },
+    {
+      "profile_id": "rabbitfolk",
+      "case": "rabbitfolk_costume_v12",
+      "seed": 352,
+      "seconds": 323.644,
+      "prior_quality_gate": {
+        "status": "needs_review",
+        "reasons": [],
+        "large_components": 1,
+        "foreground_fraction": 0.1638,
+        "approved_for_training": false,
+        "approved_for_game": false
+      },
+      "art_approved": false,
+      "reason": "Peach hair, visible human face and rabbit ears, teal coat and brown legwear; orange scarf missing, stiff shoulders and hands; hold.",
+      "images": [
+        {
+          "run": 51365612550,
+          "case": "rabbitfolk_costume_v12",
+          "kind": "raw",
+          "sha256": "71e988bd602f1d595bb521481e1fa4f80881d9df21a2001ef7ac7c31901d7d80",
+          "pixel_sha256": "72eb4bdd60f77d859c846a10afe3d61f9ed7befa2ecbad2bb535487c27323863",
+          "reason": "Peach hair, visible human face and rabbit ears, teal coat and brown legwear; orange scarf missing, stiff shoulders and hands; hold."
+        },
+        {
+          "run": 51365612550,
+          "case": "rabbitfolk_costume_v12",
+          "kind": "matte",
+          "sha256": "f9ede6fe2d1c81d276b6b83d60cdd23ed17ea4763e2b1415de9a4bc84977ef86",
+          "pixel_sha256": "bc3cbb9d5ceb2a746330f7044bb39565058999d0137d42990c70fcaa5afd80d4",
+          "reason": "Peach hair, visible human face and rabbit ears, teal coat and brown legwear; orange scarf missing, stiff shoulders and hands; hold."
+        },
+        {
+          "run": 51365612550,
+          "case": "rabbitfolk_costume_v12",
+          "kind": "layout",
+          "sha256": "65c2dfa9f8b4bccc5e06c99c2cb2bbad94f07cb6692e5842495b948f3d1fa7e7",
+          "pixel_sha256": "dc5624539f49e70f8b7f11496efafc6db93ef1db7c14933e1f532e0ead03e711",
+          "reason": "Peach hair, visible human face and rabbit ears, teal coat and brown legwear; orange scarf missing, stiff shoulders and hands; hold."
+        }
+      ],
+      "guide_advice": {
+        "method": "original_guide_geometry_palette_v2",
+        "advisory_only": true,
+        "anatomy_verified": false,
+        "identity_verified": false,
+        "style_verified": false,
+        "available": true,
+        "guide_revision": "original_clothed_fantasy_layout_v13",
+        "profile_id": "rabbitfolk",
+        "view": "front",
+        "pose": "neutral",
+        "guide_aspect": 0.4026,
+        "candidate_aspect": 0.4543,
+        "aspect_ratio_relative": 1.1284,
+        "guide_band_widths": [
+          0.3281,
+          0.7031,
+          0.8984,
+          0.6406,
+          0.5781
+        ],
+        "candidate_band_widths": [
+          0.3164,
+          0.7109,
+          0.8594,
+          0.5781,
+          0.5391
+        ],
+        "band_width_absolute_deltas": [
+          0.0117,
+          0.0078,
+          0.039,
+          0.0625,
+          0.039
+        ],
+        "broad_palette_support": {
+          "upper": 0.8583,
+          "middle": 0.9262,
+          "lower": 0.9347
+        },
+        "material_cues": {
+          "guide_upper_skin_palette_support": 0.6753,
+          "candidate_upper_skin_palette_support": 0.4392,
+          "guide_bottom_bright_fraction": 0.0181,
+          "candidate_bottom_bright_fraction": 0.0232
+        },
+        "findings": [],
+        "note": "Five silhouette bands and three palette bands; check face, limbs, clothes and angles visually."
+      },
+      "new_profile_floor_qc": {
+        "passed": true,
+        "issues": []
+      }
+    }
+  ],
+  "unreviewed": [
+    {
+      "profile_id": "klyvra_dark_elf",
+      "reason": "SDXL CPU smoke needs native BF16 and ~9 GiB available RAM, or ~15 GiB for FP32; use a GPU runner"
+    },
+    {
+      "profile_id": "witch",
+      "reason": "SDXL CPU smoke needs native BF16 and ~9 GiB available RAM, or ~15 GiB for FP32; use a GPU runner"
+    }
+  ],
+  "missing_profiles": [
+    "klyvra_dark_elf",
+    "witch"
+  ],
+  "complete": false
+}
