@@ -197,37 +197,52 @@ def bounded_prompts(pipe, prompt, sprite, single_character=False, negative_detai
         # a wardrobe slot for footwear, then add other complete descriptors.
         pose_text= {"neutral":"standing", "alert":"ready stance", "seated":"seated"}[pose]
         view_text= {"front":"front view", "threequarter":"three-quarter view", "side":"side profile", "back":"rear view"}[view]
-        background="plain pale blue-gray background" if profile_id in (PROFILE_ID,"elf_blonde","rabbitfolk") else "plain light background"
-        # Animal-eared original characters have human faces and hands. Avoid
-        # the ambiguous species word in the actual CLIP conditioning, without
-        # changing the canonical profile hash or local reference linkage.
+        background="plain pale blue-gray background" if profile_id in (PROFILE_ID,"elf_blonde","rabbitfolk","catfolk") else "plain light background"
+        # Do not repeat animal-species tokens in either encoder. Distinct
+        # human facial features and visible hair receive priority over ears.
+        ears=""
         if profile_id in ("rabbitfolk","catfolk"):
-            ears="rabbit ears" if profile_id=="rabbitfolk" else "cat ears"
-            identity[0]=("adult human woman with "+ears if view=="back"
-                         else "adult human-faced woman with "+ears)
+            ears="rabbit ears above hair" if profile_id=="rabbitfolk" else "cat ears above hair"
+            identity=[v for v in identity[1:] if " ears" not in v]
+            identity.insert(0,"adult human-faced woman" if view!="back" else "adult human woman")
         face="expressive human face, detailed hands" if view!="back" else "coherent hairstyle, detailed hands"
-        if profile_id=="klyvra_dark_elf" and view!="back":
-            face="lavender face, expressive eyes, detailed hands"
+        if profile_id in ("rabbitfolk","catfolk"):
+            face="human nose, human mouth, visible hair" if view!="back" else "coherent hairstyle"
+        if profile_id==PROFILE_ID and view!="back":
+            face="lavender face, pointed ears, expressive eyes"
         core=f"full-body, solo adult woman, {view_text}, {pose_text}, {background}, cel shading, fully clothed"
         shoes=next((v for v in p["wardrobe"] if "boots" in v),"")
         primary=", ".join(identity[:4])
         art="compact adult proportions, fine ink contours, soft secondary shadows, medieval fantasy"
-        args["prompt"]=fit_negative_clauses(tok,core,primary,p["wardrobe"][0],shoes,art,face,", ".join(identity[4:]),", ".join(p["wardrobe"][1:]))
+        # Prioritize actual requested head and costume colors on both encoders;
+        # retain style, framing and closed footwear even under CLIP trimming.
+        key_identity=", ".join(identity[:2])
+        secondary_wardrobe=p["wardrobe"][1] if len(p["wardrobe"])>1 else ""
+        costume_focus={"noblewoman":"long split plum skirt", "bartender":"ochre waist apron"}.get(profile_id,"")
+        args["prompt"]=fit_negative_clauses(tok,core,key_identity,face,ears,p["wardrobe"][0],shoes,art,costume_focus,secondary_wardrobe,primary,", ".join(identity[4:]),", ".join(p["wardrobe"][1:]))
         if tok2 is not None:
-            args["prompt_2"]=fit_negative_clauses(tok2,core,identity[0],p["wardrobe"][0],shoes,art,face,", ".join(p["wardrobe"][1:]),", ".join(identity[1:]),"natural shoulders, graphic hair highlights")
+            args["prompt_2"]=fit_negative_clauses(tok2,core,key_identity,ears,p["wardrobe"][0],shoes,art,costume_focus,face,secondary_wardrobe,", ".join(p["wardrobe"][1:]),", ".join(identity[2:]),"natural shoulders, graphic hair highlights")
         negatives="wrong costume, cropped head, cropped feet, extra limbs, malformed hands, chibi, ground shadow, pedestal, floor ornament, decorative border, magic circle, modern streetwear"
-        specific="white fur collar, pale human skin, short cape, ankle boots, stiletto heels" if profile_id==PROFILE_ID else "gray tunic, drawn sword, helmet, pillars, archway, architecture" if profile_id=="guard" else ""
+        specific_by_profile={
+          PROFILE_ID:"pale peach skin, brown armor, missing pointed ears, drawn blade, white fur collar, short cape, ankle boots, stiletto heels",
+          "guard":"brown hair, red lipstick, wide shoulder pads, gray tunic, drawn sword, helmet, pillars, archway, architecture",
+          "witch":"bare feet, exposed toes, chalk white face, bare ankles",
+          "elf_blonde":"eyeglasses, orange hair, pointed curled shoes",
+          "forest_elf":"orange hair, brown hair, oversized leaf pauldrons, jagged hem",
+          "bartender":"burgundy sleeves, knee-high boots, bulky shoulders, modern jacket",
+          "rabbitfolk":"hood, animal mask, rabbit head, fur collar",
+          "catfolk":"cat face, cat mask, fur covered head, feline muzzle",
+          "noblewoman":"short bob, short peplum, drawn sword, modern jacket, oversized shoulders"}
+        specific=specific_by_profile.get(profile_id,"")
         if profile_id not in (PROFILE_ID,"guard"):
             specific=fit_negative_clauses(None,specific,"sword, weapon, oversized shoulder armor")
-        elif profile_id==PROFILE_ID:
-            specific=fit_negative_clauses(None,specific,"drawn blade")
         identity_defects="male character, beard, mustache"
         if profile_id in ("rabbitfolk","catfolk"):
             identity_defects="animal head, muzzle, snout, furry face, paws, "+identity_defects
         detail_defects="oversized shoulders, rigid mannequin, featureless shading, malformed fingers, photorealism, 3D render"
         scene_defects="cast shadow, architecture, archway, pillars, scenery, picture frame"
-        args["negative_prompt"]=fit_negative_clauses(tok,identity_defects if profile_id in ("rabbitfolk","catfolk") else "",negatives,scene_defects,identity_defects,specific,negative_detail,detail_defects,ART_NEGATIVE_CORE)
-        if tok2 is not None:args["negative_prompt_2"]=fit_negative_clauses(tok2,identity_defects,specific,scene_defects,detail_defects,negative_detail,negatives,ART_NEGATIVE_CORE)
+        args["negative_prompt"]=fit_negative_clauses(tok,identity_defects if profile_id in ("rabbitfolk","catfolk") else "",negatives,specific,scene_defects,identity_defects,negative_detail,detail_defects,ART_NEGATIVE_CORE)
+        if tok2 is not None:args["negative_prompt_2"]=fit_negative_clauses(tok2,identity_defects,specific,detail_defects,scene_defects,negative_detail,negatives,ART_NEGATIVE_CORE)
     return args
 
 
@@ -395,6 +410,7 @@ def qc_retry_negative(issues):
       "possible_enclosed_background":"white spaces between body and arms, enclosed background pockets",
       "possible_pale_floor_residue":"cast shadow, pale floor shadow, floor, shadow under feet",
       "possible_profile_floor_ornament":"floor ornament, magic circle, ground ribbon, pedestal",
+      "possible_profile_contact_oval":"wide ground shadow, oval floor shadow, contact ellipse",
       "possible_profile_floor_line":"ground line, floor stroke, cast shadow",
       "possible_profile_shadow_fragment":"cast shadow, floor shadow, detached gray fragment, floor ornament",
       "possible_ground_shadow":"ground shadow, floor, stray signature, isolated background",
@@ -1098,7 +1114,7 @@ class LocalEngine:
                 raise ValueError("Profile generation requires the canonical description.")
         if type(guided) is not bool or type(draft) is not bool:
             raise ValueError("guided and draft must be boolean")
-        from composition_draft import DRAFT_VIEWS, DRAFT_POSES, DRAFT_STRENGTH, DRAFT_RETRY_STRENGTH
+        from composition_draft import DRAFT_VIEWS, DRAFT_POSES, DRAFT_STRENGTH, DRAFT_RETRY_STRENGTH, profile_draft_strength
         if draft and (guided or self.config.family!="sdxl" or view not in DRAFT_VIEWS or pose not in DRAFT_POSES or reference is not None or control is not None):
             raise ValueError("Draft requires SDXL front/threequarter with an explicit pose and no edit/control input")
         if type(candidates) is not int or not 1<=candidates<=3:
@@ -1137,7 +1153,7 @@ class LocalEngine:
                 current_seed=randbits(63) if seed is None else (seed+idx)%2**63
                 status(f"Кандидат {idx+1}/{candidates}; seed {current_seed}")
                 image=self.render(prompt,status,reference=reference,control=control,identity=identity,
-                                  strength=(DRAFT_RETRY_STRENGTH if prior_draft and framing_retry else .78 if profile_id else DRAFT_STRENGTH) if draft_retry else strength,seed=current_seed,sprite=True,single_character=True,view=view,pose=pose,draft=draft_retry,
+                                  strength=(profile_draft_strength(profile_id,prior_draft and framing_retry) if profile_id else DRAFT_RETRY_STRENGTH if prior_draft and framing_retry else DRAFT_STRENGTH) if draft_retry else strength,seed=current_seed,sprite=True,single_character=True,view=view,pose=pose,draft=draft_retry,
                                   preserve_alpha=reference is not None,stop=stop,negative_detail=feedback,framing_retry=framing_retry,
                                   steps=(30 if draft_retry else 24) if self.config.family=="sdxl" else None,
                                   guidance_scale=6.5 if self.config.family=="sdxl" else None,

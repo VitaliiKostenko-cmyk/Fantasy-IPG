@@ -38,7 +38,7 @@ def guide_advice(candidate, profile_id, view, pose):
     from PIL import ImageColor
     from composition_draft import make_draft, PROFILE_PALETTES, DRAFT_VIEWS, DRAFT_POSES, DRAFT_REVISION
     profile_record(profile_id)
-    result={"method":"original_guide_geometry_palette_v1","advisory_only":True,
+    result={"method":"original_guide_geometry_palette_v2","advisory_only":True,
             "anatomy_verified":False,"identity_verified":False,"style_verified":False}
     if view not in DRAFT_VIEWS or pose not in DRAFT_POSES:
         return dict(result,available=False,reason="no_matching_geometric_guide")
@@ -86,6 +86,38 @@ def guide_advice(candidate, profile_id, view, pose):
         supports[name]=support(cn[lo:hi],cm[lo:hi])
     if min(supports.values())<.30:findings.append("possible_material_palette_drift")
     material_cues={}
+    # Compare broad head and boot material bands to original guides. These
+    # are color cues, not face/foot/keypoint recognition. If the guide has
+    # little usable evidence or nonmatching placement, avoid a claim.
+    if view=="front" and pose=="neutral":
+        def support_fraction(arr, mask, shades, distance):
+            values=arr[:,:,:3][mask].astype(np.int32)
+            if not len(values):return None
+            refs=np.asarray([ImageColor.getrgb(c) for c in shades],dtype=np.int32)
+            return round(float((np.min(np.sum((values[:,None,:]-refs[None,:,:])**2,axis=2),axis=1)<=distance**2).mean()),4)
+        palette=PROFILE_PALETTES[profile_id]
+        if profile_id in ("catfolk","rabbitfolk"):
+            # Long ears require a taller upper band. Keep the candidate and
+            # guide normalized to their own bounding boxes.
+            head_end=50 if profile_id=="rabbitfolk" else 42
+            shades=palette[4:6]
+            ref=support_fraction(gn[:head_end],gm[:head_end],shades,45)
+            actual=support_fraction(cn[:head_end],cm[:head_end],shades,45)
+            material_cues["guide_upper_skin_palette_support"]=ref
+            material_cues["candidate_upper_skin_palette_support"]=actual
+            if ref is not None and actual is not None and ref>=.11 and actual<min(.10,ref*.35):
+                findings.append("possible_upper_human_complexion_drift")
+        def bright_fraction(arr,mask):
+            vals=arr[:,:,:3][mask].astype(np.int32)
+            return round(float((vals.min(axis=1)>=150).mean()),4) if len(vals) else None
+        # The last 8% of a full-body frontal standing figure normally shows
+        # closed footwear. Exclude seated/angled shots and avoid a hard gate.
+        ref=bright_fraction(gn[177:],gm[177:])
+        actual=bright_fraction(cn[177:],cm[177:])
+        material_cues["guide_bottom_bright_fraction"]=ref
+        material_cues["candidate_bottom_bright_fraction"]=actual
+        if ref is not None and actual is not None and ref<=.12 and actual>.30 and actual-ref>.25:
+            findings.append("possible_closed_footwear_drift")
     if profile_id=="klyvra_dark_elf":
         # Lavender face/neck/ear design, never a skin or face detector. A
         # large bright warm-peach patch in the upper middle contradicts the

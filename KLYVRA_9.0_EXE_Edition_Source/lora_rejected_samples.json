@@ -745,6 +745,406 @@
       "sha256": "e674112243e237a74cf4fb0832192bcb88fc8f4e794f7cdff0b491359997d37a",
       "pixel_sha256": "427636543c97397f87d0d528b0873bd877925372c0ab39517adb2a8208ff218b",
       "reason": "Purple instead of lavender hair, chalk-white skin, rigid hands and bare feet instead of boots, pale panel between legs, overly flat coloring. Not approved."
+    },
+    {
+      "run": 51124713111,
+      "case": "catfolk_costume_v10",
+      "kind": "raw",
+      "sha256": "9aa4222dde565ace905a1ed42d601ddd88ad52a1b68748b4d17e862fd3001dba",
+      "pixel_sha256": "b00ec5766a2cf8ed39d924beb09bf621b7e38d16d55bbfe1ca7d62abdaf4187c",
+      "reason": "Human clothing and complete body framing, but black feline head with muzzle and no human face/hair; outline too flat; technical head-detail rejection. Not approved."
+    },
+    {
+      "run": 51124713111,
+      "case": "catfolk_costume_v10",
+      "kind": "matte",
+      "sha256": "e632d8cae69eb2d798e39fa127d216adbecbbc5c96660dbb8f3c91a99d1e2cb4",
+      "pixel_sha256": "8843aefea9d02664e274c3fcebbfcd2e750144016ff43430254b02a2683cfb9f",
+      "reason": "Human clothing and complete body framing, but black feline head with muzzle and no human face/hair; outline too flat; technical head-detail rejection. Not approved."
+    },
+    {
+      "run": 51124713111,
+      "case": "elf_blonde_costume_v10",
+      "kind": "raw",
+      "sha256": "e2c74895398dd219f0bb2bd0cae33862c1802ee9ede60c5fb1bcb3639c5fd5aa",
+      "pixel_sha256": "628cc608dd192d8d953285c8a8e9b304d43c10573dddab31179acc6ba9407828",
+      "reason": "More naturally posed figure and cream sleeves; orange hair instead of honey blonde, pale blue retained panel between legs, broad green-blue contact oval beneath boots, simplified hands and face. Not approved."
+    },
+    {
+      "run": 51124713111,
+      "case": "elf_blonde_costume_v10",
+      "kind": "matte",
+      "sha256": "0f9b0e8d6f1d0ced13ab64fe3a6de7cf325da7b77c77688cae0458961fd9aa16",
+      "pixel_sha256": "7f2ceec8a309637249783dc322716ab1de89e887187e98981d2f3a29718ee2f5",
+      "reason": "More naturally posed figure and cream sleeves; orange hair instead of honey blonde, pale blue retained panel between legs, broad green-blue contact oval beneath boots, simplified hands and face. Not approved."
+    },
+    {
+      "run": 51124713111,
+      "case": "elf_blonde_costume_v10",
+      "kind": "layout",
+      "sha256": "ef4b13a26ec755b1a9765c5a522c0dd15ce4653e1ec58f4af7fc2e5bb34162d3",
+      "pixel_sha256": "ee893894afd3e464fb01689558e62e44c6c77e587b4d21702fab3ce083ec7029",
+      "reason": "More naturally posed figure and cream sleeves; orange hair instead of honey blonde, pale blue retained panel between legs, broad green-blue contact oval beneath boots, simplified hands and face. Not approved."
+    },
+    {
+      "run": 51124713111,
+      "case": "guard_costume_v10",
+      "kind": "raw",
+      "sha256": "b498d0fb6a3135db8b75202911f6c99c46bf4770d690f030782886aef45e07ce",
+      "pixel_sha256": "31480777b9c3b3b18e888f16bd755320c76bbffe117726b7f8cceb92a155a3a2",
+      "reason": "Full-body matte looks isolated at first but a broad pale floor ellipse remains attached to boots; brown hair, stiff uniform shoulders, very simplified hands and facial shading. Not approved."
+    },
+    {
+      "run": 51124713111,
+      "case": "guard_costume_v10",
+      "kind": "matte",
+      "sha256": "53767bf6c417bed8bbc1932cec87ec7671e11d71aa128992ffa8e45f151fc2f6",
+      "pixel_sha256": "a48cc0106ea3e1e4c8ca07a4fb30c2bed9b3f6538ce0983accc47c34c67457a5",
+      "reason": "Full-body matte looks isolated at first but a broad pale floor ellipse remains attached to boots; brown hair, stiff uniform shoulders, very simplified hands and facial shading. Not approved."
+    },
+    {
+      "run": 51124713111,
+      "case": "guard_costume_v10",
+      "kind": "layout",
+      "sha256": "3d38a951883e0bbdc07c4e510db848b50d78232601e0fde5f6d4aafe53e863ba",
+      "pixel_sha256": "fccb05fd7c48d110c0e06435317ad158fa2fd5aaaf324678b89a95ce5e2129f8",
+      "reason": "Full-body matte looks isolated at first but a broad pale floor ellipse remains attached to boots; brown hair, stiff uniform shoulders, very simplified hands and facial shading. Not approved."
+    },
+    {
+      "run": 51124713111,
+      "case": "klyvra_dark_elf_costume_v10",
+      "kind": "raw",
+      "sha256": "6ce9107f4a777d4f5955cdcf14c9d0c4ce494053077c788ec9da9b75fb3ab166",
+      "pixel_sha256": "8753036c52d029133b7859df8a137504c1b9270f5bb7be185caa496aa6772f1d",
+      "reason": "Cleaner drawn linework than v9, complete figure, but near-peach skin instead of lavender, missing pointed ears and silver-lilac updo, muted brown armor and wrong cape edging, glove/hand proportions stiff. Not approved."
+    },
+    {
+      "run": 51124713111,
+      "case": "klyvra_dark_elf_costume_v10",
+      "kind": "matte",
+      "sha256": "e5866fd20df409217f28da28223a1cb55b2a9d420109604efd335ff0a4bc31fe",
+      "pixel_sha256": "796eb52ae971c29bf246ad502688286a058ff646624b0c6bda1c1e53f403f71a",
+      "reason": "Cleaner drawn linework than v9, complete figure, but near-peach skin instead of lavender, missing pointed ears and silver-lilac updo, muted brown armor and wrong cape edging, glove/hand proportions stiff. Not approved."
+    },
+    {
+      "run": 51124713111,
+      "case": "klyvra_dark_elf_costume_v10",
+      "kind": "layout",
+      "sha256": "50f443f834a8d725f644ce4da6e9a0457d481c06a25ce43e37dd3ca128d6d489",
+      "pixel_sha256": "53b67af8fe0e99806882ed37f73f8b6c0d06574dcdfd842c837f938f10fafe65",
+      "reason": "Cleaner drawn linework than v9, complete figure, but near-peach skin instead of lavender, missing pointed ears and silver-lilac updo, muted brown armor and wrong cape edging, glove/hand proportions stiff. Not approved."
+    },
+    {
+      "run": 51124713111,
+      "case": "rabbitfolk_costume_v10",
+      "kind": "raw",
+      "sha256": "cd0906573bd54033bd66f5992e9b287a84bae7268f29e85047822b36a532485a",
+      "pixel_sha256": "263c32c45978f55c54d68bd5f140cc1bd0dacb82e3e495a1a2278a0f8cc5586c",
+      "reason": "Human face now present; long rabbit ears appear on a pale hood instead of emerging from peach hair; coat too modern, hands simplistic, missing scarf and weak cel shadows. Not approved."
+    },
+    {
+      "run": 51124713111,
+      "case": "rabbitfolk_costume_v10",
+      "kind": "matte",
+      "sha256": "872bbad76c1ac6cb35d6d57dd4fa57d968b39c4eb38d07d1448e046587ac86a8",
+      "pixel_sha256": "39fc9d767f7f4b9956da938402dd6cff91483413393a6b6355feedd8f94de2d0",
+      "reason": "Human face now present; long rabbit ears appear on a pale hood instead of emerging from peach hair; coat too modern, hands simplistic, missing scarf and weak cel shadows. Not approved."
+    },
+    {
+      "run": 51124713111,
+      "case": "rabbitfolk_costume_v10",
+      "kind": "layout",
+      "sha256": "bf1e9d053f20a3efc001ea17bef392b7d7832705d49af31a165e394057dfa542",
+      "pixel_sha256": "50a27a7ce63157c8d4d1f6dc27ba527d9d9f42f1c40a021291f20892b212c3ac",
+      "reason": "Human face now present; long rabbit ears appear on a pale hood instead of emerging from peach hair; coat too modern, hands simplistic, missing scarf and weak cel shadows. Not approved."
+    },
+    {
+      "run": 51124713111,
+      "case": "witch_costume_v10",
+      "kind": "raw",
+      "sha256": "ddb6a41a9a889cc1b0ce87c20c2dc923d0247723d14a728fa820468ee3de8e56",
+      "pixel_sha256": "d8bea4f2f79a90c1148d53e08d3ee1f668fb35cb76d7f0ffc23034ea1fb93bbc",
+      "reason": "Chalk-white face, bare feet instead of dark boots, pale panel between legs, rigid hands and simplistic purple fill. Not approved."
+    },
+    {
+      "run": 51124713111,
+      "case": "witch_costume_v10",
+      "kind": "matte",
+      "sha256": "b8e25536e2ee4d76ef403b48a5d75ea4d81c04246d8bfc71f5961fa76064e519",
+      "pixel_sha256": "6a9932d311b08c28e7d4220704b3d94c3fc78d5aca1b2c255e3333c114812ede",
+      "reason": "Chalk-white face, bare feet instead of dark boots, pale panel between legs, rigid hands and simplistic purple fill. Not approved."
+    },
+    {
+      "run": 51124713111,
+      "case": "witch_costume_v10",
+      "kind": "layout",
+      "sha256": "7e533188cd1a0e2b1ff5246312ca9b97641d9a6cc5568d5a2527ae6d975416fd",
+      "pixel_sha256": "768e9af6138e2c315e1f3e06972723b78ab9b849ec74648a47afdd214444e6e1",
+      "reason": "Chalk-white face, bare feet instead of dark boots, pale panel between legs, rigid hands and simplistic purple fill. Not approved."
+    },
+    {
+      "run": 51117664384,
+      "case": "klyvra_dark_elf_costume_v9",
+      "kind": "raw",
+      "sha256": "6abc3949a362c205b8305cb74c6ae3b979917f0e780a6ffcecf931e1ab5496c5",
+      "pixel_sha256": "3e40751a7586a6a4115b8684c1fa14e7d36152eb87807ee8960f9dbe63382995",
+      "reason": "Semi-realistic face and shading, warm skin, no correct pointed ears or updo, incorrect brown armor and drawn blade. Not approved."
+    },
+    {
+      "run": 51117664384,
+      "case": "klyvra_dark_elf_costume_v9",
+      "kind": "matte",
+      "sha256": "c25e9f7c71fb9b9c43a8bc445a8047e9f9abaae8110c5ef6f4368add51649078",
+      "pixel_sha256": "89dac56866100d4eaf43f92806d726aac8b5a05cba1b5460116739c8ac31e1a5",
+      "reason": "Semi-realistic face and shading, warm skin, no correct pointed ears or updo, incorrect brown armor and drawn blade. Not approved."
+    },
+    {
+      "run": 51117664384,
+      "case": "klyvra_dark_elf_costume_v9",
+      "kind": "layout",
+      "sha256": "66aad39d2acef7c337e5f1286d2d3d71d479e46a4d531a01ec7acbd125e4bcf9",
+      "pixel_sha256": "e9428ca5b660103bfd9d1e7c977c0a037bdc850792f9faefb5ea87824cdf33e6",
+      "reason": "Semi-realistic face and shading, warm skin, no correct pointed ears or updo, incorrect brown armor and drawn blade. Not approved."
+    },
+    {
+      "run": 51117664384,
+      "case": "guard_costume_v9",
+      "kind": "raw",
+      "sha256": "1544450bbbea23f7cf9a6870da2c928d8c018ccd2c9a68d907764d5fd0d5efc5",
+      "pixel_sha256": "cecabce52da428e951afa95004769185a3adc834fc175f6e6bde24bf82ae1b45",
+      "reason": "Rigid silhouette, brown hair instead of indigo, shoulder pads, gloves/hand edges wrong, retained pale backdrop panel and floor ellipse. Not approved."
+    },
+    {
+      "run": 51117664384,
+      "case": "guard_costume_v9",
+      "kind": "matte",
+      "sha256": "43befb8060c536bd6025825bd6d6a442b2a3f6ddbb1572885e93f1cc8a18ca89",
+      "pixel_sha256": "e9f92afeecb0e6ad2d378a6db4d61b0d2903bfcf4b8e875aabcceab9e0992bd1",
+      "reason": "Rigid silhouette, brown hair instead of indigo, shoulder pads, gloves/hand edges wrong, retained pale backdrop panel and floor ellipse. Not approved."
+    },
+    {
+      "run": 51117664384,
+      "case": "forest_elf_costume_v9",
+      "kind": "raw",
+      "sha256": "a3c7d4d9a93c2914a971008f2adc4bc671de53de7199de86340f3b712dbf6849",
+      "pixel_sha256": "923fa66fcef211531b2c87b073d6bb74fba94b46c551d11ec84a3b3a4ab8d134",
+      "reason": "Readable pointed ears and braids but brown rather than moss green hair, oversized leaf shoulder flaps, jagged hem, pale floor ellipse and uneven hands. Not approved."
+    },
+    {
+      "run": 51117664384,
+      "case": "forest_elf_costume_v9",
+      "kind": "matte",
+      "sha256": "134712a76d90f1b0ecd1b5667b1ceed44f31c488950e4051c4510a102e4ccb86",
+      "pixel_sha256": "9a799fb9b6d7c0f47fc79f39d7aa96c0a5eb0cb9d745826ca8b52987b54e6fa7",
+      "reason": "Readable pointed ears and braids but brown rather than moss green hair, oversized leaf shoulder flaps, jagged hem, pale floor ellipse and uneven hands. Not approved."
+    },
+    {
+      "run": 51117664384,
+      "case": "forest_elf_costume_v9",
+      "kind": "layout",
+      "sha256": "3d0277a067d5a522851033678c2bbb4420448d8ce9a8f1f0f0c770c27f423d44",
+      "pixel_sha256": "52106bc796f3367abf51b6ec91f9620ee8a34997a817dd8fde888f8458767ee0",
+      "reason": "Readable pointed ears and braids but brown rather than moss green hair, oversized leaf shoulder flaps, jagged hem, pale floor ellipse and uneven hands. Not approved."
+    },
+    {
+      "run": 51117664384,
+      "case": "bartender_costume_v9",
+      "kind": "raw",
+      "sha256": "1ff92b7f8d1e55a6522da17ff0bbec86a4307f4b1bbaaa1959d16d1fd61798c8",
+      "pixel_sha256": "0cb08d5ffb4e1108b480fd6ef8e3df67a3a180cb3b424762f2ac629a3a1b50eb",
+      "reason": "Burgundy sleeves instead of cream blouse, rigid wide shoulders, flat colors, deformed hands and skirt/apron geometry. Not approved."
+    },
+    {
+      "run": 51117664384,
+      "case": "bartender_costume_v9",
+      "kind": "matte",
+      "sha256": "3d49099f13f327853bc9a639b3996d319ab565437f890ce93d209a4df3d5cc78",
+      "pixel_sha256": "65af15bf174e46b52084a5425b46f2b105868fefddf4952fbc6cc42fe81fd58d",
+      "reason": "Burgundy sleeves instead of cream blouse, rigid wide shoulders, flat colors, deformed hands and skirt/apron geometry. Not approved."
+    },
+    {
+      "run": 51117664384,
+      "case": "bartender_costume_v9",
+      "kind": "layout",
+      "sha256": "3b00607dc2067bf1476a9472441d51b2e706f65be6b74908d024183b8dced9fa",
+      "pixel_sha256": "6ec12d8c954e2e56dc7c98ab7c373602d99bc219b89932b7f1fa6b7f13374325",
+      "reason": "Burgundy sleeves instead of cream blouse, rigid wide shoulders, flat colors, deformed hands and skirt/apron geometry. Not approved."
+    },
+    {
+      "run": 51117664384,
+      "case": "rabbitfolk_costume_v9",
+      "kind": "raw",
+      "sha256": "6d6cd84bb978484c9e836b56fec62c84f3698638a44e83c203acc1a034107c5e",
+      "pixel_sha256": "33ab59eeef9e792a269a9176d858378dee0bebcf86143255f8eac971dc1c9d7b",
+      "reason": "Animal rabbit head, thick white fur collar, missing human features, retained solid background. Not approved."
+    },
+    {
+      "run": 51117664384,
+      "case": "rabbitfolk_costume_v9",
+      "kind": "matte",
+      "sha256": "662a854a431d843f3aaf693d93bfa94445601b5e8df4c7bd6fafe71562543ef4",
+      "pixel_sha256": "649dbd1107dbe8be35b3c31a30016fb1e89cc102bf5f8d20300f380d898e9fb7",
+      "reason": "Animal rabbit head, thick white fur collar, missing human features, retained solid background. Not approved."
+    },
+    {
+      "run": 51117664384,
+      "case": "catfolk_costume_v9",
+      "kind": "raw",
+      "sha256": "3efb8480b9b439d5d46ff811be372d7717f9289d999cc7921069d329549e66a9",
+      "pixel_sha256": "e3a59623e946ca5380a2bfd03120ce56bfb9eab4f16ed3b52ec463747102868c",
+      "reason": "Animal cat head with muzzle; coat and trousers recognizable but costume and rendering diverge and face is not human. Not approved."
+    },
+    {
+      "run": 51117664384,
+      "case": "catfolk_costume_v9",
+      "kind": "matte",
+      "sha256": "61ec6be187549fea6d3927dae3119e9a61be32c2bd5c84bb0bea3ffba4ed5c41",
+      "pixel_sha256": "93cb9fe3008a96b6dee1b3299f56098559a03890a398304049a48a91f983a59e",
+      "reason": "Animal cat head with muzzle; coat and trousers recognizable but costume and rendering diverge and face is not human. Not approved."
+    },
+    {
+      "run": 51117664384,
+      "case": "catfolk_costume_v9",
+      "kind": "layout",
+      "sha256": "00d456dc670e6f0b62a74f812860640df0eaf88052e81fb58c8d0d72520f9cc4",
+      "pixel_sha256": "d12dce31524c32b98cbf146c62a44e7f76008b0ec5d972252d2002485e3ab2ca",
+      "reason": "Animal cat head with muzzle; coat and trousers recognizable but costume and rendering diverge and face is not human. Not approved."
+    },
+    {
+      "run": 51124713111,
+      "case": "noblewoman_costume_v10",
+      "kind": "raw",
+      "sha256": "7afd94fa4c83fc75bbb52e7f290739c51f191493c96820fe299abfadf4d7c78d",
+      "pixel_sha256": "9fa287048f18fbf5981e6b70def816f549b970bed8cb56688ef3e32c72f02be4",
+      "reason": "Complete figure and clean separation from background; wine jacket and cream collar readable, but short brown bob instead of rolled golden-brown hairstyle, missing brooch and long split skirt, rigid shoulders and arms, generic face, flat limited shading. Not approved."
+    },
+    {
+      "run": 51124713111,
+      "case": "noblewoman_costume_v10",
+      "kind": "matte",
+      "sha256": "01d16b5f80e8bceb5533fe22956e5d798d5d914c9dd9cd716dd7675262456807",
+      "pixel_sha256": "214b45fc1b464f9c0d6e817194e372ca1e0eeff6ae01eb8887a244ce8502d948",
+      "reason": "Complete figure and clean separation from background; wine jacket and cream collar readable, but short brown bob instead of rolled golden-brown hairstyle, missing brooch and long split skirt, rigid shoulders and arms, generic face, flat limited shading. Not approved."
+    },
+    {
+      "run": 51124713111,
+      "case": "noblewoman_costume_v10",
+      "kind": "layout",
+      "sha256": "09f2ab3504855483103e3822bc8a72ac7e0fa5c55dbc1a3b854bd5f5a9fa17ba",
+      "pixel_sha256": "aec39135d6506eb4bff354bbb63e770151d56fcd2ecc4c4d0744cbe7a50a974a",
+      "reason": "Complete figure and clean separation from background; wine jacket and cream collar readable, but short brown bob instead of rolled golden-brown hairstyle, missing brooch and long split skirt, rigid shoulders and arms, generic face, flat limited shading. Not approved."
+    },
+    {
+      "run": 51124713111,
+      "case": "bartender_costume_v10",
+      "kind": "raw",
+      "sha256": "b3268d43a114ffc823b66a37240f5b1d113c3dcc049d206db546cc18e0ee0e3b",
+      "pixel_sha256": "ef34958070186905b84862bf9ecfc64d645c0770dd5db11c78c60a2f79d124ad",
+      "reason": "Cream blouse and burgundy waistcoat improved compared with v9; however tall black boots replace ankle boots, angular splayed fingers, blank apron and rough neutral face; broad pale retained background and floor ellipse. Not approved."
+    },
+    {
+      "run": 51124713111,
+      "case": "bartender_costume_v10",
+      "kind": "matte",
+      "sha256": "ed431a9d35564c9be9ef62cc1f7a621e90009e4ea10381bfd3c74bb317edb7ca",
+      "pixel_sha256": "8ca369aebd23264978328e840962f7b63f6f68d73795f50324e384063e6e478e",
+      "reason": "Cream blouse and burgundy waistcoat improved compared with v9; however tall black boots replace ankle boots, angular splayed fingers, blank apron and rough neutral face; broad pale retained background and floor ellipse. Not approved."
+    },
+    {
+      "run": 51124713111,
+      "case": "forest_elf_costume_v10",
+      "kind": "raw",
+      "sha256": "d898a602f07f3effaeb023ed444420f69689aaf6b197dbd0dfd9439e988fe8d1",
+      "pixel_sha256": "61798a3e103683a7cdbbf356b1124721124ea8260e91269d69649d3619e918fb",
+      "reason": "Pointed ears, braids and relaxed weight shift readable, but orange-brown hair instead of moss green, bulky leaf shoulders, uneven fingers and jagged hem; attached pale floor ellipse. Not approved."
+    },
+    {
+      "run": 51124713111,
+      "case": "forest_elf_costume_v10",
+      "kind": "matte",
+      "sha256": "ef2a39a487e34c496487213a0483d9cac7809524aeb1184e1f1c68df54ce447c",
+      "pixel_sha256": "c65fa75903e8a615890a3b75b686513ae4cfde5f1cf06b1962a593623d182037",
+      "reason": "Pointed ears, braids and relaxed weight shift readable, but orange-brown hair instead of moss green, bulky leaf shoulders, uneven fingers and jagged hem; attached pale floor ellipse. Not approved."
+    },
+    {
+      "run": 51124713111,
+      "case": "forest_elf_costume_v10",
+      "kind": "layout",
+      "sha256": "d48938a37eec4b00935150ba93f5db6ad66d12a3c33f0233b805a2977aea3c52",
+      "pixel_sha256": "56555531a050fbf926f6e95aa63e81ec6d59a2d735c6605d3b114bd8e40f6466",
+      "reason": "Pointed ears, braids and relaxed weight shift readable, but orange-brown hair instead of moss green, bulky leaf shoulders, uneven fingers and jagged hem; attached pale floor ellipse. Not approved."
+    },
+    {
+      "run": 51117664384,
+      "case": "elf_blonde_costume_v9",
+      "kind": "raw",
+      "sha256": "a7d8171f59c852323ca90c4067489bebdbd7e58f5d34099ad0a8497f9f57f8ab",
+      "pixel_sha256": "a977adc6a45eb1e629b70bdbdff76a1c7315628b6492b6e55293a0a9c3aac9fc",
+      "reason": "Pointed ears and costume readable, but orange hair, unwanted glasses, simplified fingers and stiff frontal pose; v9 retry replaced the visibly curled boot toes with rounded toes. Not approved."
+    },
+    {
+      "run": 51117664384,
+      "case": "elf_blonde_costume_v9",
+      "kind": "matte",
+      "sha256": "eda8e7e4d3e559edc49ab19c4f8c3db9b41f2fb635548eef7ed1c2bebfa98658",
+      "pixel_sha256": "a3a6adec8dde45aa217fb91f59dbfdb4120c69224e5ab326039d37b37de66377",
+      "reason": "Pointed ears and costume readable, but orange hair, unwanted glasses, simplified fingers and stiff frontal pose; v9 retry replaced the visibly curled boot toes with rounded toes. Not approved."
+    },
+    {
+      "run": 51117664384,
+      "case": "elf_blonde_costume_v9",
+      "kind": "layout",
+      "sha256": "abf7e423e77cb705e2a8a69ed2e4ce738fbd63e10b6131547a5ff7bb722f95dc",
+      "pixel_sha256": "1ac7eff99bc07708ec535ace5d098c5f59d3103e10e39a0cdabb4916eb3e5c64",
+      "reason": "Pointed ears and costume readable, but orange hair, unwanted glasses, simplified fingers and stiff frontal pose; v9 retry replaced the visibly curled boot toes with rounded toes. Not approved."
+    },
+    {
+      "run": 51117664384,
+      "case": "witch_costume_v9",
+      "kind": "raw",
+      "sha256": "74d4d216a4fc8cdc26ad7e018b3821b53062bd0c5747b595d10ccacf7fc684db",
+      "pixel_sha256": "15ea80a773c5e5b1838dd5ec830ded11d1a7167859bdfc18943df22016c9326f",
+      "reason": "White face, purple flat fill, bare white feet instead of boots, pale retained panel between legs and stiff hands. Not approved."
+    },
+    {
+      "run": 51117664384,
+      "case": "witch_costume_v9",
+      "kind": "matte",
+      "sha256": "e4bd900900d351e22868539f7dea041226093dcc36da116cef9b2b0ea0ec768f",
+      "pixel_sha256": "1e89ee89f97d5ef9207be935ab1fcd6fb933402bb9cb9658d16c2e7b77c4ed07",
+      "reason": "White face, purple flat fill, bare white feet instead of boots, pale retained panel between legs and stiff hands. Not approved."
+    },
+    {
+      "run": 51117664384,
+      "case": "witch_costume_v9",
+      "kind": "layout",
+      "sha256": "cdd3d35f2cbb046019c6ab0034a9b57479ae0d0aede1d90e8c06ad9dcc5829b9",
+      "pixel_sha256": "13916c4a0bfe02a42bbde3ce7a1ec035c1901cf7731af9121496df67b69ac1e5",
+      "reason": "White face, purple flat fill, bare white feet instead of boots, pale retained panel between legs and stiff hands. Not approved."
+    },
+    {
+      "run": 51117664384,
+      "case": "noblewoman_costume_v9",
+      "kind": "raw",
+      "sha256": "b46c70cab4e15d15f2b3cddb64be53acb9e58c600ac4f964bc80ceb87c666a7b",
+      "pixel_sha256": "27ece9a99006c29afc864625315e0bf4698f26530adf9f8362539d80b56c420f",
+      "reason": "Complete figure on plain background, wine jacket and cream collar, but short brown bob rather than rolled hairstyle, missing pearl brooch, short split jacket and trousers rather than long split plum skirt, stiff pose and generic face. Not approved."
+    },
+    {
+      "run": 51117664384,
+      "case": "noblewoman_costume_v9",
+      "kind": "matte",
+      "sha256": "7765f23e65449eaafc00f0062fea35c17d3cb663faf03e628a898ccdaa7a43bf",
+      "pixel_sha256": "a60b30a517c7efb20e85ae742b94909b14b3169387e2837abefe154943efa1dd",
+      "reason": "Complete figure on plain background, wine jacket and cream collar, but short brown bob rather than rolled hairstyle, missing pearl brooch, short split jacket and trousers rather than long split plum skirt, stiff pose and generic face. Not approved."
+    },
+    {
+      "run": 51117664384,
+      "case": "noblewoman_costume_v9",
+      "kind": "layout",
+      "sha256": "de3b05f7ae7480f9eb627b36e10daaaa26f3423180578564c883a00cf05a694d",
+      "pixel_sha256": "3f0ea763bbf4c4f85b66118cf248d49273efad9169aa3ca3d6dbf491fab34125",
+      "reason": "Complete figure on plain background, wine jacket and cream collar, but short brown bob rather than rolled hairstyle, missing pearl brooch, short split jacket and trousers rather than long split plum skirt, stiff pose and generic face. Not approved."
     }
   ]
 }

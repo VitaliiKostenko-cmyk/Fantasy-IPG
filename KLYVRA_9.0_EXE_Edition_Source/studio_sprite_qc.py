@@ -205,6 +205,28 @@ def apply_profile_floor_gate(image,report,*,profile_id=None,pose=None):
         report["profile_floor_line_regions"]=lines
         report["issues"]=list(dict.fromkeys(report["issues"]+["possible_profile_floor_line"]))
         report["passed"]=False
+    # Broad pale/colored contact ovals can remain attached to the soles
+    # and are thicker than the thin-line detector. Look for horizontally
+    # spread pixels unsupported by the silhouette just above the foot band.
+    # This is a non-destructive flag, never automatic deletion of boots/capes.
+    rgba=np.asarray(image.convert("RGBA").crop((x,y,X,Y))).astype(np.int16)
+    solid=rgba[:,:,3]>=128
+    support=solid[max(0,round(h*.83)):max(1,round(h*.89))].any(0)
+    pad=max(2,round(w*.018))
+    support=np.convolve(support.astype(int),np.ones(2*pad+1,dtype=int),mode="same")>0
+    rows=[]
+    for row in range(round(h*.90),h):
+        unsupported=solid[row]&~support
+        cols=np.flatnonzero(unsupported)
+        if len(cols)<max(26,w*.24) or cols[-1]-cols[0]<w*.54:continue
+        rgb=rgba[row,cols,:3]; med=np.median(rgb,axis=0)
+        if not 105<=med.mean()<=245 or np.ptp(med)>85:continue
+        if (np.max(np.abs(rgb-med),axis=1)<=23).mean()<.75:continue
+        rows.append(row)
+    if len(rows)>=max(3,round(h*.006)):
+        report["profile_contact_oval_rows"]=[y+int(rows[0]),y+int(rows[-1])]
+        report["issues"]=list(dict.fromkeys(report["issues"]+["possible_profile_contact_oval"]))
+        report["passed"]=False
     if profile_id!="klyvra_dark_elf":return report
     top=Y-round(h*.23)
     a=np.asarray(image.convert("RGBA").crop((x,top,X,Y))).astype(np.int16)

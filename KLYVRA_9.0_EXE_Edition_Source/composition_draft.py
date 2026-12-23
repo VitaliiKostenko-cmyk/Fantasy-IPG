@@ -7,9 +7,17 @@ from PIL import Image, ImageDraw
 from pose_guides import joints, HEAD_HEIGHT
 from math import hypot
 
-DRAFT_REVISION="original_clothed_fantasy_layout_v10"
+DRAFT_REVISION="original_clothed_fantasy_layout_v11"
 DRAFT_STRENGTH=.88
 DRAFT_RETRY_STRENGTH=.80
+# Preserve identity-sensitive guide features, especially human faces and
+# closed footwear. Explicit benchmark/user strength remains respected.
+PROFILE_STRENGTH={"catfolk":.65,"rabbitfolk":.70,"witch":.68,
+                  "klyvra_dark_elf":.71,"elf_blonde":.74,"guard":.74,
+                  "forest_elf":.74,"noblewoman":.74,"bartender":.72}
+def profile_draft_strength(profile_id,retry=False):
+    value=PROFILE_STRENGTH[profile_id]
+    return max(.55,value-.05) if retry else value
 DRAFT_VIEWS=("front","threequarter")
 DRAFT_POSES=("neutral","alert","seated")
 
@@ -24,7 +32,7 @@ PROFILE_PALETTES={
  "noblewoman":("#8c5264","#61374b","#6e4c69","#4d354c","#e4c3a8","#c09986","#a57642","#deb578","#4b3d48","#c3aa83","#edf1ec"),
  "bartender":("#8b4a49","#6b3437","#785c4b","#524033","#e5b79b","#c18d77","#a24839","#d7774f","#544039","#cba16c","#edf1ed"),
  "rabbitfolk":("#54878b","#3b656d","#765d4b","#524136","#dec0a7","#ba9383","#c99480","#e5b39c","#4d4b50","#bb9364","#dfe9ed"),
- "catfolk":("#53535e","#383744","#4a414b","#342d37","#d5ab93","#ad8272","#4d3040","#966478","#3b313e","#bd895e","#f3ede6"),
+ "catfolk":("#53535e","#383744","#4a414b","#342d37","#d9b39c","#b58b77","#633c48","#b17c82","#3b313e","#bd895e","#dfe9ed"),
 }
 
 def make_draft(size, view="front", pose="neutral", *, wide_margin=False,profile_id=None):
@@ -56,7 +64,7 @@ def make_draft(size, view="front", pose="neutral", *, wide_margin=False,profile_
     minx=min(x for x,y in p.values())-.53; maxx=max(x for x,y in p.values())+.53
     miny=min(0,min(y for x,y in p.values())-.42);maxy=max(y for x,y in p.values())+.45
     if profile_id=="rabbitfolk":miny=min(miny,-.90)
-    if profile_id in ("klyvra_dark_elf","catfolk"):miny=min(miny,-.40)
+    if profile_id in ("klyvra_dark_elf","catfolk","noblewoman"):miny=min(miny,-.40)
     if profile_id=="catfolk":maxx=max(maxx,1.85)
     if type(wide_margin) is not bool:raise ValueError("wide_margin must be boolean")
     width_budget,height_budget=(.75,.78) if wide_margin else (.80,.86)
@@ -114,7 +122,7 @@ def make_draft(size, view="front", pose="neutral", *, wide_margin=False,profile_
     for side in ("r","l"):
         tapered(side+"_hip",side+"_knee",.28,.19,pants,pants_dark)
         tapered(side+"_knee",side+"_ankle",.215,.125,pants,pants_dark)
-        if profile_id in ("guard","klyvra_dark_elf","elf_blonde","forest_elf","noblewoman","catfolk"):
+        if profile_id in ("guard","klyvra_dark_elf","elf_blonde","forest_elf","noblewoman","catfolk","witch"):
             # Tall boot shaft, not an ankle shoe. Keep feet at the same rig anchors.
             a,b=side+"_knee",side+"_ankle"
             tapered(a,b,.205,.139,boot_color,shadow)
@@ -131,8 +139,12 @@ def make_draft(size, view="front", pose="neutral", *, wide_margin=False,profile_
         if view=="threequarter":sign=1
         def boot(dx,dy):return (round(x+sign*dx*scale),round(y+dy*scale))
         poly([boot(-.14,-.28),boot(.14,-.28),boot(.15,.03),
-              boot(.34,.16),boot(.36,.28),boot(.27,.34),boot(-.20,.34),boot(-.21,.14)],
+              boot(.28,.14),boot(.32,.24),boot(.28,.32),boot(-.20,.32),boot(-.21,.14)],
              boot_color)
+        # Dark toe-cap shading makes closed boots legible to img2img.
+        if profile_id:
+            poly([boot(-.19,.23),boot(.27,.23),boot(.29,.28),boot(.25,.32),boot(-.20,.32)],pants_dark,None)
+            d.line([boot(.01,.08),boot(.21,.13)],fill=highlight,width=max(1,round(.016*scale)))
         d.line([boot(-.14,-.20),boot(.14,-.20)],fill=ink,width=max(1,round(.022*scale)))
         d.line([boot(-.17,.26),boot(.32,.26)],fill=ink,width=max(1,round(.03*scale)))
     # Linen sleeve material belongs beneath the vest, not burgundy armor.
@@ -188,6 +200,10 @@ def make_draft(size, view="front", pose="neutral", *, wide_margin=False,profile_
             shape([(-.46,2.69),(.46,2.69),(.58,end-.15),(-.58,end-.15)],metal)
             shape([(-.30,1.08),(0,1.34),(.30,1.08),(.23,1.85),(-.23,1.85)],sleeve)
         elif profile_id=="noblewoman":
+            # Plum skirt panels are distinct from the wine jacket and have
+            # explicit long folds, rather than a short peplum silhouette.
+            shape([(-.48,2.70),(-.88,end),(-.21,end-.08),(-.04,3.04)],pants)
+            shape([(.48,2.70),(.88,end),(.21,end-.08),(.04,3.04)],pants_dark)
             shape([(-.26,1.17),(0,1.35),(.26,1.17),(.23,1.91),(-.23,1.91)],"#e9dcc4")
         else:
             oval(point(project((0,1.60))),.085,.09,metal,ink)
@@ -199,7 +215,8 @@ def make_draft(size, view="front", pose="neutral", *, wide_margin=False,profile_
             oval((x,y),.13,.075,metal,ink)
         shape([(-.08,2.55),(.12,2.39),(.21,2.55),(.02,2.71)],metal)
     elif profile_id=="rabbitfolk":
-        shape([(-.40,1.14),(.37,1.19),(.32,1.44),(-.38,1.40)],"#c27c4c")
+        shape([(-.20,1.11),(.20,1.11),(.20,2.47),(-.20,2.47)],"#e1cfb1")
+        shape([(-.27,1.16),(.26,1.18),(.19,1.38),(-.18,1.35)],"#c27c4c")
     elif profile_id=="catfolk":
         shape([(-.24,1.16),(.24,1.16),(.22,2.54),(-.22,2.54)],"#70404c")
         oval(point(project((.54,1.38))),.075,.075,metal,ink)
@@ -209,6 +226,8 @@ def make_draft(size, view="front", pose="neutral", *, wide_margin=False,profile_
            (.13,1.23),(0,1.30),(-.13,1.23)],shadow)
     d.line([point(project((.02,1.46))),point(project((.10,2.55)))],fill=ink,
            width=max(1,round(.017*scale)))
+    if profile_id=="noblewoman":
+        oval(point(project((0,1.42))),.075,.075,"#f0e6ce",metal)
     belt_y=2.55
     shape([(-.51,belt_y),(.51,belt_y),(.55,belt_y+.16),(-.55,belt_y+.16)],"#655960")
     oval(point(project((.05,belt_y+.08))),.07,.065,metal,ink)
@@ -227,10 +246,15 @@ def make_draft(size, view="front", pose="neutral", *, wide_margin=False,profile_
             poly([head(sx*.23,.05),head(sx*.39,-.62),head(sx*.39,-.48),head(sx*.33,.07)],skin_dark,None)
     elif profile_id=="catfolk":
         for sx in (-1,1):
-            poly([head(sx*.15,.12),head(sx*.43,-.30),head(sx*.53,.20)],hair,ink)
+            poly([head(sx*.16,.08),head(sx*.43,-.29),head(sx*.53,.19)],hair,ink)
+            poly([head(sx*.25,.06),head(sx*.42,-.17),head(sx*.45,.10)],"#bd8e98",None)
     if profile_id in ("klyvra_dark_elf","noblewoman"):
         oval(head(.06,-.055),.30,.29,hair,ink)
         oval(head(.015,-.10),.18,.10,highlight)
+    if profile_id=="rabbitfolk":
+        for sx in (-1,1):
+            poly([head(sx*.31,.22),head(sx*.45,.30),head(sx*.46,.63),
+                  head(sx*.31,.78),head(sx*.36,.51)],hair,ink)
     if profile_id in ("witch","catfolk","elf_blonde","forest_elf","bartender"):
         for sx in (-1,1):
             poly([head(sx*.29,.24),head(sx*.49,.38),head(sx*.44,1.20),head(sx*.23,1.12)],hair,ink)
@@ -238,7 +262,10 @@ def make_draft(size, view="front", pose="neutral", *, wide_margin=False,profile_
                 for yy in (.72,.90,1.08):
                     oval(head(sx*.38,yy),.08,.10,hair,ink)
     d.ellipse([head(-.47,0),head(.47,HEAD_HEIGHT)],fill=hair,outline=ink,width=max(1,round(.018*scale)))
-    poly([head(dx,yy) for dx,yy in ((-.36,.30),(-.375,.60),(-.30,.76),(-.18,.89),
+    # Human facial plane is visibly distinct from hair and ears. Widen the
+    # exposed cheek planes for the two ear-bearing human designs.
+    face_width=1.09 if profile_id in ("rabbitfolk","catfolk") else 1.
+    poly([head(dx*face_width,yy) for dx,yy in ((-.36,.30),(-.375,.60),(-.30,.76),(-.18,.89),
             (0,.98),(.19,.88),(.31,.75),(.36,.59),(.35,.30))],skin)
     poly([head(dx,yy) for dx,yy in ((.36,.45),(.35,.65),(.28,.78),(.19,.88),(0,.98),
             (.09,.81),(.24,.70),(.26,.56))],skin_dark,None)
@@ -263,6 +290,12 @@ def make_draft(size, view="front", pose="neutral", *, wide_margin=False,profile_
     d.line([head(shift,.62),head(shift-.035,.70),head(shift+.013,.71)],fill=skin_dark,
            width=max(1,round(.018*scale)))
     d.line([head(shift-.075,.80),head(shift+.06,.79)],fill=ink,width=max(1,round(.018*scale)))
+    if profile_id:
+        # Small warm face accents, distinct nose bridge and lip plane.
+        oval(head(shift-.19,.66),.055,.022,skin_dark)
+        oval(head(shift+.15,.66),.050,.021,skin_dark)
+        d.line([head(shift+.006,.62),head(shift+.021,.68)],fill=skin_dark,width=max(1,round(.016*scale)))
+        d.line([head(shift-.042,.825),head(shift+.045,.823)],fill=skin_dark,width=max(1,round(.015*scale)))
     if profile_id=="klyvra_dark_elf":
         for sx in (-1,1):
             oval(head(sx*.40,.72),.053,.081,metal,ink)

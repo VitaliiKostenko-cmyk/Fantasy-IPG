@@ -12,7 +12,7 @@
   ],
   "cases": [
     {
-      "id": "elf_blonde_costume_v10",
+      "id": "elf_blonde_costume_v11",
       "prompt": "adult elf woman, honey blond braided crown, hazel eyes, pointed ears, freckles, ivory linen tunic, rust red embroidered waistcoat, olive trousers, brown riding boots, copper book clasp, compact adult proportions, balanced limbs, natural joints, hand-drawn 2D fantasy RPG, warm fine ink outlines, two-tone cel shading, soft secondary shadows, graphic hair highlights",
       "seeds": [
         301
@@ -31,16 +31,16 @@
         "view": "front",
         "pose": "neutral",
         "draft": true,
-        "strength": 0.78
+        "strength": 0.74
       },
       "matte": true,
       "layout": true
     },
     {
-      "id": "witch_costume_v10",
+      "id": "witch_costume_v11",
       "prompt": "adult human witch, wavy lilac shoulder-length hair, violet eyes, angular cheeks, deep purple layered robe, high collar, charcoal leggings, black boots, copper star brooch, compact adult proportions, balanced limbs, natural joints, hand-drawn 2D fantasy RPG, warm fine ink outlines, two-tone cel shading, soft secondary shadows, graphic hair highlights",
       "seeds": [
-        311
+        322
       ],
       "options": {
         "profile_id": "witch",
@@ -56,13 +56,13 @@
         "view": "front",
         "pose": "neutral",
         "draft": true,
-        "strength": 0.78
+        "strength": 0.68
       },
       "matte": true,
       "layout": true
     },
     {
-      "id": "noblewoman_costume_v10",
+      "id": "noblewoman_costume_v11",
       "prompt": "adult human noblewoman, golden brown rolled hair, green eyes, oval face, ivory high-collar blouse, wine red velvet jacket, long split plum skirt, dark riding boots, pearl brooch, compact adult proportions, balanced limbs, natural joints, hand-drawn 2D fantasy RPG, warm fine ink outlines, two-tone cel shading, soft secondary shadows, graphic hair highlights",
       "seeds": [
         321
@@ -81,7 +81,7 @@
         "view": "front",
         "pose": "neutral",
         "draft": true,
-        "strength": 0.78
+        "strength": 0.74
       },
       "matte": true,
       "layout": true
