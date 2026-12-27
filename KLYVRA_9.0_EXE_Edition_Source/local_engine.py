@@ -811,7 +811,8 @@ class LocalEngine:
                 diag=self.diagnostics()
             if diag["device"]=="cpu" and not self.config.cpu_fallback:
                 raise RuntimeError(diag["error"] or "CUDA GPU unavailable; CPU fallback disabled")
-            if self._key is not None and self._key[:3]==(mode,False,False) and self._key[4]==self.config:
+            if self._key is not None and self._key[:3]==(mode,False,False) and self._key[4]==self.config and (
+                    (self._key[3]=="cpu")==(diag["device"]=="cpu")):
                 # A warm same-device pipeline must not be reloaded just
                 # because its own weights now consume the free-memory budget.
                 return self.pipe

@@ -80,5 +80,9 @@ class RegionTrialTest(unittest.TestCase):
         self.assertIs(a,e.get_pipeline(lambda s:None))
         self.assertEqual(len(f.builds),1)
         c.gib=0
-        self.assertIsNot(a,e.get_pipeline(lambda s:None))
+        cpu=e.get_pipeline(lambda s:None)
+        self.assertIsNot(a,cpu)
         self.assertEqual(f.builds[-1][-1],"cpu")
+        c.gib=16
+        self.assertIsNot(cpu,e.get_pipeline(lambda s:None))
+        self.assertEqual(f.builds[-1][-1],"cuda")

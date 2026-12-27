@@ -10,16 +10,16 @@ class ForestDetail(unittest.TestCase):
         class Fake:
             def render(self,*args,**opts):
                 self.last_run={"family":"sdxl","mode":"edit","seed":211,"img2img_strength":.64,
-                    "denoising_trace":[{"step":1}]}
+                    "denoising_trace":[{"step":1}],"size":SIZE}
                 self.options=opts
-                return Image.new("RGB",SIZE,(100,120,90))
+                return Image.new("RGB",opts["reference"].size,(100,120,90))
         raw=Image.new("RGB",(512,768),(240,230,210))
         matte=Image.new("RGBA",raw.size)
         from PIL import ImageDraw
         ImageDraw.Draw(matte).rectangle((180,83,330,669),fill=(80,90,70,255))
         with TemporaryDirectory() as tmp:
             fake=Fake();row=refine(fake,raw,matte,tmp)
-            self.assertEqual(fake.options["reference"].size,(288,384))
+            self.assertEqual(fake.options["reference"].size,SIZE)
             self.assertFalse(row["approved_for_training"])
             self.assertFalse(row["independent_source"])
             with Image.open(Path(tmp)/"candidate.png") as im,Image.open(Path(tmp)/"mask.png") as mask:
@@ -35,6 +35,9 @@ class ForestDetail(unittest.TestCase):
             def render(self,*a,**k):return Image.new("RGB",SIZE)
         with TemporaryDirectory() as tmp:
             with self.assertRaises(RuntimeError):refine(Fake(),Image.new("RGB",(512,768)),Image.new("RGBA",(512,768)),tmp)
+            self.assertTrue((Path(tmp)/"detail_raw.png").is_file())
+            self.assertTrue((Path(tmp)/"actual.json").is_file())
+            self.assertFalse((Path(tmp)/"review.json").exists())
     def test_independent_textwide_config(self):
         row=independent_manifest("bfloat16")["cases"][0]
         self.assertEqual(row["seeds"],[431])

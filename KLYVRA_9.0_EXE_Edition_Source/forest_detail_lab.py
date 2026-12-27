@@ -35,15 +35,24 @@ def load_prior(folder):
 def refine(engine, raw, matte, out):
     out=Path(out);out.mkdir(parents=True,exist_ok=True)
     crop=raw.crop(REGION["box"])
-    edit=engine.render(PROMPT,print,reference=crop,size=SIZE,sprite=False,preserve_alpha=False,
+    # LocalEngine's edit API returns the input canvas dimensions after
+    # inference, so supply the intended high-resolution reference explicitly.
+    # The source crop and inference canvas both have exact 3:4 aspect.
+    reference=crop.resize(SIZE,Image.Resampling.LANCZOS)
+    edit=engine.render(PROMPT,print,reference=reference,size=SIZE,sprite=False,preserve_alpha=False,
                        seed=211,strength=.64,steps=34,guidance_scale=6.,negative_detail=NEGATIVE)
     actual=engine.last_run or {}
+    # Preserve diagnostics and the unapproved actual output even if evidence
+    # fails, so a long expensive inference cannot be silently lost.
+    edit.save(out/"detail_raw.png")
+    (out/"actual.json").write_text(json.dumps(actual,indent=2))
     if (actual.get("family")!="sdxl" or actual.get("mode")!="edit" or actual.get("seed")!=211
-        or actual.get("img2img_strength")!=.64 or not actual.get("denoising_trace") or edit.size!=SIZE):
-        raise RuntimeError("No matching SDXL detail evidence")
+        or actual.get("img2img_strength")!=.64 or not actual.get("denoising_trace")
+        or tuple(actual.get("size") or ())!=SIZE or edit.size!=SIZE):
+        raise RuntimeError(f"No matching SDXL detail evidence: returned={edit.size}, actual_size={actual.get('size')}")
     resized=edit.resize(crop.size,Image.Resampling.LANCZOS)
     candidate,mask,metrics=apply_edit(matte,resized,REGION)
-    edit.save(out/"detail_raw.png");candidate.save(out/"candidate.png");mask.save(out/"mask.png")
+    candidate.save(out/"candidate.png");mask.save(out/"mask.png")
     matte.save(out/"before.png")
     row={"source_family":"klyvra_forest_elf_design","parent_raw_sha256":PRIOR_RAW,
          "parent_matte_sha256":PRIOR_MATTE,"crop":list(REGION["box"]),"render_size":list(SIZE),
