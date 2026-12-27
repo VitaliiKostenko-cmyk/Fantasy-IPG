@@ -77,3 +77,47 @@ class CostumeQualityPresetTests(unittest.TestCase):
         command='Згенеруй профіль klyvra_dark_elf ракурс три-чверті поза стоячи режим деталізація'
         self.assertEqual(parse(command),('profile_sprite',('klyvra_dark_elf','threequarter','neutral','detail')))
         with self.assertRaises(ValueError):LocalEngine(EngineConfig()).generate_checked('original character',profile_quality='detail')
+
+    @unittest.skipUnless(shutil.which('node'),'Node required')
+    def test_economy_and_adventure_progression(self):
+        checks=[
+            (SHOP,"let s=initial(); [s]=action(s,'next'); assert.equal(cost(s),6); assert.equal(price(s),9); [s]=action(s,'buy'); assert.equal(s.gold,34); [s]=action(s,'sell'); assert.equal(s.gold,43);"),
+            (ADVENTURE,"let s={...initial(),gold:5,hp:7,wins:1}; [s]=action(s,'buy_potion'); assert.equal(s.gold,1);assert.equal(s.potions,1); [s]=action(s,'explore');assert.equal(s.foe,8); [s]=action(s,'heal');assert.equal(s.hp,12);assert.equal(s.potions,0);[s]=action(s,'buy_potion');assert.equal(s.gold,1);")
+        ]
+        for source, check in checks:
+            proc=subprocess.run(['node','-e',"const assert=require('node:assert/strict');"+source+check],capture_output=True,text=True,timeout=10)
+            self.assertEqual(proc.returncode,0,proc.stderr)
+
+    @unittest.skipUnless(__import__('os').environ.get('KLYVRA_PROJECT_BROWSER')=='1','Requires real Chromium')
+    def test_browser_progression(self):
+        from playwright.sync_api import sync_playwright
+        from game_projects import Projects,verify_game
+        from tempfile import TemporaryDirectory
+        with TemporaryDirectory() as tmp, sync_playwright() as pw:
+            projects=Projects(tmp)
+            from runtime_check import launch_chromium
+            browser=launch_chromium(pw)
+            try:
+                for kind in ("shopkeeper","adventure"):
+                    _,root=projects.create(kind,kind)
+                    page=browser.new_page()
+                    errors=[]
+                    page.on("pageerror",lambda err:errors.append(str(err)))
+                    page.goto((root/"index.html").resolve().as_uri())
+                    verify_game(page,kind)
+                    if kind=="shopkeeper":
+                        page.click("#next")
+                        self.assertIn("6",page.locator("#buy").inner_text())
+                        page.click("#buy")
+                        self.assertIn("Монети: 34",page.locator("#stats").inner_text())
+                    else:
+                        page.click("#explore");page.click("#attack");page.click("#attack")
+                        page.click("#buy_potion");page.click("#explore")
+                        self.assertIn("Вартовий: 8",page.locator("#stats").inner_text())
+                        page.click("#heal")
+                        self.assertIn("Здоров’я: 12/12",page.locator("#stats").inner_text())
+                        self.assertTrue(page.locator("#heal").is_disabled())
+                    self.assertEqual(errors,[])
+                    page.close()
+            finally:
+                browser.close()

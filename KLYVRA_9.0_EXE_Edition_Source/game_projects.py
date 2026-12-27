@@ -24,36 +24,43 @@ button:disabled{opacity:.45;cursor:default}button:focus-visible{outline:3px soli
 
 SHOP = """
 const initial=()=>({gold:40,stock:2,sold:0,day:1});
+const cost=s=>5+(s.day-1)%3;
+const price=s=>cost(s)+3;
 function action(s,a){
-  if(a==='buy'&&s.gold>=5)return [{...s,gold:s.gold-5,stock:s.stock+1},'Придбано зілля за 5 монет.'];
-  if(a==='sell'&&s.stock>0)return [{...s,gold:s.gold+8,stock:s.stock-1,sold:s.sold+1},'Продано зілля за 8 монет.'];
+  if(a==='buy'&&s.gold>=cost(s))return [{...s,gold:s.gold-cost(s),stock:s.stock+1},'Придбано зілля за '+cost(s)+' монет.'];
+  if(a==='sell'&&s.stock>0)return [{...s,gold:s.gold+price(s),stock:s.stock-1,sold:s.sold+1},'Продано зілля за '+price(s)+' монет.'];
   if(a==='next')return [{...s,day:s.day+1},'Новий торговий день.'];
   if(a==='reset')return [initial(),'Новий початок.'];
   return [s,'Недостатньо монет або товару.'];
 }
 function render(s){
   by('stats').textContent='Монети: '+s.gold+' | Зілля: '+s.stock+' | Продано: '+s.sold+' | День: '+s.day;
-  by('buy').disabled=s.gold<5;by('sell').disabled=s.stock===0;
+  by('buy').disabled=s.gold<cost(s);by('sell').disabled=s.stock===0;
+  by('buy').textContent='Купити · '+cost(s);by('sell').textContent='Продати · '+price(s);
 }
 """
 ADVENTURE = """
-const initial=()=>({hp:12,foe:0,gold:0,wins:0,steps:0});
+const initial=()=>({hp:12,foe:0,gold:0,wins:0,steps:0,potions:0});
 function action(s,a){
   if(a==='reset')return [initial(),'Нова подорож.'];
   if(s.hp===0)return [s,'Подорож завершена. Почніть заново.'];
-  if(a==='explore'&&s.foe===0)return [{...s,foe:6,steps:s.steps+1},'На стежці з’явився кам’яний вартовий.'];
+  if(a==='explore'&&s.foe===0)return [{...s,foe:6+Math.min(6,s.wins*2),steps:s.steps+1},'На стежці з’явився кам’яний вартовий.'];
   if(a==='attack'&&s.foe>0){
     const foe=Math.max(0,s.foe-3);
     if(foe===0)return [{...s,foe,gold:s.gold+5,wins:s.wins+1},'Перемога! Здобуто 5 монет.'];
     return [{...s,foe,hp:Math.max(0,s.hp-2)},'Удар: 3. Відповідь вартового: 2.'];
   }
+  if(a==='buy_potion'&&s.foe===0&&s.gold>=4)return [{...s,gold:s.gold-4,potions:s.potions+1},'Придбано лікувальне зілля.'];
+  if(a==='heal'&&s.potions>0&&s.hp<12)return [{...s,hp:Math.min(12,s.hp+5),potions:s.potions-1},'Використано зілля.'];
   if(a==='rest'&&s.foe===0)return [{...s,hp:Math.min(12,s.hp+4)},'Відновлено сили.'];
   return [s,'Ця дія зараз недоступна.'];
 }
 function render(s){
-  by('stats').textContent='Здоров’я: '+s.hp+'/12 | Вартовий: '+s.foe+' | Монети: '+s.gold+' | Перемоги: '+s.wins;
+  by('stats').textContent='Здоров’я: '+s.hp+'/12 | Вартовий: '+s.foe+' | Монети: '+s.gold+' | Перемоги: '+s.wins+' | Зілля: '+s.potions;
   by('explore').disabled=s.foe!==0||s.hp===0;by('attack').disabled=s.foe===0||s.hp===0;
   by('rest').disabled=s.foe!==0||s.hp===0;
+  by('buy_potion').disabled=s.foe!==0||s.hp===0||s.gold<4;
+  by('heal').disabled=s.hp===0||s.hp===12||s.potions===0;
 }
 """
 COMMON = """
@@ -77,7 +84,7 @@ def starter(kind, title):
         script=SHOP
     else:
         desc='Досліджуйте стежку, перемагайте кам’яних вартових і відновлюйте здоров’я.'
-        buttons=[('explore','Дослідити'),('attack','Атакувати'),('rest','Відпочити')]
+        buttons=[('explore','Дослідити'),('attack','Атакувати'),('rest','Відпочити'),('buy_potion','Купити зілля · 4'),('heal','Випити зілля')]
         script=ADVENTURE
     controls=''.join(f'<button id="{key}" data-action="{key}">{label}</button>' for key,label in buttons+[('reset','Почати заново')])
     return f'<!doctype html><html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{name}</title><style>{CSS}</style></head><body><header><h1>{name}</h1><p>{desc}</p></header><main><p id="stats" aria-live="polite"></p>{controls}<p id="log" aria-live="polite">Готово до початку.</p></main><footer>Локальний ігровий прототип KLYVRA</footer><script>{script}{COMMON}</script></body></html>'

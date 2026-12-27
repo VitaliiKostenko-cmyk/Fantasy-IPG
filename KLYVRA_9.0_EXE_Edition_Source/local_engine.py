@@ -560,10 +560,10 @@ class LocalEngine:
                 pass
         del pipe
         gc.collect()
-        if not self._cuda_disabled:
+        if not self._cuda_disabled and self._torch is not None:
             try:
-                if self.torch().cuda.is_available():
-                    self.torch().cuda.empty_cache()
+                if self._torch.cuda.is_available():
+                    self._torch.cuda.empty_cache()
             except Exception:
                 pass
 
