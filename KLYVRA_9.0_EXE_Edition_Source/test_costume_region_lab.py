@@ -37,3 +37,34 @@ class RegionTrialTest(unittest.TestCase):
                 self.assertTrue(e.last_run["vram"]["device_lost_released"])
                 self.assertEqual(e.last_run["size"],(64,64))
                 self.assertIsNone(e.last_run["vram"]["after"])
+
+    def test_gpu_switch_clears_old_allocator(self):
+        from local_engine import LocalEngine, EngineConfig
+        from test_graphics_generation import FakeCuda,FakeGenerator,Factory
+        from types import SimpleNamespace
+        from contextlib import contextmanager
+        class MultiCuda(FakeCuda):
+            index=0
+            def __init__(self):
+                super().__init__(16);self.clears=[]
+            def current_device(self):return self.index
+            def get_device_name(self,n):return "fake GPU "+str(n)
+            def empty_cache(self):self.clears.append(self.index)
+            @contextmanager
+            def device(self,index):
+                old=self.index;self.index=index
+                try:yield
+                finally:self.index=old
+        for cap,policy in ((16,"cuda"),(8,"offload")):
+            c=MultiCuda();c.gib=cap;f=Factory()
+            e=LocalEngine(EngineConfig(),SimpleNamespace(cuda=c,Generator=FakeGenerator),f)
+            e.render("original adult fantasy traveler",sprite=False,size=(64,64),steps=2,seed=1)
+            self.assertEqual(f.builds[-1][-1],policy)
+            c.clears.clear();c.index=1
+            e.render("original adult fantasy traveler",sprite=False,size=(64,64),steps=2,seed=1)
+            self.assertEqual(c.index,1)
+            self.assertIn(0,c.clears)
+            self.assertEqual(len(f.builds),2)
+            self.assertTrue(e.last_run["vram"]["device_changed_released"])
+            self.assertEqual(e.last_run["vram"]["device_index"],1)
+            self.assertEqual(e.diagnostics()["name"],"fake GPU 1")

@@ -509,6 +509,7 @@ class LocalEngine:
         self._identity_cache = None
         self._text_cache = None
         self._cuda_disabled = False
+        self._resident_cuda_index = None
         self.vram = 0
         self.lock = RLock()
         self.last_run = None
@@ -524,14 +525,15 @@ class LocalEngine:
 
     def diagnostics(self):
         t = self.torch()
-        result = dict(device="cpu", free_gib=0., total_gib=0., name="CPU", error=None)
+        result = dict(device="cpu", free_gib=0., total_gib=0., name="CPU", error=None, device_index=None)
         if self._cuda_disabled:
             result["error"] = "CUDA disabled after a previous driver error; restart to retry GPU"
             return result
         try:
             if t.cuda.is_available():
+                index=int(t.cuda.current_device()) if hasattr(t.cuda,"current_device") else 0
                 free, total = t.cuda.mem_get_info()
-                result.update(device="cuda", name=t.cuda.get_device_name(0),
+                result.update(device="cuda", device_index=index, name=t.cuda.get_device_name(index),
                               free_gib=free / 2**30, total_gib=total / 2**30)
                 self.vram = result["total_gib"]
         except Exception as exc:
@@ -544,6 +546,8 @@ class LocalEngine:
 
     def _clear(self):
         pipe = self.pipe
+        old_device=self._resident_cuda_index
+        self._resident_cuda_index=None
         self.pipe, self._key = None, None
         self._identity_cache = None
         self._text_cache = None
@@ -563,7 +567,12 @@ class LocalEngine:
         if not self._cuda_disabled and self._torch is not None:
             try:
                 if self._torch.cuda.is_available():
-                    self._torch.cuda.empty_cache()
+                    cuda=self._torch.cuda
+                    if old_device is not None and hasattr(cuda,"device"):
+                        # Trim the allocator on the GPU that owned the pipeline,
+                        # even if the user has selected another GPU since.
+                        with cuda.device(old_device):cuda.empty_cache()
+                    else:cuda.empty_cache()
             except Exception:
                 pass
 
@@ -693,6 +702,9 @@ class LocalEngine:
             status(f"Завантаження {self.config.family.upper()}: {policy}, {mode}")
             self.pipe = self._factory(mode, controlled, ip, policy)
             self._key = key
+            if policy!="cpu":
+                cuda=self.torch().cuda
+                self._resident_cuda_index=int(cuda.current_device()) if hasattr(cuda,"current_device") else 0
         return self.pipe
 
     def reconfigure_scales(self, config):
@@ -856,18 +868,24 @@ class LocalEngine:
             # underestimates the capacity of the next mode/adapter combination.
             mode_key=(mode, guide is not None, ident is not None)
             mode_reused=False
-            if self._key is not None and (self._key[:3]!=mode_key or self._key[4]!=self.config):
-                mode_reused=self._switch_resident_mode(*mode_key,status)
-                if not mode_reused:self._clear()
             diag = self.diagnostics()
             if diag["error"]:
                 status("GPU: " + diag["error"])
-            # A GPU or driver can disappear between requests. Never override a
-            # fresh CPU diagnosis with an old resident CUDA/offloaded policy.
-            device_lost = bool(self._key is not None and self._key[3]!="cpu" and diag["device"]=="cpu")
-            if device_lost:
+            resident_gpu=self._key is not None and self._key[3]!="cpu"
+            device_lost = bool(resident_gpu and diag["device"]=="cpu")
+            device_changed = bool(resident_gpu and diag["device"]=="cuda" and
+                                  self._resident_cuda_index!=diag.get("device_index"))
+            if device_lost or device_changed:
                 self._clear()
-                status("GPU недоступний: звільнено попередній GPU-конвеєр.")
+                status("GPU змінився: звільнено попередній конвеєр." if device_changed else
+                       "GPU недоступний: звільнено попередній GPU-конвеєр.")
+                diag=self.diagnostics()
+            # Do not convert or reuse resident weights from another GPU.
+            if self._key is not None and (self._key[:3]!=mode_key or self._key[4]!=self.config):
+                mode_reused=self._switch_resident_mode(*mode_key,status)
+                if not mode_reused:
+                    self._clear()
+                    diag=self.diagnostics()
             if diag["device"]=="cpu" and not self.config.cpu_fallback:
                 raise RuntimeError(diag["error"] or "CUDA GPU unavailable; CPU fallback disabled")
             cache_trimmed=False
@@ -1016,7 +1034,8 @@ class LocalEngine:
                                      attempts=i+1, mode=mode, recovery=last_error, steps=settings["num_inference_steps"],
                                      vram={"before":memory_before,"after":memory_after,"auto_budget_gib":round(budget,2),
                                            "auto_recovery_level":level,"explicit_size":requested_size is not None,
-                                           "idle_cache_trimmed":cache_trimmed,"conditioning_cache_evicted":conditioning_evicted,"proactive_offload":proactive_offload,"device_lost_released":device_lost},
+                                           "idle_cache_trimmed":cache_trimmed,"conditioning_cache_evicted":conditioning_evicted,"proactive_offload":proactive_offload,"device_lost_released":device_lost,"device_changed_released":device_changed,
+                                           "device_index":diag.get("device_index") if policy!="cpu" else None},
                                      model=self.config.model or MODELS[self.config.family],
                                      style_profile=STYLE_ID if sprite else None,
                                      art_revision=ART_REVISION if single_character and sprite else None,

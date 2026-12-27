@@ -88,6 +88,17 @@ class CostumeQualityPresetTests(unittest.TestCase):
             proc=subprocess.run(['node','-e',"const assert=require('node:assert/strict');"+source+check],capture_output=True,text=True,timeout=10)
             self.assertEqual(proc.returncode,0,proc.stderr)
 
+    @unittest.skipUnless(shutil.which('node'),'Node required')
+    def test_daily_contract_and_focus(self):
+        checks=[
+            (SHOP,"let s=initial();[s]=action(s,'contract');assert.equal(s.gold,60);assert.equal(s.stock,0);assert.equal(s.contracts,1);[s]=action({...s,stock:2},'contract');assert.equal(s.gold,60);[s]=action(s,'next');assert.equal(s.fulfilled,0);[s]=action(s,'contract');assert.equal(s.contracts,2);let rich={...initial(),stock:10};for(let i=0;i<8;i++)[rich]=action(rich,'sell');assert.equal(rich.stock,6);assert.equal(rich.demand,0);assert(validState(rich));"),
+            (ADVENTURE,"let s=initial();[s]=action(s,'explore');[s]=action(s,'power');assert.equal(s.foe,1);assert.equal(s.focus,2);assert.equal(s.hp,10);[s]=action(s,'attack');assert.equal(s.gold,5);[s]=action(s,'explore');[s]=action(s,'retreat');assert.equal(s.foe,0);assert.equal(s.gold,5);assert.equal(s.hp,9);[s]=action(s,'rest');assert.equal(s.focus,3);assert.equal(s.hp,12);assert(validState({...s,steps:2}));")]
+        # exactState is normally declared by the shared page script.
+        helper="function exactState(s,shape){return Object.keys(s).length===Object.keys(shape).length&&Object.keys(shape).every(k=>Number.isSafeInteger(s[k])&&s[k]>=0);}"
+        for code,check in checks:
+            proc=subprocess.run(['node','-e',"const assert=require('node:assert/strict');"+helper+code+check],capture_output=True,text=True,timeout=10)
+            self.assertEqual(proc.returncode,0,proc.stderr)
+
     @unittest.skipUnless(__import__('os').environ.get('KLYVRA_PROJECT_BROWSER')=='1','Requires real Chromium')
     def test_browser_progression(self):
         from playwright.sync_api import sync_playwright
@@ -128,6 +139,27 @@ class CostumeQualityPresetTests(unittest.TestCase):
                     page.click("#load")
                     self.assertEqual(page.locator("#stats").inner_text(),snapshot)
                     self.assertIn("пошкоджене",page.locator("#log").inner_text())
+                    page.click("#reset")
+                    if kind=="shopkeeper":
+                        page.click("#contract")
+                        self.assertIn("Монети: 60 | Зілля: 0",page.locator("#stats").inner_text())
+                        self.assertTrue(page.locator("#contract").is_disabled())
+                        page.click("#next")
+                        page.click("#buy");page.click("#buy")
+                        self.assertFalse(page.locator("#contract").is_disabled())
+                        legacy={"gold":30,"stock":3,"sold":1,"day":2}
+                    else:
+                        page.click("#explore");page.click("#power")
+                        self.assertIn("Вартовий: 1",page.locator("#stats").inner_text())
+                        self.assertIn("Зосередження: 2/3",page.locator("#stats").inner_text())
+                        page.click("#retreat")
+                        self.assertIn("Вартовий: 0",page.locator("#stats").inner_text())
+                        legacy={"hp":7,"foe":0,"gold":5,"wins":1,"steps":1,"potions":1}
+                    page.evaluate("s=>localStorage.setItem(SAVE_KEY,JSON.stringify({version:1,project:PROJECT_ID,state:s}))",legacy)
+                    page.click("#load")
+                    self.assertEqual(page.locator("#log").inner_text(),"Відновлено.")
+                    if kind=="shopkeeper":self.assertIn("Монети: 30 | Зілля: 3",page.locator("#stats").inner_text())
+                    else:self.assertIn("Здоров’я: 7/12",page.locator("#stats").inner_text())
                     self.assertEqual(errors,[])
                     page.close()
             finally:

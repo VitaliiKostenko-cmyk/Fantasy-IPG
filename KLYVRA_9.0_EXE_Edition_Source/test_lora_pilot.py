@@ -33,11 +33,19 @@ class PilotTests(unittest.TestCase):
             h=lambda p:hashlib.sha256(p.read_bytes()).hexdigest()
             row={"case":"human_cartographer","seed":137,"prompt":"test","asset_sha256":{},
                  "requested_options":{},"image":raw.name,"image_sha256":h(raw),
+                 "actual":{"family":"sdxl","mode":"text","composition_draft":False,
+                           "denoising_trace":[{"step":1}],"adapter_scales":{"control":None,"identity":None,"lora":None}},
                  "matte":{"image":matte.name,"source_sha256":h(raw),"candidate_sha256":h(matte)}}
             r=review(root,[row])
             self.assertEqual(r["records"][0]["status"],"needs_review")
             self.assertFalse(r["records"][0]["approved_for_training"])
             self.assertEqual(r["eligible_training_count"],0)
+            row["quality_gate"]={"status":"rejected","reasons":["raw_frame_contact"]}
+            self.assertEqual(review(root,[row])["records"][0]["status"],"rejected")
+            row.pop("quality_gate")
+            row["actual"]["composition_draft"]=True
+            self.assertEqual(review(root,[row])["records"][0]["status"],"rejected")
+            row["actual"]["composition_draft"]=False
             row["asset_sha256"]={"identity":"bad"}
             self.assertEqual(review(root,[row])["records"][0]["status"],"rejected")
             row["asset_sha256"]={}

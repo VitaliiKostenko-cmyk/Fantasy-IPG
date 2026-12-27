@@ -10,6 +10,7 @@ from pathlib import Path
 from PIL import Image
 from cpu_preflight import probe
 from graphics_benchmark import run_manifest,candidate_gate
+from lora_review import training_candidate
 
 ROOT=Path(__file__).resolve().parent
 
@@ -48,6 +49,19 @@ def review(folder,rows):
                 raise ValueError("Original pilot must have no image conditioning")
             if row.get("error") or not row.get("matte"):
                 raise ValueError("Generation or matting incomplete")
+            actual=row.get("actual") or {}
+            scales=actual.get("adapter_scales") or {}
+            if (actual.get("family")!="sdxl" or actual.get("mode")!="text" or
+                not actual.get("denoising_trace") or actual.get("composition_draft") or
+                not all(k in scales for k in ("control","identity","lora")) or
+                any(scales[k] is not None for k in ("control","identity","lora"))):
+                raise ValueError("Missing independent text-only SDXL evidence")
+            if row.get("quality_gate") and row["quality_gate"].get("status")!="needs_review":
+                raise ValueError("Recorded quality gate rejected candidate")
+            if row.get("requested_options",{}).get("single_character"):
+                # Honor the full recorded QC and derivation chain, not merely
+                # the alpha silhouette recheck below.
+                training_candidate(folder,row)
             raw=(folder/row["image"]).resolve()
             matte=(folder/row["matte"]["image"]).resolve()
             if not raw.is_relative_to(folder) or not matte.is_relative_to(folder):
