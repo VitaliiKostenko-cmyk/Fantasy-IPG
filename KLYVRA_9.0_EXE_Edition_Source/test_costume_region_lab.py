@@ -68,3 +68,17 @@ class RegionTrialTest(unittest.TestCase):
             self.assertTrue(e.last_run["vram"]["device_changed_released"])
             self.assertEqual(e.last_run["vram"]["device_index"],1)
             self.assertEqual(e.diagnostics()["name"],"fake GPU 1")
+
+    def test_legacy_get_pipeline_releases_stale_device(self):
+        from local_engine import LocalEngine,EngineConfig
+        from test_graphics_generation import FakeCuda,FakeGenerator,Factory
+        from types import SimpleNamespace
+        c=FakeCuda(16);f=Factory()
+        e=LocalEngine(EngineConfig(),SimpleNamespace(cuda=c,Generator=FakeGenerator),f)
+        a=e.get_pipeline(lambda s:None)
+        c.gib=10
+        self.assertIs(a,e.get_pipeline(lambda s:None))
+        self.assertEqual(len(f.builds),1)
+        c.gib=0
+        self.assertIsNot(a,e.get_pipeline(lambda s:None))
+        self.assertEqual(f.builds[-1][-1],"cpu")

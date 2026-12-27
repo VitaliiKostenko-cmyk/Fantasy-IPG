@@ -99,6 +99,15 @@ class CostumeQualityPresetTests(unittest.TestCase):
             proc=subprocess.run(['node','-e',"const assert=require('node:assert/strict');"+helper+code+check],capture_output=True,text=True,timeout=10)
             self.assertEqual(proc.returncode,0,proc.stderr)
 
+    @unittest.skipUnless(shutil.which('node'),'Node required')
+    def test_wholesale_capacity_and_guard(self):
+        cases=[
+            (SHOP,"let s=initial();[s]=action(s,'wholesale');assert.equal(s.gold,27);assert.equal(s.stock,5);let full={...s,stock:11};[full]=action(full,'wholesale');assert.equal(full.stock,11);[full]=action(full,'buy');assert.equal(full.stock,12);[full]=action(full,'buy');assert.equal(full.stock,12);"),
+            (ADVENTURE,"let s=initial();[s]=action(s,'explore');[s]=action(s,'guard');assert.equal(s.hp,12);[s]=action(s,'power');[s]=action(s,'guard');assert.equal(s.hp,9);assert.equal(s.focus,3);assert.equal(s.foe,1);[s]=action(s,'guard');assert.equal(s.hp,9);")]
+        for code,check in cases:
+            p=subprocess.run(['node','-e',"const assert=require('node:assert/strict');"+code+check],capture_output=True,text=True,timeout=10)
+            self.assertEqual(p.returncode,0,p.stderr)
+
     @unittest.skipUnless(__import__('os').environ.get('KLYVRA_PROJECT_BROWSER')=='1','Requires real Chromium')
     def test_browser_progression(self):
         from playwright.sync_api import sync_playwright
@@ -147,6 +156,9 @@ class CostumeQualityPresetTests(unittest.TestCase):
                         page.click("#next")
                         page.click("#buy");page.click("#buy")
                         self.assertFalse(page.locator("#contract").is_disabled())
+                        page.click("#reset")
+                        page.click("#wholesale")
+                        self.assertIn("Монети: 27 | Зілля: 5",page.locator("#stats").inner_text())
                         legacy={"gold":30,"stock":3,"sold":1,"day":2}
                     else:
                         page.click("#explore");page.click("#power")
@@ -154,6 +166,13 @@ class CostumeQualityPresetTests(unittest.TestCase):
                         self.assertIn("Зосередження: 2/3",page.locator("#stats").inner_text())
                         page.click("#retreat")
                         self.assertIn("Вартовий: 0",page.locator("#stats").inner_text())
+                        page.click("#reset")
+                        page.click("#explore")
+                        self.assertTrue(page.locator("#guard").is_disabled())
+                        page.click("#power")
+                        page.click("#guard")
+                        self.assertIn("Зосередження: 3/3",page.locator("#stats").inner_text())
+                        self.assertIn("Здоров’я: 9/12",page.locator("#stats").inner_text())
                         legacy={"hp":7,"foe":0,"gold":5,"wins":1,"steps":1,"potions":1}
                     page.evaluate("s=>localStorage.setItem(SAVE_KEY,JSON.stringify({version:1,project:PROJECT_ID,state:s}))",legacy)
                     page.click("#load")

@@ -666,12 +666,15 @@ class LocalEngine:
         pipe.enable_vae_slicing()
         pipe.enable_vae_tiling()
         # PyTorch 2.x SDPA: do not stack attention slicing on top of it.
+        # Diffusers offload defaults to cuda:0 if gpu_id is omitted. Bind
+        # hooks to the selected device, not just the allocator telemetry.
+        cuda_index=int(t.cuda.current_device()) if policy!="cpu" else None
         if policy == "offload":
-            pipe.enable_model_cpu_offload()
+            pipe.enable_model_cpu_offload(gpu_id=cuda_index)
         elif policy == "sequential":
-            pipe.enable_sequential_cpu_offload()
+            pipe.enable_sequential_cpu_offload(gpu_id=cuda_index)
         else:
-            pipe.to(device=policy, dtype=dtype)
+            pipe.to(device=f"cuda:{cuda_index}" if policy=="cuda" else policy, dtype=dtype)
         return pipe
 
     def _switch_resident_mode(self, mode, controlled, ip, status):
@@ -801,8 +804,21 @@ class LocalEngine:
         """Compatibility for earlier callers; render() provides recovery."""
         with self.lock:
             diag = self.diagnostics()
-            return self._pipeline("edit" if edit else "text", False, False,
-                                  self._initial_policy(diag), status)
+            mode="edit" if edit else "text"
+            if self._key is not None and self._key[3]!="cpu" and (
+                    diag["device"]!="cuda" or self._resident_cuda_index!=diag.get("device_index")):
+                self._clear()
+                diag=self.diagnostics()
+            if diag["device"]=="cpu" and not self.config.cpu_fallback:
+                raise RuntimeError(diag["error"] or "CUDA GPU unavailable; CPU fallback disabled")
+            if self._key is not None and self._key[:3]==(mode,False,False) and self._key[4]==self.config:
+                # A warm same-device pipeline must not be reloaded just
+                # because its own weights now consume the free-memory budget.
+                return self.pipe
+            if self._key is not None:
+                self._clear()
+                diag=self.diagnostics()
+            return self._pipeline(mode,False,False,self._initial_policy(diag),status)
 
     def render(self, prompt, status=lambda s: None, *, reference=None, mask=None,
                control=None, identity=None, strength=.35, seed=None, sprite=True,
