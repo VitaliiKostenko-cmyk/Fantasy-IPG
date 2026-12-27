@@ -34,6 +34,8 @@ def plan_dataset(manifest, root, validation_fraction=.2, seed=42):
     for entry in manifest:
         if "approved_for_training" in entry and entry["approved_for_training"] is not True:
             raise ValueError("Pending or rejected candidate is not authorized for training")
+        if entry.get("independent_source") is False or entry.get("source_family_inherited") is True:
+            raise ValueError("Derivative is not an independent approved training source")
         if entry.get("style_review_status") not in (None,"approved"):
             raise ValueError("Style revision is still pending review")
         if entry.get("rights") not in RIGHTS or not str(entry.get("permission_note", "")).strip():

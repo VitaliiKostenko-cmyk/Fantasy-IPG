@@ -510,6 +510,7 @@ class LocalEngine:
         self._text_cache = None
         self._cuda_disabled = False
         self._resident_cuda_index = None
+        self._cpu_fallback_failed_gpu = False
         self.vram = 0
         self.lock = RLock()
         self.last_run = None
@@ -548,6 +549,7 @@ class LocalEngine:
         pipe = self.pipe
         old_device=self._resident_cuda_index
         self._resident_cuda_index=None
+        self._cpu_fallback_failed_gpu=False
         self.pipe, self._key = None, None
         self._identity_cache = None
         self._text_cache = None
@@ -897,6 +899,16 @@ class LocalEngine:
                 status("GPU змінився: звільнено попередній конвеєр." if device_changed else
                        "GPU недоступний: звільнено попередній GPU-конвеєр.")
                 diag=self.diagnostics()
+            # A CPU pipeline loaded while CUDA was absent must not pin later
+            # renders to CPU after sufficient CUDA capacity becomes available.
+            # Keep a warm CPU fallback under low free VRAM to avoid thrashing.
+            cpu_promoted = bool(self._key is not None and self._key[3]=="cpu" and
+                                diag["device"]=="cuda" and not self._cpu_fallback_failed_gpu and
+                                self._initial_policy(diag,guide is not None or ident is not None)=="cuda")
+            if cpu_promoted:
+                self._clear()
+                diag=self.diagnostics()
+                status("GPU: відновлено достатню VRAM; перехід із CPU на CUDA.")
             # Do not convert or reuse resident weights from another GPU.
             if self._key is not None and (self._key[:3]!=mode_key or self._key[4]!=self.config):
                 mode_reused=self._switch_resident_mode(*mode_key,status)
@@ -1046,13 +1058,14 @@ class LocalEngine:
                 if stop():
                     self._clear()
                     raise GenerationCancelled("Генерацію зупинено.")
+                if policy=="cpu" and last_error:self._cpu_fallback_failed_gpu=True
                 if requested_size is None:self._auto_profile=(budget,level)
                 self.last_run = dict(seed=seed, family=self.config.family, device=policy, size=size,
                                      attempts=i+1, mode=mode, recovery=last_error, steps=settings["num_inference_steps"],
                                      vram={"before":memory_before,"after":memory_after,"auto_budget_gib":round(budget,2),
                                            "auto_recovery_level":level,"explicit_size":requested_size is not None,
                                            "idle_cache_trimmed":cache_trimmed,"conditioning_cache_evicted":conditioning_evicted,"proactive_offload":proactive_offload,"device_lost_released":device_lost,"device_changed_released":device_changed,
-                                           "device_index":diag.get("device_index") if policy!="cpu" else None},
+                                           "device_index":diag.get("device_index") if policy!="cpu" else None,"cpu_promoted":cpu_promoted},
                                      model=self.config.model or MODELS[self.config.family],
                                      style_profile=STYLE_ID if sprite else None,
                                      art_revision=ART_REVISION if single_character and sprite else None,

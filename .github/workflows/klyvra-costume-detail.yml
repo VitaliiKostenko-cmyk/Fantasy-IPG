@@ -8,7 +8,7 @@ on:
         type: choice
         description: Select original-art trial
         default: all
-        options: [all, face, costume, forest, tailor, portrait, forest-guide, forest-retouch, forest-textwide]
+        options: [all, face, costume, forest, tailor, portrait, forest-guide, forest-retouch, forest-textwide, forest-anatomy, forest-limbs]
 permissions:
   contents: read
   actions: read
@@ -19,7 +19,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        trial: ${{ fromJSON((github.event_name == 'workflow_dispatch' && inputs.trial != 'all' && format('["{0}"]', inputs.trial)) || (contains(github.event.head_commit.message, '[forest-retouch-retry]') && '["forest-retouch"]') || (contains(github.event.head_commit.message, '[forest-detail]') && '["forest-retouch","forest-textwide"]') || (contains(github.event.head_commit.message, '[forest-guide]') && '["forest-guide","tailor"]') || (contains(github.event.head_commit.message, '[ab-detail]') && '["tailor","portrait"]') || (contains(github.event.head_commit.message, '[retry-costume]') && '["costume"]') || (contains(github.event.head_commit.message, '[retry-regions]') && '["costume","forest"]') || '["face","costume","forest"]') }}
+        trial: ${{ fromJSON((github.event_name == 'workflow_dispatch' && inputs.trial != 'all' && format('["{0}"]', inputs.trial)) || (contains(github.event.head_commit.message, '[forest-anatomy]') && '["forest-anatomy","forest-limbs"]') || (contains(github.event.head_commit.message, '[forest-retouch-retry]') && '["forest-retouch"]') || (contains(github.event.head_commit.message, '[forest-detail]') && '["forest-retouch","forest-textwide"]') || (contains(github.event.head_commit.message, '[forest-guide]') && '["forest-guide","tailor"]') || (contains(github.event.head_commit.message, '[ab-detail]') && '["tailor","portrait"]') || (contains(github.event.head_commit.message, '[retry-costume]') && '["costume"]') || (contains(github.event.head_commit.message, '[retry-regions]') && '["costume","forest"]') || '["face","costume","forest"]') }}
     defaults:
       run:
         working-directory: KLYVRA_9.0_EXE_Edition_Source
@@ -30,7 +30,7 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install --no-cache-dir torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
       - run: python -m pip install --no-cache-dir diffusers==0.32.2 transformers==4.49.0 accelerate==1.4.0 peft==0.14.0 "Pillow>=10,<13" "safetensors>=0.4" psutil numpy opencv-python-headless
-      - run: python -m unittest -v test_costume_detail_lab test_costume_region_lab test_costume_ab_lab test_forest_guide_lab test_forest_detail_lab
+      - run: python -m unittest -v test_costume_detail_lab test_costume_region_lab test_costume_ab_lab test_forest_guide_lab test_forest_detail_lab test_forest_anatomy_lab
       - name: Fetch exact previous guided candidate
         if: ${{ matrix.trial == 'forest-retouch' }}
         uses: actions/download-artifact@v4
@@ -39,6 +39,14 @@ jobs:
           run-id: 52111071843
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: KLYVRA_9.0_EXE_Edition_Source/prior-guide
+      - name: Fetch exact previous retouch candidate
+        if: ${{ matrix.trial == 'forest-anatomy' || matrix.trial == 'forest-limbs' }}
+        uses: actions/download-artifact@v4
+        with:
+          name: klyvra-1026-regional-forest-retouch-attempt-1
+          run-id: 52113731860
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: KLYVRA_9.0_EXE_Edition_Source/prior-retouch
       - name: Actual pretrained SDXL original-art trial
         env:
           OMP_NUM_THREADS: '4'
@@ -48,6 +56,7 @@ jobs:
           case "${{ matrix.trial }}" in
             tailor|portrait) python costume_ab_lab.py "${{ matrix.trial }}" ci-detail ;;
             forest-guide) python forest_guide_lab.py ci-detail ;;
+            forest-anatomy|forest-limbs) python forest_anatomy_lab.py "${{ matrix.trial }}" ci-detail --prior prior-retouch ;;
             forest-retouch|forest-textwide) python forest_detail_lab.py "${{ matrix.trial }}" ci-detail --prior prior-guide/result ;;
             *) python costume_region_lab.py "${{ matrix.trial }}" ci-detail ;;
           esac
@@ -74,7 +83,7 @@ jobs:
       - name: Model contracts, tiny real SDXL and LoRA, dataset and VRAM regression
         env:
           KLYVRA_REQUIRE_DIFFUSERS: '1'
-        run: python -m unittest -v test_diffusers_contract test_real_diffusion test_lora_readiness test_lora_pilot test_studio_1025 test_game_projects test_costume_detail_lab test_costume_region_lab test_costume_ab_lab test_forest_guide_lab test_forest_detail_lab
+        run: python -m unittest -v test_diffusers_contract test_real_diffusion test_lora_readiness test_lora_pilot test_studio_1025 test_game_projects test_costume_detail_lab test_costume_region_lab test_costume_ab_lab test_forest_guide_lab test_forest_detail_lab test_forest_anatomy_lab
       - name: Install Chromium
         run: python -m playwright install --with-deps chromium
       - name: Actual game browser interaction

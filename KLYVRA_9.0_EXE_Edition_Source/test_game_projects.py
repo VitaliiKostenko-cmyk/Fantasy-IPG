@@ -108,6 +108,15 @@ class CostumeQualityPresetTests(unittest.TestCase):
             p=subprocess.run(['node','-e',"const assert=require('node:assert/strict');"+code+check],capture_output=True,text=True,timeout=10)
             self.assertEqual(p.returncode,0,p.stderr)
 
+    @unittest.skipUnless(shutil.which('node'),'Node required')
+    def test_progress_upgrade_bounds(self):
+        checks=[
+          (SHOP,"let s=initial();[s]=action(s,'expand');assert.equal(s.warehouse,1);assert.equal(s.gold,25);[s]=action(s,'expand');assert.equal(s.warehouse,2);assert.equal(s.gold,0);[s]=action(s,'expand');assert.equal(s.warehouse,2);assert.equal(capacity(s),24);let x={...s,stock:23,gold:100};[x]=action(x,'wholesale');assert.equal(x.stock,23);[x]=action(x,'buy');assert.equal(x.stock,24);"),
+          (ADVENTURE,"let s={...initial(),gold:20};[s]=action(s,'smith');assert.equal(s.rank,1);assert.equal(s.gold,12);[s]=action(s,'explore');let r=s;[s]=action(s,'smith');assert.deepEqual(s,r);[s]=action(s,'attack');assert.equal(s.foe,2);[s]=action(s,'attack');[s]=action(s,'smith');assert.equal(s.rank,2);assert.equal(s.gold,5);")]
+        for code,check in checks:
+            p=subprocess.run(['node','-e',"const assert=require('node:assert/strict');"+code+check],capture_output=True,text=True,timeout=10)
+            self.assertEqual(p.returncode,0,p.stderr)
+
     @unittest.skipUnless(__import__('os').environ.get('KLYVRA_PROJECT_BROWSER')=='1','Requires real Chromium')
     def test_browser_progression(self):
         from playwright.sync_api import sync_playwright
@@ -179,6 +188,26 @@ class CostumeQualityPresetTests(unittest.TestCase):
                     self.assertEqual(page.locator("#log").inner_text(),"Відновлено.")
                     if kind=="shopkeeper":self.assertIn("Монети: 30 | Зілля: 3",page.locator("#stats").inner_text())
                     else:self.assertIn("Здоров’я: 7/12",page.locator("#stats").inner_text())
+                    # v2 save migration preserves old progress while new upgrade
+                    # defaults remain zero; the actual browser exercises both upgrades.
+                    page.evaluate("()=>localStorage.setItem(SAVE_KEY,JSON.stringify({version:2,project:PROJECT_ID,state:v2Initial()}))")
+                    page.click("#load")
+                    if kind=="shopkeeper":
+                        page.click("#expand")
+                        self.assertIn("Монети: 25",page.locator("#stats").inner_text())
+                        self.assertIn("Склад: 2/18",page.locator("#stats").inner_text())
+                        page.click("#expand")
+                        self.assertIn("Склад: 2/24",page.locator("#stats").inner_text())
+                        self.assertTrue(page.locator("#expand").is_disabled())
+                    else:
+                        page.evaluate("()=>localStorage.setItem(SAVE_KEY,JSON.stringify({version:2,project:PROJECT_ID,state:{...v2Initial(),gold:12}}))")
+                        page.click("#load");page.click("#smith")
+                        self.assertIn("Спорядження: 1/2",page.locator("#stats").inner_text())
+                        page.click("#explore");page.click("#attack")
+                        self.assertIn("Вартовий: 2",page.locator("#stats").inner_text())
+                    snapshot=page.locator("#stats").inner_text()
+                    page.click("#save");page.reload();page.click("#load")
+                    self.assertEqual(snapshot,page.locator("#stats").inner_text())
                     self.assertEqual(errors,[])
                     page.close()
             finally:

@@ -50,6 +50,10 @@ def readiness(records, root):
             reasons.append("training_rights_not_confirmed")
         if record.get("approved_for_training") is not True or not str(record.get("reviewer") or "").strip():
             reasons.append("art_training_review_pending")
+        # A geometric variant / conditioned derivative must not be promoted
+        # into an independent style source by merely copying approval fields.
+        if record.get("independent_source") is False or record.get("source_family_inherited") is True:
+            reasons.append("derivative_not_independent")
         if record.get("style_review_status") not in (None,"approved"):
             reasons.append("style_revision_review_pending")
         family=record.get("source_family")
