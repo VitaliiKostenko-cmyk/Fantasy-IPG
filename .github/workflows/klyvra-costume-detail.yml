@@ -1,4 +1,4 @@
-name: KLYVRA RC original costume detail
+name: KLYVRA RC regional detail and original sprite
 on:
   push:
     branches: [klyvra-10.26-art-rc]
@@ -9,6 +9,10 @@ jobs:
   costume-detail:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        trial: [face, costume, forest]
     defaults:
       run:
         working-directory: KLYVRA_9.0_EXE_Edition_Source
@@ -19,17 +23,17 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install --no-cache-dir torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
       - run: python -m pip install --no-cache-dir diffusers==0.32.2 transformers==4.49.0 accelerate==1.4.0 peft==0.14.0 "Pillow>=10,<13" "safetensors>=0.4" psutil numpy opencv-python-headless
-      - run: python -m unittest -v test_costume_detail_lab
-      - name: Actual pretrained SDXL cropped edit
+      - run: python -m unittest -v test_costume_detail_lab test_costume_region_lab
+      - name: Actual pretrained SDXL original-art trial
         env:
           OMP_NUM_THREADS: '4'
           MKL_NUM_THREADS: '4'
           PYTHONUNBUFFERED: '1'
-        run: python costume_detail_lab.py ci-detail
+        run: python costume_region_lab.py ${{ matrix.trial }} ci-detail
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: klyvra-1026-costume-detail
+          name: klyvra-1026-regional-${{ matrix.trial }}
           path: KLYVRA_9.0_EXE_Edition_Source/ci-detail/
           if-no-files-found: warn
   compatibility:
@@ -48,7 +52,7 @@ jobs:
       - name: Model contracts, tiny real SDXL and LoRA, dataset and VRAM regression
         env:
           KLYVRA_REQUIRE_DIFFUSERS: '1'
-        run: python -m unittest -v test_diffusers_contract test_real_diffusion test_lora_readiness test_lora_pilot test_studio_1025 test_game_projects test_costume_detail_lab
+        run: python -m unittest -v test_diffusers_contract test_real_diffusion test_lora_readiness test_lora_pilot test_studio_1025 test_game_projects test_costume_detail_lab test_costume_region_lab
       - name: Install Chromium
         run: python -m playwright install --with-deps chromium
       - name: Actual game browser interaction

@@ -117,6 +117,17 @@ class CostumeQualityPresetTests(unittest.TestCase):
                         page.click("#heal")
                         self.assertIn("Здоров’я: 12/12",page.locator("#stats").inner_text())
                         self.assertTrue(page.locator("#heal").is_disabled())
+                    # Actual storage and reload; restore the exact play state.
+                    snapshot=page.locator("#stats").inner_text()
+                    page.click("#save")
+                    self.assertEqual(page.locator("#log").inner_text(),"Збережено.")
+                    page.reload()
+                    page.click("#load")
+                    self.assertEqual(page.locator("#stats").inner_text(),snapshot)
+                    page.evaluate("()=>localStorage.setItem(SAVE_KEY, JSON.stringify({version:1,project:PROJECT_ID,state:{gold:-99}}))")
+                    page.click("#load")
+                    self.assertEqual(page.locator("#stats").inner_text(),snapshot)
+                    self.assertIn("пошкоджене",page.locator("#log").inner_text())
                     self.assertEqual(errors,[])
                     page.close()
             finally:

@@ -26,6 +26,9 @@ SHOP = """
 const initial=()=>({gold:40,stock:2,sold:0,day:1});
 const cost=s=>5+(s.day-1)%3;
 const price=s=>cost(s)+3;
+function validState(s){
+  return exactState(s,initial())&&s.day>=1;
+}
 function action(s,a){
   if(a==='buy'&&s.gold>=cost(s))return [{...s,gold:s.gold-cost(s),stock:s.stock+1},'Придбано зілля за '+cost(s)+' монет.'];
   if(a==='sell'&&s.stock>0)return [{...s,gold:s.gold+price(s),stock:s.stock-1,sold:s.sold+1},'Продано зілля за '+price(s)+' монет.'];
@@ -41,6 +44,9 @@ function render(s){
 """
 ADVENTURE = """
 const initial=()=>({hp:12,foe:0,gold:0,wins:0,steps:0,potions:0});
+function validState(s){
+  return exactState(s,initial())&&s.hp<=12&&s.foe<=12&&s.wins<=s.steps;
+}
 function action(s,a){
   if(a==='reset')return [initial(),'Нова подорож.'];
   if(s.hp===0)return [s,'Подорож завершена. Почніть заново.'];
@@ -65,18 +71,44 @@ function render(s){
 """
 COMMON = """
 const by=id=>document.getElementById(id);
+function exactState(s,shape){
+  if(!s||typeof s!=='object'||Array.isArray(s))return false;
+  const keys=Object.keys(shape);
+  return Object.keys(s).length===keys.length&&keys.every(k=>Object.hasOwn(s,k)&&Number.isSafeInteger(s[k])&&s[k]>=0&&s[k]<=1000000000);
+}
+function encodeSave(s){if(!validState(s))throw Error('Invalid state');return JSON.stringify({version:1,project:PROJECT_ID,state:s});}
+function decodeSave(raw){
+  const data=JSON.parse(raw);
+  if(!data||data.version!==1||data.project!==PROJECT_ID||!validState(data.state))throw Error('Invalid save');
+  return data.state;
+}
+const SAVE_KEY='klyvra:save:v1:'+PROJECT_ID;
 let state=initial();
 render(state);
 for(const button of document.querySelectorAll('button[data-action]')){
   button.addEventListener('click',()=>{
-    const [next,msg]=action(state,button.dataset.action);
+    const command=button.dataset.action;
+    if(command==='save'||command==='load'){
+      try{
+        if(command==='save'){localStorage.setItem(SAVE_KEY,encodeSave(state));by('log').textContent='Збережено.';}
+        else{
+          const raw=localStorage.getItem(SAVE_KEY);
+          if(raw===null){by('log').textContent='Збереження ще немає.';return;}
+          const loaded=decodeSave(raw);state=loaded;render(state);by('log').textContent='Відновлено.';
+        }
+      }catch(err){by('log').textContent='Збереження недоступне або пошкоджене. Поточний прогрес не змінено.';}
+      return;
+    }
+    const [next,msg]=action(state,command);
     state=next;render(state);by('log').textContent=msg;
   });
 }
 """
-def starter(kind, title):
+def starter(kind, title, project_id=None):
     if kind not in KINDS:
         raise ValueError('Невідомий жанр')
+    project_id=project_id or uuid4().hex[:12]
+    if not re.fullmatch(r'[a-f0-9]{12}',project_id):raise ValueError('Невалідний ID проєкту')
     name=html.escape(title)
     if kind=='shopkeeper':
         desc='Закуповуйте зілля, продавайте його дорожче й ведіть власну крамницю.'
@@ -86,8 +118,8 @@ def starter(kind, title):
         desc='Досліджуйте стежку, перемагайте кам’яних вартових і відновлюйте здоров’я.'
         buttons=[('explore','Дослідити'),('attack','Атакувати'),('rest','Відпочити'),('buy_potion','Купити зілля · 4'),('heal','Випити зілля')]
         script=ADVENTURE
-    controls=''.join(f'<button id="{key}" data-action="{key}">{label}</button>' for key,label in buttons+[('reset','Почати заново')])
-    return f'<!doctype html><html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{name}</title><style>{CSS}</style></head><body><header><h1>{name}</h1><p>{desc}</p></header><main><p id="stats" aria-live="polite"></p>{controls}<p id="log" aria-live="polite">Готово до початку.</p></main><footer>Локальний ігровий прототип KLYVRA</footer><script>{script}{COMMON}</script></body></html>'
+    controls=''.join(f'<button id="{key}" data-action="{key}">{label}</button>' for key,label in buttons+[('save','Зберегти'),('load','Завантажити'),('reset','Почати заново')])
+    return f'<!doctype html><html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{name}</title><style>{CSS}</style></head><body><header><h1>{name}</h1><p>{desc}</p></header><main><p id="stats" aria-live="polite"></p>{controls}<p id="log" aria-live="polite">Готово до початку.</p></main><footer>Локальний ігровий прототип KLYVRA</footer><script>const PROJECT_ID={json.dumps(project_id)};{script}{COMMON}</script></body></html>'
 
 class Projects:
     def __init__(self, root):
@@ -124,7 +156,7 @@ class Projects:
             game.mkdir()
             row={'id':ident,'kind':kind,'title':title}
             (folder/'project.json').write_text(json.dumps(row,ensure_ascii=False),encoding='utf-8')
-            (game/'index.html').write_text(starter(kind,title),encoding='utf-8')
+            (game/'index.html').write_text(starter(kind,title,ident),encoding='utf-8')
         except Exception:
             shutil.rmtree(folder)
             raise

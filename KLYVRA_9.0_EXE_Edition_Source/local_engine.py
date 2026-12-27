@@ -862,6 +862,12 @@ class LocalEngine:
             diag = self.diagnostics()
             if diag["error"]:
                 status("GPU: " + diag["error"])
+            # A GPU or driver can disappear between requests. Never override a
+            # fresh CPU diagnosis with an old resident CUDA/offloaded policy.
+            device_lost = bool(self._key is not None and self._key[3]!="cpu" and diag["device"]=="cpu")
+            if device_lost:
+                self._clear()
+                status("GPU недоступний: звільнено попередній GPU-конвеєр.")
             if diag["device"]=="cpu" and not self.config.cpu_fallback:
                 raise RuntimeError(diag["error"] or "CUDA GPU unavailable; CPU fallback disabled")
             cache_trimmed=False
@@ -1010,7 +1016,7 @@ class LocalEngine:
                                      attempts=i+1, mode=mode, recovery=last_error, steps=settings["num_inference_steps"],
                                      vram={"before":memory_before,"after":memory_after,"auto_budget_gib":round(budget,2),
                                            "auto_recovery_level":level,"explicit_size":requested_size is not None,
-                                           "idle_cache_trimmed":cache_trimmed,"conditioning_cache_evicted":conditioning_evicted,"proactive_offload":proactive_offload},
+                                           "idle_cache_trimmed":cache_trimmed,"conditioning_cache_evicted":conditioning_evicted,"proactive_offload":proactive_offload,"device_lost_released":device_lost},
                                      model=self.config.model or MODELS[self.config.family],
                                      style_profile=STYLE_ID if sprite else None,
                                      art_revision=ART_REVISION if single_character and sprite else None,
