@@ -3,6 +3,12 @@ on:
   push:
     branches: [klyvra-10.26-art-rc]
   workflow_dispatch:
+    inputs:
+      trial:
+        type: choice
+        description: Select original-art trial
+        default: all
+        options: [all, face, costume, forest]
 permissions:
   contents: read
 jobs:
@@ -12,7 +18,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        trial: [face, costume, forest]
+        trial: ${{ fromJSON((github.event_name == 'workflow_dispatch' && inputs.trial != 'all' && format('["{0}"]', inputs.trial)) || (contains(github.event.head_commit.message, '[retry-regions]') && '["costume","forest"]') || '["face","costume","forest"]') }}
     defaults:
       run:
         working-directory: KLYVRA_9.0_EXE_Edition_Source
@@ -33,10 +39,11 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: klyvra-1026-regional-${{ matrix.trial }}
+          name: klyvra-1026-regional-${{ matrix.trial }}-attempt-${{ github.run_attempt }}
           path: KLYVRA_9.0_EXE_Edition_Source/ci-detail/
           if-no-files-found: warn
   compatibility:
+    if: ${{ !contains(github.event.head_commit.message, '[retry-regions]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     defaults:
@@ -59,3 +66,4 @@ jobs:
         env:
           KLYVRA_PROJECT_BROWSER: '1'
         run: python -m unittest -v test_game_projects
+
