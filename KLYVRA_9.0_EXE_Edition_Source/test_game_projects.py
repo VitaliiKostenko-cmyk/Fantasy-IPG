@@ -135,6 +135,15 @@ class CostumeQualityPresetTests(unittest.TestCase):
             p=subprocess.run(['node','-e',"const assert=require('node:assert/strict');"+code+check],capture_output=True,text=True,timeout=10)
             self.assertEqual(p.returncode,0,p.stderr)
 
+    @unittest.skipUnless(shutil.which('node'),'Node required')
+    def test_restock_and_parry(self):
+        cases=[
+            (SHOP,"let s={...initial(),stock:11,gold:30};[s]=action(s,'restock');assert.equal(s.stock,12);assert.equal(s.gold,25);let old=s;[s]=action(s,'restock');assert.deepEqual(s,old);let x={...initial(),gold:6};[x]=action(x,'restock');assert.equal(x.stock,3);assert.equal(x.gold,1);"),
+            (ADVENTURE,"let s=initial();[s]=action(s,'explore');[s]=action(s,'parry');assert.equal(s.foe,4);assert.equal(s.hp,12);assert.equal(s.focus,2);[s]=action(s,'parry');[s]=action(s,'parry');assert.equal(s.hp,12);assert.equal(s.focus,0);assert.equal(s.wins,1);assert.equal(s.gold,5);")]
+        for code,check in cases:
+            p=subprocess.run(['node','-e',"const assert=require('node:assert/strict');"+code+check],capture_output=True,text=True,timeout=10)
+            self.assertEqual(p.returncode,0,p.stderr)
+
     @unittest.skipUnless(__import__('os').environ.get('KLYVRA_PROJECT_BROWSER')=='1','Requires real Chromium')
     def test_browser_progression(self):
         from playwright.sync_api import sync_playwright
@@ -242,6 +251,13 @@ class CostumeQualityPresetTests(unittest.TestCase):
                         page.click("#explore");page.click("#heavy")
                         self.assertIn("Вартовий: 0",page.locator("#stats").inner_text())
                         self.assertIn("Зосередження: 1/3",page.locator("#stats").inner_text())
+                    page.click("#reset")
+                    if kind=="shopkeeper":
+                        page.click("#restock")
+                        self.assertIn("Монети: 30 | Зілля: 4",page.locator("#stats").inner_text())
+                    else:
+                        page.click("#explore");page.click("#parry")
+                        self.assertIn("Здоров’я: 12/12 | Вартовий: 4",page.locator("#stats").inner_text())
                     snapshot=page.locator("#stats").inner_text()
                     page.click("#save");page.reload();page.click("#load")
                     self.assertEqual(snapshot,page.locator("#stats").inner_text())

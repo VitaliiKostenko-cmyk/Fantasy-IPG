@@ -25,6 +25,10 @@ NEGATIVE_FINISH = "poorly drawn face, vacant eyes, bad anatomy, malformed finger
 TRIALS = {"design-shared":"shared", "design-split":"split"}
 
 def design_prompt(profile,variant=None):
+    if variant=="native_anime":
+        from native_design_lab import PROMPTS
+        if profile not in PROMPTS:raise ValueError("Unknown native design")
+        return PROMPTS[profile]
     if variant=="cel":
         from cel_design_lab import CEL_PROMPTS
         if profile not in CEL_PROMPTS:raise ValueError("Unknown cel design")
@@ -39,6 +43,9 @@ def design_conditioning(pipe, profile, variant):
     Deliberately reject over-budget presets; silently truncating these would
     invalidate the experiment. Both encoders use the actual model tokenizers.
     """
+    if variant=="native_anime":
+        from native_design_lab import conditioning
+        return conditioning(pipe,profile)
     if variant=="cel":
         from cel_design_lab import cel_conditioning
         return cel_conditioning(pipe,profile)

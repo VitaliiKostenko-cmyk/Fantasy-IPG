@@ -283,7 +283,7 @@ class EngineConfig:
             raise ValueError("cache_identity_embeddings must be boolean")
         if type(self.cache_text_embeddings) is not bool:
             raise ValueError("cache_text_embeddings must be boolean")
-        if self.scheduler not in ("default","dpmpp_2m_karras"):
+        if self.scheduler not in ("default","dpmpp_2m_karras","euler_ancestral"):
             raise ValueError("Unsupported diffusion scheduler")
         if self.model_variant not in ("","fp16"):
             raise ValueError("Unsupported model weight variant")
@@ -334,6 +334,10 @@ def latent_health(latents):
 def configure_scheduler(pipe, name):
     """Switch from checkpoint defaults only when a caller explicitly requests it."""
     if name == "default":
+        return
+    if name == "euler_ancestral":
+        from diffusers import EulerAncestralDiscreteScheduler
+        pipe.scheduler=EulerAncestralDiscreteScheduler.from_config(pipe.scheduler.config)
         return
     if name != "dpmpp_2m_karras":
         raise ValueError("Unsupported diffusion scheduler")
@@ -849,7 +853,7 @@ class LocalEngine:
             from original_design_lab import design_prompt,TRIALS
             if (self.config.family!="sdxl" or sprite or single_character or draft or profile_id is not None
                 or any(x is not None for x in (reference,mask,control,identity,view,pose))
-                or self.config.lora or design_variant not in (*TRIALS.values(),"cel") or prompt!=design_prompt(design_profile,design_variant)):
+                or self.config.lora or design_variant not in (*TRIALS.values(),"cel","native_anime") or prompt!=design_prompt(design_profile,design_variant)):
                 raise ValueError("Experimental original design requires standalone SDXL text-only generation")
         if type(draft) is not bool:
             raise ValueError("draft must be boolean")
@@ -1096,7 +1100,7 @@ class LocalEngine:
                                      character_profile_sha256=(__import__("character_profiles").profile_sha256(profile_id) if profile_id else None),
                                      profile_conditioning_revision=(__import__("character_profiles").PROFILE_CONDITIONING_REVISION if profile_id else None),
                                      design_profile=design_profile, design_variant=design_variant,
-                                     design_revision=(__import__("cel_design_lab").REVISION if design_variant=="cel" else __import__("original_design_lab").REVISION if design_profile else None),
+                                     design_revision=(__import__("native_design_lab").REVISION if design_variant=="native_anime" else __import__("cel_design_lab").REVISION if design_variant=="cel" else __import__("original_design_lab").REVISION if design_profile else None),
                                      composition_draft=draft, draft_pixel_sha256=draft_hash, draft_revision=draft_revision,
                                      draft_wide_margin=bool(draft and framing_retry),
                                      img2img_strength=strength if mode in ("edit","mask") else None,
