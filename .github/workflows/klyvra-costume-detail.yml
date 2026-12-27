@@ -18,7 +18,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        trial: ${{ fromJSON((github.event_name == 'workflow_dispatch' && inputs.trial != 'all' && format('["{0}"]', inputs.trial)) || (contains(github.event.head_commit.message, '[retry-regions]') && '["costume","forest"]') || '["face","costume","forest"]') }}
+        trial: ${{ fromJSON((github.event_name == 'workflow_dispatch' && inputs.trial != 'all' && format('["{0}"]', inputs.trial)) || (contains(github.event.head_commit.message, '[retry-costume]') && '["costume"]') || (contains(github.event.head_commit.message, '[retry-regions]') && '["costume","forest"]') || '["face","costume","forest"]') }}
     defaults:
       run:
         working-directory: KLYVRA_9.0_EXE_Edition_Source
@@ -43,7 +43,7 @@ jobs:
           path: KLYVRA_9.0_EXE_Edition_Source/ci-detail/
           if-no-files-found: warn
   compatibility:
-    if: ${{ !contains(github.event.head_commit.message, '[retry-regions]') }}
+    if: ${{ !contains(github.event.head_commit.message, '[retry-regions]') && !contains(github.event.head_commit.message, '[retry-costume]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     defaults:
