@@ -117,6 +117,15 @@ class CostumeQualityPresetTests(unittest.TestCase):
             p=subprocess.run(['node','-e',"const assert=require('node:assert/strict');"+code+check],capture_output=True,text=True,timeout=10)
             self.assertEqual(p.returncode,0,p.stderr)
 
+    @unittest.skipUnless(shutil.which('node'),'Node required')
+    def test_batch_sale_and_camp(self):
+        cases=[
+          (SHOP,"let s={...initial(),stock:8};[s]=action(s,'sell_all');assert.equal(s.stock,4);assert.equal(s.gold,72);assert.equal(s.sold,4);assert.equal(s.demand,0);let old=s;[s]=action(s,'sell_all');assert.deepEqual(s,old);"),
+          (ADVENTURE,"let s={...initial(),hp:2,focus:0,gold:5};[s]=action(s,'camp');assert.equal(s.hp,12);assert.equal(s.focus,3);assert.equal(s.gold,2);let old={...s,hp:4,foe:3,gold:10};[s]=action(old,'camp');assert.deepEqual(s,old);")]
+        for code,check in cases:
+            p=subprocess.run(['node','-e',"const assert=require('node:assert/strict');"+code+check],capture_output=True,text=True,timeout=10)
+            self.assertEqual(p.returncode,0,p.stderr)
+
     @unittest.skipUnless(__import__('os').environ.get('KLYVRA_PROJECT_BROWSER')=='1','Requires real Chromium')
     def test_browser_progression(self):
         from playwright.sync_api import sync_playwright
@@ -205,6 +214,16 @@ class CostumeQualityPresetTests(unittest.TestCase):
                         self.assertIn("Спорядження: 1/2",page.locator("#stats").inner_text())
                         page.click("#explore");page.click("#attack")
                         self.assertIn("Вартовий: 2",page.locator("#stats").inner_text())
+                    page.click("#reset")
+                    if kind=="shopkeeper":
+                        page.click("#sell_all")
+                        self.assertIn("Монети: 56 | Зілля: 0",page.locator("#stats").inner_text())
+                        self.assertTrue(page.locator("#sell_all").is_disabled())
+                    else:
+                        page.evaluate("()=>localStorage.setItem(SAVE_KEY,JSON.stringify({version:3,project:PROJECT_ID,state:{...initial(),gold:5,hp:2,focus:1}}))")
+                        page.click("#load");page.click("#camp")
+                        self.assertIn("Здоров’я: 12/12 | Вартовий: 0 | Монети: 2",page.locator("#stats").inner_text())
+                        self.assertTrue(page.locator("#camp").is_disabled())
                     snapshot=page.locator("#stats").inner_text()
                     page.click("#save");page.reload();page.click("#load")
                     self.assertEqual(snapshot,page.locator("#stats").inner_text())

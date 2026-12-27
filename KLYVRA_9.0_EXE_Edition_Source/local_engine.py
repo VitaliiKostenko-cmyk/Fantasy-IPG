@@ -813,11 +813,15 @@ class LocalEngine:
                 diag=self.diagnostics()
             if diag["device"]=="cpu" and not self.config.cpu_fallback:
                 raise RuntimeError(diag["error"] or "CUDA GPU unavailable; CPU fallback disabled")
-            if self._key is not None and self._key[:3]==(mode,False,False) and self._key[4]==self.config and (
-                    (self._key[3]=="cpu")==(diag["device"]=="cpu")):
-                # A warm same-device pipeline must not be reloaded just
-                # because its own weights now consume the free-memory budget.
-                return self.pipe
+            if self._key is not None and self._key[:3]==(mode,False,False) and self._key[4]==self.config:
+                # Compatibility callers must obey the same warm CPU policy
+                # as render(): avoid reloading on insufficient CUDA capacity
+                # or repeatedly trying an already failed GPU fallback.
+                warm_cpu=self._key[3]=="cpu"
+                promote=(warm_cpu and diag["device"]=="cuda" and not self._cpu_fallback_failed_gpu
+                         and self._initial_policy(diag)=="cuda")
+                if not promote and (warm_cpu or diag["device"]=="cuda"):
+                    return self.pipe
             if self._key is not None:
                 self._clear()
                 diag=self.diagnostics()
@@ -826,7 +830,7 @@ class LocalEngine:
     def render(self, prompt, status=lambda s: None, *, reference=None, mask=None,
                control=None, identity=None, strength=.35, seed=None, sprite=True,
                preserve_alpha=True, size=None, steps=None, guidance_scale=None, single_character=False,
-               negative_detail="", framing_retry=False, view=None, pose=None, draft=False, stop=lambda:False, profile_id=None):
+               negative_detail="", framing_retry=False, view=None, pose=None, draft=False, stop=lambda:False, profile_id=None, design_profile=None, design_variant=None):
         if stop(): raise GenerationCancelled("Генерацію зупинено.")
         requested_size = tuple(size) if size is not None else None
         if requested_size is not None and (len(requested_size) != 2 or any(
@@ -841,6 +845,12 @@ class LocalEngine:
             from character_profiles import profile_prompt
             if not sprite or not single_character or reference is not None or control is not None or mask is not None or self.config.lora or prompt!=profile_prompt(profile_id,view,pose):
                 raise ValueError("Profile generation requires approved prompt and no unrelated edits, control or LoRA.")
+        if design_profile is not None or design_variant is not None:
+            from original_design_lab import design_prompt,TRIALS
+            if (self.config.family!="sdxl" or sprite or single_character or draft or profile_id is not None
+                or any(x is not None for x in (reference,mask,control,identity,view,pose))
+                or self.config.lora or design_variant not in TRIALS.values() or prompt!=design_prompt(design_profile)):
+                raise ValueError("Experimental original design requires standalone SDXL text-only generation")
         if type(draft) is not bool:
             raise ValueError("draft must be boolean")
         if draft:
@@ -1029,6 +1039,9 @@ class LocalEngine:
                     pipe = self._pipeline(mode, guide is not None, ident is not None, policy, status)
                     load_seconds=perf_counter()-load_start
                     kwargs.update(bounded_prompts(pipe,prompt,sprite,single_character,negative_detail,framing_retry,view=view,pose=pose,draft=draft,profile_id=profile_id))
+                    if design_profile is not None:
+                        from original_design_lab import design_conditioning
+                        kwargs.update(design_conditioning(pipe,design_profile,design_variant))
                     # Keep the actual conditioning strings for reproducible audit, even when
                     # the pipeline is called with embeddings instead of text.
                     conditioning = {k: kwargs[k] for k in ("prompt","prompt_2","negative_prompt","negative_prompt_2","guidance_scale") if k in kwargs}
@@ -1074,6 +1087,8 @@ class LocalEngine:
                                      character_style_lock=(__import__("character_profiles").STYLE_LOCK if profile_id else None),
                                      character_profile_sha256=(__import__("character_profiles").profile_sha256(profile_id) if profile_id else None),
                                      profile_conditioning_revision=(__import__("character_profiles").PROFILE_CONDITIONING_REVISION if profile_id else None),
+                                     design_profile=design_profile, design_variant=design_variant,
+                                     design_revision=(__import__("original_design_lab").REVISION if design_profile else None),
                                      composition_draft=draft, draft_pixel_sha256=draft_hash, draft_revision=draft_revision,
                                      draft_wide_margin=bool(draft and framing_retry),
                                      img2img_strength=strength if mode in ("edit","mask") else None,
