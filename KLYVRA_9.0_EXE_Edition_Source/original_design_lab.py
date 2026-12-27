@@ -24,7 +24,11 @@ NEGATIVE_STRUCTURE = "cropped head, cropped feet, portrait, multiple people, cha
 NEGATIVE_FINISH = "poorly drawn face, vacant eyes, bad anatomy, malformed fingers, flat mannequin, rubber, plastic, 3d render, photograph, painterly smears, noisy lines, muddy colors, scenery, watermark, text, cropped feet, nudity"
 TRIALS = {"design-shared":"shared", "design-split":"split"}
 
-def design_prompt(profile):
+def design_prompt(profile,variant=None):
+    if variant=="cel":
+        from cel_design_lab import CEL_PROMPTS
+        if profile not in CEL_PROMPTS:raise ValueError("Unknown cel design")
+        return CEL_PROMPTS[profile]
     if profile not in DESIGNS:
         raise ValueError("Unknown experimental design")
     return DESIGNS[profile]["shared"]
@@ -35,6 +39,9 @@ def design_conditioning(pipe, profile, variant):
     Deliberately reject over-budget presets; silently truncating these would
     invalidate the experiment. Both encoders use the actual model tokenizers.
     """
+    if variant=="cel":
+        from cel_design_lab import cel_conditioning
+        return cel_conditioning(pipe,profile)
     if profile not in DESIGNS or variant not in TRIALS.values():
         raise ValueError("Unknown experimental design or variant")
     spec=DESIGNS[profile]

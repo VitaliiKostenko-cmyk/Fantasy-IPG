@@ -849,7 +849,7 @@ class LocalEngine:
             from original_design_lab import design_prompt,TRIALS
             if (self.config.family!="sdxl" or sprite or single_character or draft or profile_id is not None
                 or any(x is not None for x in (reference,mask,control,identity,view,pose))
-                or self.config.lora or design_variant not in TRIALS.values() or prompt!=design_prompt(design_profile)):
+                or self.config.lora or design_variant not in (*TRIALS.values(),"cel") or prompt!=design_prompt(design_profile,design_variant)):
                 raise ValueError("Experimental original design requires standalone SDXL text-only generation")
         if type(draft) is not bool:
             raise ValueError("draft must be boolean")
@@ -1032,12 +1032,14 @@ class LocalEngine:
                     status(f"Генерація: крок {step+1}/{settings['num_inference_steps']}")
                     return values
                 kwargs["callback_on_step_end"] = progress
+                pipe=None
                 try:
                     memory_before=self._vram_measure(policy,reset=True)
                     load_start=perf_counter()
                     cache_hit = self._key == (mode, guide is not None, ident is not None, policy, self.config)
                     pipe = self._pipeline(mode, guide is not None, ident is not None, policy, status)
                     load_seconds=perf_counter()-load_start
+                    memory_loaded=self._vram_measure(policy,reset=True)
                     kwargs.update(bounded_prompts(pipe,prompt,sprite,single_character,negative_detail,framing_retry,view=view,pose=pose,draft=draft,profile_id=profile_id))
                     if design_profile is not None:
                         from original_design_lab import design_conditioning
@@ -1054,6 +1056,9 @@ class LocalEngine:
                 except Exception as exc:
                     kind = cuda_failure(exc)
                     if policy == "cpu" or kind is None:
+                        pipe=None
+                        for key in ("prompt_embeds","negative_prompt_embeds","pooled_prompt_embeds","negative_pooled_prompt_embeds","ip_adapter_image_embeds"):
+                            kwargs.pop(key,None)
                         self._clear()
                         raise
                     last_error = str(exc)
@@ -1069,13 +1074,16 @@ class LocalEngine:
                     self._clear()
                     continue
                 if stop():
+                    pipe=None
+                    for key in ("prompt_embeds","negative_prompt_embeds","pooled_prompt_embeds","negative_pooled_prompt_embeds","ip_adapter_image_embeds"):
+                        kwargs.pop(key,None)
                     self._clear()
                     raise GenerationCancelled("Генерацію зупинено.")
                 if policy=="cpu" and last_error:self._cpu_fallback_failed_gpu=True
                 if requested_size is None:self._auto_profile=(budget,level)
                 self.last_run = dict(seed=seed, family=self.config.family, device=policy, size=size,
                                      attempts=i+1, mode=mode, recovery=last_error, steps=settings["num_inference_steps"],
-                                     vram={"before":memory_before,"after":memory_after,"auto_budget_gib":round(budget,2),
+                                     vram={"before":memory_before,"after_load":memory_loaded,"after":memory_after,"auto_budget_gib":round(budget,2),
                                            "auto_recovery_level":level,"explicit_size":requested_size is not None,
                                            "idle_cache_trimmed":cache_trimmed,"conditioning_cache_evicted":conditioning_evicted,"proactive_offload":proactive_offload,"device_lost_released":device_lost,"device_changed_released":device_changed,
                                            "device_index":diag.get("device_index") if policy!="cpu" else None,"cpu_promoted":cpu_promoted},
@@ -1088,7 +1096,7 @@ class LocalEngine:
                                      character_profile_sha256=(__import__("character_profiles").profile_sha256(profile_id) if profile_id else None),
                                      profile_conditioning_revision=(__import__("character_profiles").PROFILE_CONDITIONING_REVISION if profile_id else None),
                                      design_profile=design_profile, design_variant=design_variant,
-                                     design_revision=(__import__("original_design_lab").REVISION if design_profile else None),
+                                     design_revision=(__import__("cel_design_lab").REVISION if design_variant=="cel" else __import__("original_design_lab").REVISION if design_profile else None),
                                      composition_draft=draft, draft_pixel_sha256=draft_hash, draft_revision=draft_revision,
                                      draft_wide_margin=bool(draft and framing_retry),
                                      img2img_strength=strength if mode in ("edit","mask") else None,

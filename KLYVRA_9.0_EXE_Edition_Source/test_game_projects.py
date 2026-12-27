@@ -126,6 +126,15 @@ class CostumeQualityPresetTests(unittest.TestCase):
             p=subprocess.run(['node','-e',"const assert=require('node:assert/strict');"+code+check],capture_output=True,text=True,timeout=10)
             self.assertEqual(p.returncode,0,p.stderr)
 
+    @unittest.skipUnless(shutil.which('node'),'Node required')
+    def test_clearance_and_heavy_attack(self):
+        cases=[
+          (SHOP,"let s={...initial(),stock:7,demand:0};[s]=action(s,'clearance');assert.equal(s.stock,4);assert.equal(s.gold,52);assert.equal(s.sold,3);let old={...s,demand:1};[s]=action(old,'clearance');assert.deepEqual(s,old);"),
+          (ADVENTURE,"let s={...initial(),foe:8,steps:1};[s]=action(s,'heavy');assert.equal(s.foe,1);assert.equal(s.focus,1);assert.equal(s.hp,10);let old=s;[s]=action(s,'heavy');assert.deepEqual(s,old);[s]=action(s,'attack');assert.equal(s.wins,1);")]
+        for code,check in cases:
+            p=subprocess.run(['node','-e',"const assert=require('node:assert/strict');"+code+check],capture_output=True,text=True,timeout=10)
+            self.assertEqual(p.returncode,0,p.stderr)
+
     @unittest.skipUnless(__import__('os').environ.get('KLYVRA_PROJECT_BROWSER')=='1','Requires real Chromium')
     def test_browser_progression(self):
         from playwright.sync_api import sync_playwright
@@ -224,6 +233,15 @@ class CostumeQualityPresetTests(unittest.TestCase):
                         page.click("#load");page.click("#camp")
                         self.assertIn("Здоров’я: 12/12 | Вартовий: 0 | Монети: 2",page.locator("#stats").inner_text())
                         self.assertTrue(page.locator("#camp").is_disabled())
+                    page.click("#reset")
+                    if kind=="shopkeeper":
+                        page.evaluate("()=>localStorage.setItem(SAVE_KEY,JSON.stringify({version:3,project:PROJECT_ID,state:{...initial(),stock:7,demand:0}}))")
+                        page.click("#load");page.click("#clearance")
+                        self.assertIn("Монети: 52 | Зілля: 4",page.locator("#stats").inner_text())
+                    else:
+                        page.click("#explore");page.click("#heavy")
+                        self.assertIn("Вартовий: 0",page.locator("#stats").inner_text())
+                        self.assertIn("Зосередження: 1/3",page.locator("#stats").inner_text())
                     snapshot=page.locator("#stats").inner_text()
                     page.click("#save");page.reload();page.click("#load")
                     self.assertEqual(snapshot,page.locator("#stats").inner_text())
