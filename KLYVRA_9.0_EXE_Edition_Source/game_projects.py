@@ -43,10 +43,24 @@ function settlement(s){
   const sales=Math.min(s.stock-contract,s.demand);
   return {contract,sales,qty:contract+sales,revenue:(contract+sales)*price(s)+(contract?4:0)};
 }
+// Preview and execute the same atomic buy/settle transaction. No advance
+// charge, hidden restock loop, or sale above available demand.
+function tradePlan(s){
+  const buy=plannedQty(s), spend=plannedCost(s,buy);
+  const q=settlement({...s,stock:s.stock+buy});
+  return {buy,spend,...q,net:q.revenue-spend};
+}
 function validState(s){
   return exactState(s,initial())&&s.day>=1&&s.demand<=4&&s.fulfilled<=1&&s.contracts<=s.day&&s.warehouse<=2&&s.stock<=capacity(s);
 }
 function action(s,a){
+  if(a==='trade_plan'){
+    const p=tradePlan(s);
+    if(p.qty>0){
+      return [{...s,gold:s.gold+p.net,stock:s.stock+p.buy-p.qty,sold:s.sold+p.qty,demand:s.demand-p.sales,contracts:s.contracts+(p.contract?1:0),fulfilled:p.contract?1:s.fulfilled},
+      'План виконано: закупівля '+p.buy+' за '+p.spend+', збут '+p.qty+', виручка '+p.revenue+', зміна каси '+p.net+'.'];
+    }
+  }
   if(a==='settle'){
     const q=settlement(s);
     if(q.qty>0)return [{...s,gold:s.gold+q.revenue,stock:s.stock-q.qty,sold:s.sold+q.qty,demand:s.demand-q.sales,contracts:s.contracts+(q.contract?1:0),fulfilled:q.contract?1:s.fulfilled},'Гільдія: '+q.contract+' шт.; ринок: '+q.sales+' шт.; виручка '+q.revenue+' монет.'];
@@ -72,6 +86,7 @@ function action(s,a){
 }
 function render(s){
   by('stats').textContent='Монети: '+s.gold+' | Зілля: '+s.stock+' | Продано: '+s.sold+' | День: '+s.day+' | Попит: '+s.demand+' | Замовлення: '+s.contracts+' | Склад: '+s.stock+'/'+capacity(s);
+  const p=tradePlan(s);by('trade_plan').disabled=p.qty===0;by('trade_plan').textContent='Торговий план · закупівля '+p.buy+', збут '+p.qty+', каса +'+p.net;
   const q=settlement(s);by('settle').disabled=q.qty===0;by('settle').textContent='Збут за день · '+q.qty+' шт. за '+q.revenue+' монет';
   by('buy').disabled=s.gold<cost(s)||s.stock>=capacity(s);
   by('plan_order').disabled=plannedQty(s)===0;by('plan_order').textContent='Закупівля під попит · '+plannedQty(s)+' шт. за '+plannedCost(s,plannedQty(s));
@@ -104,8 +119,8 @@ function strikePreview(s,a){
   const damage=Math.min(s.foe,base+s.rank);
   return {damage,focus,retaliation:damage===s.foe?0:counter};
 }
-// Explore only legal strikes, with decreasing enemy HP; no infinite search or
-// hidden gameplay state. Return the best survivable complete strike sequence.
+// Explore legal strikes and defensive stance. Every edge decreases foe HP
+// or player HP, so there is no cycle. Choose the best survivable sequence.
 function combatPlan(s){
   if(s.hp<=0||s.foe<=0||s.foe>12||s.focus>3)return null;
   const memo=new Map();
@@ -121,6 +136,13 @@ function combatPlan(s){
       if(!next)continue;
       const cand={...next,turns:next.turns+1,first:id};
       if(!best||cand.hp>best.hp||(cand.hp===best.hp&&(cand.turns<best.turns||(cand.turns===best.turns&&cand.focus>best.focus))))best=cand;
+    }
+    if(hp>1&&focus<3){
+      const next=solve(foe,hp-1,focus+1);
+      if(next){
+        const cand={...next,turns:next.turns+1,first:'guard'};
+        if(!best||cand.hp>best.hp||(cand.hp===best.hp&&(cand.turns<best.turns||(cand.turns===best.turns&&cand.focus>best.focus))))best=cand;
+      }
     }
     memo.set(key,best);return best;
   }
@@ -165,7 +187,7 @@ function render(s){
   }
   const plan=combatPlan(s);
   by('tactic').disabled=!plan;
-  by('tactic').textContent=plan?'Тактика · '+names[plan.first]+' · прогноз HP '+plan.hp+'/12':'Тактика · без безпечної серії';
+  by('tactic').textContent=plan?'Тактика · '+(plan.first==='guard'?'Захисна стійка':names[plan.first])+' · прогноз HP '+plan.hp+'/12':'Тактика · без безпечного плану';
   by('power').disabled=s.foe===0||s.hp===0||s.focus===0;by('retreat').disabled=s.foe===0||s.hp<=1;
   by('explore').disabled=s.foe!==0||s.hp===0;by('attack').disabled=s.foe===0||s.hp===0;
   by('camp').disabled=s.foe!==0||s.hp===0||s.gold<3||(s.hp===12&&s.focus===3);
@@ -221,7 +243,7 @@ def starter(kind, title, project_id=None):
     name=html.escape(title)
     if kind=='shopkeeper':
         desc='Закуповуйте зілля, продавайте його дорожче й ведіть власну крамницю.'
-        buttons=[('buy','Купити · 5'),('restock','Дозакупити'),('plan_order','Закупівля під попит'),('wholesale','Опт 3 шт. · 13'),('sell','Продати · 8'),('sell_all','Продати партію'),('settle','Збут за день'),('clearance','Розпродаж залишків'),('contract','Замовлення гільдії'),('expand','Розширити склад · 15'),('next','Наступний день')]
+        buttons=[('buy','Купити · 5'),('restock','Дозакупити'),('plan_order','Закупівля під попит'),('wholesale','Опт 3 шт. · 13'),('sell','Продати · 8'),('sell_all','Продати партію'),('settle','Збут за день'),('trade_plan','Торговий план'),('clearance','Розпродаж залишків'),('contract','Замовлення гільдії'),('expand','Розширити склад · 15'),('next','Наступний день')]
         script=SHOP
     else:
         desc='Досліджуйте стежку, перемагайте кам’яних вартових і відновлюйте здоров’я.'
@@ -313,3 +335,15 @@ def verify_game(page,kind):
     page.click('#reset')
     start='Монети: 40 | Зілля: 2' if kind=='shopkeeper' else 'Здоров’я: 12/12 | Вартовий: 0'
     assert start in page.locator('#stats').inner_text()
+    if kind=='shopkeeper':
+        page.click('#trade_plan');assert 'Монети: 74 | Зілля: 0' in page.locator('#stats').inner_text()
+        assert page.locator('#trade_plan').is_disabled()
+    else:
+        page.click('#explore')
+        for _ in range(12):
+            if page.locator('#tactic').is_disabled():break
+            page.click('#tactic')
+        assert 'Перемоги: 1' in page.locator('#stats').inner_text()
+    page.click('#reset')
+    assert start in page.locator('#stats').inner_text()
+

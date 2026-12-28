@@ -60,6 +60,8 @@ class ReadinessTest(unittest.TestCase):
     def test_full_frame_reference_and_draft_lineage(self):
         from lora_readiness import derivative_candidate
         self.assertTrue(derivative_candidate({"parent_eye_sha256":"a"*64}))
+        self.assertTrue(derivative_candidate({"parent_profile_sha256":"a"*64}))
+        self.assertTrue(derivative_candidate({"parent_identity_sha256":"a"*64}))
         self.assertTrue(derivative_candidate({"actual":{"composition_draft":True}}))
         self.assertTrue(derivative_candidate({"actual":{"draft_pixel_sha256":"a"*64}}))
         self.assertFalse(derivative_candidate({"actual":{"mode":"text"}}))

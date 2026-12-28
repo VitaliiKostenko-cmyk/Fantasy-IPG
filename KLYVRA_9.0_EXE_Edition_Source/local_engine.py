@@ -960,7 +960,8 @@ class LocalEngine:
             # explicit images). Unknown telemetry retains the old behavior.
             proactive_offload=False
             large_explicit=self.config.family=="sdxl" and requested_size is not None and requested_size[0]*requested_size[1]>=900_000
-            pressure_floor=1.5 if large_explicit else .5
+            heavy_conditioning=self.config.family=="sdxl" and (guide is not None or ident is not None)
+            pressure_floor=2.0 if large_explicit and heavy_conditioning else 1.5 if large_explicit or heavy_conditioning else .5
             if self._key is not None and self._key[3]=="cuda" and diag["device"]=="cuda" and diag["free_gib"]<pressure_floor:
                 try:
                     cuda=self.torch().cuda

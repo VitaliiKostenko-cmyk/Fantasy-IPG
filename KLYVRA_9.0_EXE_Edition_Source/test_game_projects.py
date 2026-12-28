@@ -172,6 +172,16 @@ class CostumeQualityPresetTests(unittest.TestCase):
             proc=subprocess.run(['node','-e',"const assert=require('node:assert/strict');"+source+check],capture_output=True,text=True,timeout=10)
             self.assertEqual(proc.returncode,0,proc.stderr)
 
+    @unittest.skipUnless(shutil.which('node'),'Node required')
+    def test_atomic_trade_and_guard_tactics(self):
+        cases=[
+            (SHOP,"let s=initial(),p=tradePlan(s);assert.deepEqual(p,{buy:4,spend:18,contract:2,sales:4,qty:6,revenue:52,net:34});[s]=action(s,'trade_plan');assert.equal(s.gold,74);assert.equal(s.stock,0);assert.equal(s.demand,0);assert.equal(s.contracts,1);let old=s;[s]=action(s,'trade_plan');assert.deepEqual(s,old);"),
+            (ADVENTURE,"let found=0;for(let foe=1;foe<=12;foe++)for(let hp=1;hp<=12;hp++)for(let focus=0;focus<4;focus++){let s={...initial(),foe,hp,focus,steps:1};let p=combatPlan(s);if(!p)continue;if(p.first==='guard')found++;let n=0;while(s.foe>0){const old=s;[s]=action(s,'tactic');assert(s.hp>0);assert(s.foe<old.foe||s.hp<old.hp);assert(++n<30)}assert.equal(s.hp,p.hp)}assert(found>0);")
+        ]
+        for code,check in cases:
+            p=subprocess.run(['node','-e',"const assert=require('node:assert/strict');"+code+check],capture_output=True,text=True,timeout=10)
+            self.assertEqual(p.returncode,0,p.stderr)
+
     @unittest.skipUnless(__import__('os').environ.get('KLYVRA_PROJECT_BROWSER')=='1','Requires real Chromium')
     def test_browser_progression(self):
         from playwright.sync_api import sync_playwright

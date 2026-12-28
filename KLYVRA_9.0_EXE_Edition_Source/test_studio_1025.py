@@ -109,6 +109,18 @@ class Studio1025(unittest.TestCase):
         self.assertIsNone(e._text_cache);self.assertIsNone(e._identity_cache)
         self.assertEqual(len(f.builds),1)
         self.assertEqual(e.last_run["size"],(640,960))
+    def test_warm_ip_pressure_preserves_size(self):
+        c=TrimCuda();f=Factory();e=LocalEngine(EngineConfig(),SimpleNamespace(cuda=c,Generator=FakeGenerator),f)
+        c.free=24
+        img=Image.new("RGB",(64,64),"red")
+        e.render("original adult guard",identity=img,size=(640,960),steps=2,seed=9,sprite=False)
+        self.assertEqual(f.builds[-1][-1],"cuda")
+        c.free=1;c.reserved=8.2;c.allocated=8
+        e.render("original adult guard",identity=img,size=(640,960),steps=2,seed=9,sprite=False)
+        self.assertTrue(e.last_run["vram"]["proactive_offload"])
+        self.assertEqual(e.last_run["vram"]["warm_pressure_floor_gib"],1.5)
+        self.assertEqual(e.last_run["size"],(640,960))
+        self.assertEqual(f.builds[-1][-1],"offload")
     def test_explicit_large_frame_residency_budget_preserves_dimensions(self):
         from test_graphics_generation import engine
         f=Factory();e=engine(f,gib=13)
