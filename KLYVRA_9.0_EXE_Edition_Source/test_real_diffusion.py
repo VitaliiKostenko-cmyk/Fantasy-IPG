@@ -147,6 +147,36 @@ class ActualDiffusion(unittest.TestCase):
                 self.assertTrue((folder/"first_pass.png").is_file())
                 with Image.open(folder/report["export"]["file"]) as exported:
                     self.assertEqual(exported.size,(65,63))
+                # Actual natural-message dispatcher, context follow-up and file
+                # export through the same desktop worker method (tiny SDXL).
+                from simple import SimpleApp
+                from natural_art import ArtSession,route_message
+                from studio_assets import SpriteLibrary
+                import queue,threading
+                app=SimpleApp.__new__(SimpleApp)
+                app.output=root/"dialog_art";app.output.mkdir()
+                app.art_session=ArtSession(root/"dialog_context.json",app.output)
+                app.library=SpriteLibrary(app.output,root/"dialog_sprites.json",None)
+                app.stop=threading.Event();app.q=queue.Queue();app.engine=engine
+                app.trial_lora_base=None;app.get_engine=lambda *args:engine
+                def send(message):
+                    ctx=app.art_session.load()
+                    action,args=route_message(message,False,ctx["kind"] if ctx else None)
+                    return app.perform(action,args,[],lambda _:None)
+                _,initial=send("draw a landscape 65x63 draft")
+                self.assertTrue(initial.is_file())
+                self.assertEqual(engine.last_run["mode"],"text")
+                # The English request avoids requiring a local translator
+                # in CI. Patch only translation, not the diffusion pipeline.
+                from unittest.mock import patch
+                with patch("simple.translate_prompt",return_value="a"):
+                    _,edit=send("add trees")
+                self.assertTrue(edit.is_file());self.assertNotEqual(edit,initial)
+                self.assertEqual(engine.last_run["mode"],"edit")
+                self.assertTrue(engine.last_run["denoising_trace"])
+                _,exported=send("save 123x187 WebP")
+                with Image.open(exported) as rendered:
+                    self.assertEqual((rendered.size,rendered.format),((123,187),"WEBP"))
             finally:
                 engine.close()
 

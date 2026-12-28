@@ -1,0 +1,150 @@
+"""Free-form router and real raster/desktop integration using an injected diffusion engine."""
+import json
+import queue
+import tempfile
+import threading
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+from PIL import Image,ImageDraw
+from natural_art import ArtRequest, ArtSession, route_message, infer_request
+from art_options import ArtOptions
+from studio_assets import SpriteLibrary,digest
+from test_studio_assets import create
+
+def route(text,kind=None,refs=0):
+    action,args=route_message(text,bool(refs),kind,refs)
+    return args[0] if action=="natural_art" else action
+
+class NaturalRouterTests(unittest.TestCase):
+    def test_create_without_commands(self):
+        for message,kind in [
+            ("Казковий ліс на світанку","image"),("Хочу срібний меч із сапфіром","equipment"),
+            ("Намалюй мені дорослу ельфійку в костюмі","sprite"),
+            ("Мені потрібен портрет ельфійки в плащі","image"),
+            ("Створи локацію середньовічної таверни","image"),
+            ("Зроби 2D-модель персонажа в обладунку","sprite"),
+            ("Can you draw a mountain landscape?","image"),
+        ]:
+            with self.subTest(message=message):
+                req=route(message);self.assertEqual((req.intent,req.kind),("new",kind))
+        self.assertEqual(route("Хочу срібний меч із сапфіром").prompt,"срібний меч із сапфіром")
+    def test_parameters_in_sentence(self):
+        req=route("Намалюй горизонтальне місто на світанку у форматі WebP 1919x1081")
+        self.assertEqual(req.options().size,(1919,1081));self.assertEqual(req.options().format,"webp")
+        self.assertNotIn("1919",req.prompt);self.assertNotIn("WebP",req.prompt)
+        self.assertEqual(route("Пейзаж у 4K").options().size,(3840,2160))
+        self.assertEqual(route("Вертикальний портрет 9:16").options().size,(576,1024))
+        with self.assertRaises(ValueError):route("Ліс 0x100")
+    def test_context_and_reference_precedence(self):
+        for message in ("Зроби плащ синім","Зроби її в іншій позі","Виправ анатомію","Додай золотий візерунок","Нехай її плащ буде синім"):
+            self.assertEqual(route(message,"sprite").intent,"edit",message)
+        self.assertEqual(route("Зміни обличчя","sprite",1).kind,"image")
+        self.assertEqual(route("Зміни обличчя").intent,"missing_target")
+        self.assertEqual(route("Ще раз","image").intent,"repeat")
+        self.assertEqual(route("Покажи останнє зображення","image").intent,"show")
+        self.assertEqual(route("Збережи у WebP 1920x1080","image").intent,"export")
+        self.assertEqual(route("Прибери фон","image").intent,"matte")
+        self.assertEqual(route("Зроби анімацію ходьби","sprite").intent,"motion")
+        self.assertEqual(route("Зроби анімацію з цих кадрів",refs=2).intent,"animation")
+        self.assertEqual(route("Оживи її","sprite").intent,"idle")
+        self.assertEqual(route("Затверджую цей спрайт","sprite").intent,"approve")
+    def test_no_unrelated_side_effect(self):
+        for message in ("Як працює генерація?","Дякую","Чи можеш генерувати зображення?","Чи можеш згенерувати?"):
+            self.assertEqual(route(message,"sprite"),"chat",message)
+        for message in ("Створи гру Shopkeeper: Назва","Список проєктів","Виправ код","Розроби економіку"):
+            self.assertEqual(route(message,"sprite"),"art_only",message)
+        self.assertEqual(route("Навчи LoRA"),"lora_train")
+        self.assertEqual(route("Додай референси LoRA guard: опис",refs=1),"lora_batch")
+        self.assertEqual(route("Ось мій референс",refs=1).intent,"ask")
+    def test_semantic_fallback_allowlist(self):
+        req=ArtRequest("infer","image","синій плащ")
+        def mocked(result):
+            from chat_engine import MODEL
+            def request(path,data=None,timeout=0):
+                if path=="/api/tags":return {"models":[{"name":MODEL}]}
+                self.assertEqual(data["format"],"json")
+                self.assertEqual(data["options"]["num_gpu"],0)
+                return {"message":{"content":json.dumps(result)}}
+            return request
+        chosen=infer_request(req,"sprite",False,request_fn=mocked({"intent":"edit","kind":"image"}))
+        self.assertEqual((chosen.intent,chosen.kind,chosen.prompt),("edit","sprite",req.prompt))
+        self.assertEqual(infer_request(req,"sprite",False,request_fn=mocked({"intent":"train","kind":"image"})).intent,"new")
+        self.assertEqual(infer_request(req,"sprite",False,request_fn=lambda *a,**k:{"models":[]}).intent,"new")
+
+class NaturalPipelineTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup)
+        self.root=Path(self.tmp.name)
+        from simple import SimpleApp
+        self.app=SimpleApp.__new__(SimpleApp)
+        self.app.output=self.root/"out";self.app.output.mkdir()
+        self.app.library=SpriteLibrary(self.app.output,self.root/"sprite.json",None)
+        self.app.art_session=ArtSession(self.root/"context.json",self.app.output)
+        self.app.stop=threading.Event();self.app.q=queue.Queue()
+        self.app.trial_lora_base=None;self.app.engine=None
+        self.calls=[]
+        class Engine:
+            last_run={}
+            def render(engine,prompt,status,**kwargs):
+                self.calls.append((prompt,kwargs))
+                im=Image.new("RGB",kwargs.get("size",(128,128)),"white")
+                ImageDraw.Draw(im).ellipse((im.width//4,im.height//4,im.width*3//4,im.height*3//4),fill="navy")
+                engine.last_run={"seed":4,"model":"stub"}
+                return im
+            def diagnostics(engine):return {"free_gib":8}
+        engine=Engine()
+        self.app.get_engine=lambda *a:engine
+        translation=patch("simple.translate_prompt",side_effect=lambda p,*a:p)
+        translation.start();self.addCleanup(translation.stop)
+    def submit(self,text,refs=()):
+        ctx=self.app.art_session.load()
+        action,args=route_message(text,bool(refs),ctx["kind"] if ctx else None,len(refs))
+        return self.app.perform(action,args,list(refs),lambda _:None)
+    def test_new_edit_retry_reopen_export_no_model(self):
+        _,first=self.submit("Казковий ліс 320x240 чернетка")
+        self.assertTrue(first.is_file());self.assertEqual(len(self.calls),1)
+        original=self.app.art_session.checked();original_hash=digest(original["path"])
+        # Simulate a restart, loading the active result rather than selecting an unrelated sprite.
+        self.app.art_session=ArtSession(self.root/"context.json",self.app.output)
+        _,second=self.submit("Додай сонячне світло")
+        self.assertNotEqual(first,second);self.assertEqual(len(self.calls),2)
+        self.assertIsNotNone(self.calls[-1][1]["reference"])
+        self.assertIn("сонячне",self.calls[-1][0]);self.assertEqual(digest(original["path"]),original_hash)
+        _,third=self.submit("Ще раз");self.assertNotEqual(second,third);self.assertEqual(len(self.calls),3)
+        _,export=self.submit("Збережи у WebP 123x187")
+        self.assertEqual(len(self.calls),3)
+        with Image.open(export) as im:self.assertEqual((im.size,im.format),((123,187),"WEBP"))
+        self.assertEqual(self.app.art_session.checked()["spec"].size,(123,187))
+        _,preview=self.submit("Покажи останнє зображення");self.assertEqual(preview,self.app.art_session.checked()["path"])
+    def test_attachment_is_target_not_previous_picture(self):
+        self.submit("Ліс 320x240 чернетка")
+        ref=self.root/"ref.png";Image.new("RGB",(64,96),"red").save(ref)
+        _,second=self.submit("Зміни колір на синій",[ref])
+        self.assertEqual(self.calls[1][1]["reference"],ref)
+        self.assertTrue(second.is_file())
+    def test_sprite_followup_tracks_correct_registered_parent(self):
+        p=create(self.app.output);row=self.app.library.record(p,"original figure")
+        self.app.remember_sprite(row,p)
+        # Same visual context even if another candidate appears in the library.
+        self.app.library.record(create(self.app.output),"unrelated")
+        with patch.object(self.app,"generate",return_value=("done",p)) as gen:
+            self.submit("Зроби плащ синім")
+            self.assertEqual(gen.call_args.kwargs["parent"],row["id"])
+            self.assertEqual(gen.call_args.kwargs["reference"],p)
+            self.assertEqual(gen.call_args.kwargs["identity"],p)
+        self.submit("Затверджую цей спрайт")
+        self.assertEqual(self.app.library.get(row["id"])[0]["status"],"approved")
+    def test_changed_context_stops_before_generation(self):
+        self.submit("Ліс 320x240 чернетка")
+        source=self.app.art_session.checked()["path"]
+        Image.new("RGB",(64,64),"red").save(source)
+        with self.assertRaises(ValueError):self.submit("Додай дерево")
+        self.assertEqual(len(self.calls),1)
+    def test_background_removal_preserves_original(self):
+        self.submit("Щит 320x320 чернетка")
+        row=self.app.art_session.checked();sha=digest(row["path"])
+        _,result=self.submit("Прибери фон")
+        with Image.open(result) as im:self.assertEqual(im.getchannel("A").getextrema(),(0,255))
+        self.assertEqual(digest(row["path"]),sha)
+        self.assertEqual(len(self.calls),1)

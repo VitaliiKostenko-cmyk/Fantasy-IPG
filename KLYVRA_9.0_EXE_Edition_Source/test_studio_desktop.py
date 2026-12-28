@@ -48,4 +48,28 @@ class DesktopSmoke(unittest.TestCase):
                     send('Список проєктів')
                     self.assertIn('лише з графікою',app.dialog.get('1.0','end'))
                     self.assertFalse((root/'data'/'Projects').exists())
+                    # A natural request through real Tk submit, followed by
+                    # contextual editing and actual WebP export (stub diffusion).
+                    from PIL import ImageDraw
+                    class DemoEngine:
+                        last_run={}
+                        def diagnostics(self):return {"free_gib":8}
+                        def render(self,prompt,status,**options):
+                            self.last_run={"seed":2}
+                            im=Image.new("RGB",options.get("size",(128,128)),"white")
+                            ImageDraw.Draw(im).rectangle((10,10,40,40),fill="green")
+                            return im
+                    model=DemoEngine()
+                    with patch.object(app,'get_engine',return_value=model),patch('simple.translate_prompt',side_effect=lambda p,*a:p),patch('chat_engine.request',side_effect=OSError("offline")):
+                        send('Казковий ліс 321x241 чернетка')
+                        original=app.art_session.checked()['path']
+                        send('Додай сонячне світло')
+                        self.assertNotEqual(original,app.art_session.checked()['path'])
+                        send('Збережи у WebP 135x185')
+                        files=list((app.output/'exports').glob('*/export.webp'))
+                        sizes=[]
+                        for path in files:
+                            with Image.open(path) as im:sizes.append(im.size)
+                        self.assertIn((135,185),sizes)
+                        self.assertIn('без повторної генерації',app.dialog.get('1.0','end'))
                 finally:win.destroy()

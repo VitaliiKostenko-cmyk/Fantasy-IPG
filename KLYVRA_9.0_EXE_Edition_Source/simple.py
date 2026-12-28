@@ -9,7 +9,8 @@ from PIL import Image, ImageTk
 from local_engine import LocalEngine, EngineConfig, QualityRejected
 from chat_engine import ChatEngine, request
 from studio_dialog import parse_art, ART_HELP, ART_ACTIONS, approved_reference, translate_prompt
-from art_studio import render_art, approved_frame, export_animation, export_sprite
+from art_studio import render_art, approved_frame, export_animation, export_sprite, export_raster, remove_art_background
+from natural_art import ArtSession, route_message, infer_request
 from art_options import ArtOptions, QUALITY, plan_canvas, check_export_memory
 from studio_assets import SpriteLibrary, digest
 from studio_refine import refine_candidate, retry_mask
@@ -49,6 +50,7 @@ class SimpleApp:
         self.chat=ChatEngine(MemoryStore(DATA/'art_dialog.json'),art_only=True)
         self.output=Path(os.getenv('KLYVRA_GRAPHICS_OUTPUT',str(Path.home()/'Documents'/'KLYVRA'/'LOCAL'))).resolve()
         self.library=SpriteLibrary(self.output,DATA/'sprite_review.json',None)
+        self.art_session=ArtSession(DATA/'art_context.json',self.output)
         self.refs=[];self.busy=False;self.q=queue.Queue();self.stop=threading.Event()
         self.previews=[];self.animation_timer=None;self.current=None;self.active_prompt=None;self.phase='Готово';self.started=0
         bg='#14201b'; panel='#24352c'; ink='#e9eee5'; muted='#a3b5a7'; accent='#b7d39c'
@@ -58,14 +60,14 @@ class SimpleApp:
         tk.Label(header,text='✦  K L Y V R A',bg=bg,fg=accent,font=('Segoe UI',16,'bold')).pack(side='left')
         tk.Label(header,text='ART STUDIO / 10.26 RC',bg=bg,fg=muted,font=('Segoe UI',10)).pack(side='right')
         footer=tk.Frame(win,bg=bg);footer.pack(side='bottom',fill='x',padx=26,pady=(8,18))
-        self.status=tk.Label(footer,text='Готово • напишіть «Допомога»',bg=bg,fg=muted,font=('Segoe UI',10),wraplength=720)
+        self.status=tk.Label(footer,text='Опишіть, яке зображення створити або що змінити.',bg=bg,fg=muted,font=('Segoe UI',10),wraplength=720)
         self.status.pack(fill='x',pady=(0,6))
         self.ref_label=tk.Label(footer,text='',bg=bg,fg=accent,anchor='w',wraplength=700);self.ref_label.pack(fill='x')
         bar=tk.Frame(footer,bg=panel,highlightbackground='#405746',highlightthickness=1);bar.pack(fill='x')
         self.entry=tk.Text(bar,height=3,wrap='word',bg=panel,fg=ink,insertbackground=accent,relief='flat',font=('Segoe UI',13),padx=10,pady=8,undo=True)
         self.entry.pack(fill='x',padx=10,pady=(4,0));self.entry.bind('<Return>',self.enter)
         actions=tk.Frame(bar,bg=panel);actions.pack(fill='x',padx=12,pady=(0,10))
-        tk.Button(actions,text='＋ Файл',command=self.attach_file).pack(side='left')
+        tk.Button(actions,text='＋ Референс',command=self.attach_file).pack(side='left')
         tk.Button(actions,text='Стоп',command=self.stop_request).pack(side='left',padx=6)
         tk.Button(actions,text='Надіслати  ↑',command=self.submit,bg=accent,fg=bg,relief='flat',padx=16,pady=7,font=('Segoe UI',11,'bold')).pack(side='right')
         tk.Label(footer,text='Enter — надіслати · Shift+Enter — новий рядок',bg=bg,fg=muted,font=('Segoe UI',9)).pack(pady=(6,0))
@@ -77,11 +79,13 @@ class SimpleApp:
         if self.chat.history:
             for m in self.chat.history:
                 self.append(('Ви: ' if m['role']=='user' else 'KLYVRA: ')+m['content']+'\n\n','user' if m['role']=='user' else None)
-        else:self.append('KLYVRA: Створюємо зображення, 2D-моделі, екіпірування та анімації. Напишіть «Допомога» для команд.\n\n')
+        else:self.append('KLYVRA: Що створимо? Просто напишіть, яке зображення хочете побачити. Наприклад: «Казковий ліс на світанку» або «Намалюй ельфійку в пурпуровому костюмі». Можна прикріпити власний референс і описати зміни.\n\n')
         try:
             data=self.library.load()
             if data['candidates']:
-                r=data['candidates'][-1];self.append('Останній спрайт: '+r['id'][:12]+'. Напишіть «Покажи спрайт».\n')
+                r=data['candidates'][-1]
+                if not self.art_session.load():self.append('Є збережені спрайти. Напишіть «Покажи спрайт», щоб вибрати останній.\n')
+            if self.art_session.load():self.append('Можна продовжити редагування останнього зображення звичайним повідомленням.\n')
         except Exception as exc:self.append('Помилка журналу спрайтів: '+str(exc)+'\n')
         self.entry.focus_set();win.after(80,self.poll)
     def get_engine(self, purpose=None, model_mode="auto"):
@@ -152,7 +156,8 @@ class SimpleApp:
     def submit(self):
         prompt=self.entry.get('1.0','end').strip()
         if not prompt:return
-        try:action,args=parse_art(prompt,bool(self.refs))
+        context=self.art_session.load()
+        try:action,args=route_message(prompt,bool(self.refs),context['kind'] if context else None,len(self.refs))
         except ValueError as exc:
             self.status.configure(text=str(exc));return
         if action=='stop':
@@ -217,13 +222,15 @@ class SimpleApp:
                 raise ValueError("Референс профілю змінився під час генерації; кандидат не зареєстровано.")
             if exc.path:
                 row=self.library.record(exc.path,prompt,references=refs,conditioning=options,parent=parent)
+                self.remember_sprite(row,exc.path,art_spec)
                 return 'Технічний брак '+row['id'][:12]+': '+', '.join(row['issues'])+'. Не можна затвердити. Напишіть «Доопрацюй спрайт '+row['id'][:12]+': ...».',Path(exc.path)
             raise
         if profile_id is not None and identity is not None and digest(identity)!=expected_reference_sha:
             raise ValueError("Референс профілю змінився під час генерації; кандидат не зареєстровано.")
         row=self.library.record(result,prompt,references=refs,conditioning=options,parent=parent)
+        self.remember_sprite(row,result,art_spec)
         self.q.put(('refs_used',None))
-        msg=f"Кандидат {row['id'][:12]} • технічна перевірка пройдена.\nЗбережено: {result}\nПеревірте стиль, обличчя, анатомію та одяг. Напишіть «Перевір спрайт {row['id'][:12]}» або «Затверджую спрайт {row['id'][:12]}»."
+        msg=f"Кандидат {row['id'][:12]} • технічна перевірка пройдена.\nЗбережено: {result}\nМожете одразу описати зміни або написати «Ще раз». Якщо результат підходить — «Затверджую цей спрайт»."
         if profile_id is not None:
             report=self.library.get(row["id"])[2]
             palette=report.get("profile_review",{}).get("palette_advice") or {}
@@ -284,6 +291,7 @@ class SimpleApp:
                 engine=self.get_engine("sprite","general")
         row,path,report=refine_candidate(self.library,engine,selector,prompt,
             english=english,mask=mask,region=region,status=status,stop=self.stop.is_set)
+        self.remember_sprite(row,path)
         self.q.put(('refs_used',None))
         if not report['passed']:
             return 'Локальна правка відхилена: '+', '.join(report['issues'])+'. ID: '+row['id'][:12],path
@@ -293,10 +301,129 @@ class SimpleApp:
         root=Path(os.getenv('KLYVRA_TRAINING_DIR',str(DATA/'LoRA')))
         studio=TrainingStudio(root,ROOT/'reference_assets');studio.seed_all()
         return studio
+    def remember_sprite(self,row,path,spec=None):
+        spec=spec or ArtOptions(**(row.get('conditioning',{}).get('art_spec') or {}))
+        _,_,report=self.library.get(row['id'])
+        self.art_session.remember('sprite',path,row['prompt'],spec,sprite_id=row['id'],
+            model=(report.get('generation') or {}).get('model'))
+
+    def generate_art_image(self,action,prompt_text,refs,status,spec=None):
+        if len(refs)>1:raise ValueError('Прикріпіть до одного власного референсу.')
+        spec=spec or ArtOptions()
+        if spec.size:check_export_memory(spec.size)
+        prompt=translate_prompt(prompt_text,status,self.stop.is_set)
+        if self.trial_lora_base:prompt=STYLE_TRIGGER+', '+prompt
+        folder,info=render_art(self.get_engine(action,spec.model),prompt,refs[0] if refs else None,action,
+            self.output/'art',status,self.stop.is_set,options=spec)
+        source=folder/('equipment.png' if info.get('matte')=='candidate' else 'image.png')
+        self.art_session.remember(action,source,prompt_text,spec,model=(info.get('generation') or {}).get('model'))
+        self.q.put(('refs_used',None))
+        if 'export' not in info:
+            return 'Нативне зображення збережено: '+str(folder)+'; експорт не завершено: '+str(info.get('export_error')),folder/('equipment.png' if info.get('matte')=='candidate' else 'image.png')
+        export=info['export']
+        msg='Збережено: '+str(folder/export['file'])+' • '+ '×'.join(map(str,export['size']))
+        if info.get('refinement',{}).get('status')=='fallback':msg+='\nДругий прохід не завершено; збережено перший.'
+        if export['resampled']:msg+='\nЕкспорт масштабовано з нативного розміру '+ '×'.join(map(str,export['native_size']))+'.'
+        if action=='equipment' and info.get('matte')!='candidate':msg+='\nМаска потребує ручної правки.'
+        if export['alpha_flattened']:msg+='\nФормат не підтримує альфа-канал; прозорий PNG збережено окремо.'
+        return msg+'\nМожете одразу описати наступну зміну або попросити інший варіант.',folder/export['file']
+
+    def natural_request(self,req,refs,status):
+        if req.intent=='infer':
+            context=self.art_session.load()
+            # Do not download a new model for routing. Existing Ollama is optional.
+            req=infer_request(req,context['kind'] if context else None,bool(refs),status)
+            if self.stop.is_set():raise RuntimeError('Операцію зупинено.')
+        intent=req.intent
+        if intent=='ask':return 'Що саме створити або змінити? Просто опишіть результат, який хочете побачити.',None
+        if intent=='missing_target':return 'Спочатку створіть або прикріпіть зображення, яке потрібно змінити.',None
+        if intent=='unsupported_3d':return 'Поки я створюю 2D-зображення і спрайти, а не геометрію 3D-моделей. Можу намалювати концепт або ракурси.',None
+        if intent=='motion':return 'Поки я можу зібрати анімацію з 2–12 готових кадрів або простий цикл спокою одного спрайта. Для ходьби, бою чи іншого руху прикріпіть послідовність кадрів.',None
+        if intent=='animation':
+            return self.perform('animation',(str(req.fps),''),refs,status)
+        if intent=='idle':
+            if refs:return self.perform('idle',(str(req.fps),''),refs,status)
+            row=self.art_session.checked()
+            if row['kind']!='sprite':return 'Для циклу спокою виберіть спрайт на прозорому фоні або прикріпіть один PNG.',None
+            candidate,_,_=self.library.get(row['sprite_id'])
+            if candidate['status']!='approved':return 'Спочатку перегляньте спрайт і напишіть «Затверджую цей спрайт», якщо він підходить.',None
+            return self.perform('idle',(str(req.fps),row['sprite_id']),[],status)
+        if intent=='show':
+            row=self.art_session.checked()
+            return 'Останній результат. Опишіть, що потрібно змінити.',row['path']
+        if intent=='approve':
+            row=self.art_session.checked()
+            if row['kind']!='sprite':return 'Останній результат — не спрайт. Його можна одразу експортувати.',None
+            return self.perform('approve_sprite',(row['sprite_id'],),[],status)
+        if intent=='matte':
+            if len(refs)>1:raise ValueError('Прикріпіть одне зображення.')
+            row=None if refs else self.art_session.checked()
+            source=Path(refs[0]) if refs else row['path']
+            if row and row['kind']=='sprite':
+                with Image.open(source) as im:
+                    already=im.convert('RGBA').getchannel('A').getextrema()==(0,255)
+                if already and not req.settings:
+                    return 'Цей спрайт уже має прозорий фон.',source
+            result=remove_art_background(source,self.output/'mattes',status,self.stop.is_set)
+            # A background cutout is not automatically a reviewed sprite candidate.
+            spec=req.options(ArtOptions())
+            self.art_session.remember('image',result,row['prompt'] if row else 'Прикріплене зображення',spec)
+            self.q.put(('refs_used',None))
+            message='Прозорий PNG збережено окремо. Перевірте краї маски; оригінал не змінено.'
+            if any(k in req.settings for k in ('size','format')):
+                folder,info=export_raster(result,spec,self.output/'exports',self.stop.is_set)
+                if info['alpha_flattened']:message+=' Для обраного формату прозорість замінена білим тлом; PNG збережено.'
+                return message,folder/info['file']
+            return message,result
+        if intent=='export':
+            if len(refs)>1:raise ValueError('Прикріпіть одне зображення для експорту.')
+            row=None if refs else self.art_session.checked()
+            spec=req.options(row['spec'] if row else ArtOptions())
+            if row and row['kind']=='sprite':
+                folder,info=export_sprite(self.library,row['sprite_id'],spec,self.output/'exports',self.stop.is_set)
+            else:
+                source=Path(refs[0]) if refs else row['path']
+                folder,info=export_raster(source,spec,self.output/'exports',self.stop.is_set,snapshot=bool(refs))
+            if row:
+                self.art_session.remember(row['kind'],row['path'],row['prompt'],spec,sprite_id=row.get('sprite_id'),model=row.get('model'))
+            else:
+                self.art_session.remember('image',folder/'source.png','Прикріплене зображення',spec)
+            self.q.put(('refs_used',None))
+            return 'Готово. Збережено без повторної генерації: '+str(folder/info['file'])+' • '+'×'.join(map(str,info['size'])),folder/info['file']
+        if intent not in ('new','edit','repeat'):raise ValueError('Невідомий художній запит.')
+        if intent=='repeat' and refs:raise ValueError('Для повтору не потрібні нові вкладення. Опишіть новий запит із референсом.')
+        row=self.art_session.checked() if intent in ('edit','repeat') and not refs else None
+        kind=row['kind'] if row else req.kind
+        spec=req.options(row['spec'] if row else ArtOptions() if refs and intent=='edit' else None)
+        # A new variant receives a fresh seed unless the user explicitly sets one.
+        if row and 'seed' not in req.settings:spec=replace(spec,seed=None)
+        # User-selected external checkpoint or active LoRA remains authoritative.
+        if spec.model!='auto' and (os.getenv('KLYVRA_GRAPHICS_MODEL') or self.trial_lora_base or (self.engine and self.engine.config.lora)):
+            spec=replace(spec,model='auto')
+        if row and row['kind']=='sprite':
+            parent,registered,_=self.library.get(row['sprite_id'])
+            if registered!=row['path'] or parent['sha256']!=row['sha256']:raise ValueError('Вибраний спрайт не відповідає журналу.')
+            if intent=='repeat' and parent.get('conditioning',{}).get('character_profile'):
+                return self.perform('retry',(parent['id'],),[],status)
+        if intent=='repeat':
+            prompt=row['prompt']
+        elif intent=='edit':
+            # The latest actual image is the conditioning reference. Put the
+            # requested change first; old conflicting words must not dominate.
+            prompt=req.prompt+', збережи решту деталей та композицію референсу'
+        else:prompt=req.prompt
+        status(('Редагую останній результат' if row else 'Створюю зображення')+' • '+{'sprite':'персонаж','image':'ілюстрація','equipment':'окремий предмет'}[kind])
+        if kind=='sprite':
+            return self.generate(prompt,refs,status,art_spec=spec,
+                parent=row.get('sprite_id') if row else None,reference=row['path'] if row else None,
+                identity=row['path'] if row else None)
+        return self.generate_art_image(kind,prompt,[row['path']] if row else refs,status,spec)
+
     def perform(self,action,args,refs,status):
         if action not in ART_ACTIONS or action=='art_only':
             return 'KLYVRA тепер працює лише з графікою. Ігрові проєкти залишені без змін. Напишіть «Допомога».',None
         if action=='help':return ART_HELP,None
+        if action=='natural_art':return self.natural_request(args[0],refs,status)
         if action=='art_outputs':return 'Зображення, екіпірування, анімації та спрайти: '+str(self.output),None
         if action=='sprite_format':
             return self.generate(args[0],refs,status,art_spec=args[1])
@@ -305,23 +432,7 @@ class SimpleApp:
             folder,info=export_sprite(self.library,args[0],args[1],self.output/'exports',self.stop.is_set)
             return 'Експорт: '+str(folder/info['file'])+' • '+ '×'.join(map(str,info['size'])),folder/info['file']
         if action in ('image','equipment'):
-            if len(refs)>1:raise ValueError('Прикріпіть до одного власного референсу.')
-            spec=args[1] if len(args)>1 else ArtOptions()
-            if spec.size:check_export_memory(spec.size)
-            prompt=translate_prompt(args[0],status,self.stop.is_set)
-            if self.trial_lora_base:prompt=STYLE_TRIGGER+', '+prompt
-            folder,info=render_art(self.get_engine(action,spec.model),prompt,refs[0] if refs else None,action,
-                self.output/'art',status,self.stop.is_set,options=spec)
-            self.q.put(('refs_used',None))
-            if 'export' not in info:
-                return 'Нативне зображення збережено: '+str(folder)+'; експорт не завершено: '+str(info.get('export_error')),folder/('equipment.png' if info.get('matte')=='candidate' else 'image.png')
-            export=info['export']
-            msg='Збережено: '+str(folder/export['file'])+' • '+ '×'.join(map(str,export['size']))
-            if info.get('refinement',{}).get('status')=='fallback':msg+='\nДругий прохід не завершено; збережено перший.'
-            if export['resampled']:msg+='\nЕкспорт масштабовано з нативного розміру '+ '×'.join(map(str,export['native_size']))+'.'
-            if action=='equipment' and info.get('matte')!='candidate':msg+='\nМаска потребує ручної правки.'
-            if export['alpha_flattened']:msg+='\nФормат не підтримує альфа-канал; прозорий PNG збережено окремо.'
-            return msg+'\nХудожня перевірка ще потрібна.',folder/export['file']
+            return self.generate_art_image(action,args[0],refs,status,args[1] if len(args)>1 else None)
         if action in ('animation','idle'):
             ids=args[1].replace(',',' ').split() if args[1] else []
             if ids and refs: raise ValueError('Використайте або ID спрайтів, або вкладені кадри.')
@@ -387,7 +498,7 @@ class SimpleApp:
                 raise ValueError("Для затвердженого профілю використайте локальну маску/область або повторіть генерацію профілю.")
             return self.generate(args[1],[],status,parent=row['id'],reference=path,identity=path)
         if action=='retry':
-            row,_,_=self.library.get('')
+            row,_,_=self.library.get(args[0] if args else '')
             options=row.get('conditioning',{})
             if options.get("character_profile"):
                 profile_id=options["character_profile"]
@@ -412,6 +523,7 @@ class SimpleApp:
                 self.release();status('Візуальний аналіз; перше завантаження моделі може тривати.')
                 result=self.analyze(row,path)
                 return 'Орієнтовна оцінка локального ШІ (без автоматичного затвердження):\n'+json.dumps(result,ensure_ascii=False,indent=2),path
+            self.remember_sprite(row,path)
             return f"Спрайт {row['id'][:12]}, стан: {row['status']}, розмір: {report['size'][0]}×{report['size'][1]} px.\nПромпт: {row['prompt']}\nТехнічні зауваження: {', '.join(report.get('issues',[])) or 'немає'}",path
         if action in ('approve_sprite','reject_sprite'):
             row=self.library.review(args[0],action=='approve_sprite',args[1] if len(args)>1 else '')

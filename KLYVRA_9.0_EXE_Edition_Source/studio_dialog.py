@@ -167,7 +167,7 @@ ART_ACTIONS = frozenset(('help','assets','diagnose','show','vision','approve_spr
     'generate','draft_sprite','directed_sprite','wardrobe_export','mask_refine','region_refine','refine','retry',
     'lora','lora_stage','lora_stage_sprite','lora_stage_profile','lora_review','lora_prepare','lora_train',
     'lora_trial','lora_compare','lora_disable','gpu_smoke','image','equipment','animation','idle',
-    'lora_batch','chat','stop','art_only','art_outputs','sprite_format','sprite_export'))
+    'lora_batch','chat','stop','art_only','art_outputs','sprite_format','sprite_export','natural_art'))
 
 def parse_art(text, has_reference=False):
     norm=text.strip().rstrip('!.').strip()
@@ -196,7 +196,19 @@ def parse_art(text, has_reference=False):
     if action not in ART_ACTIONS:return 'art_only',()
     return action,args
 
-ART_HELP="""KLYVRA — локальна художня студія. Керуйте повідомленнями.
+ART_HELP="""KLYVRA — локальна художня студія. Просто опишіть, що хочете побачити.
+
+ПРИКЛАДИ ЗВИЧАЙНИХ ЗАПИТІВ
+• Казковий ліс на світанку, горизонтальне зображення.
+• Намалюй дорослу ельфійку в темно-пурпуровому плащі, на прозорому фоні.
+• Хочу срібний меч із сапфіром.
+• Зроби плащ синім. / Додай золотий візерунок. / Ще раз.
+• Збережи у WebP 1920x1080. / Покажи останнє зображення.
+• Прикріпіть власний референс і напишіть, що змінити.
+Формат, модель та розмір підбираються автоматично; можна уточнити їх у звичайному реченні.
+Для анімацій прикріпіть послідовність кадрів або попросіть простий цикл спокою.
+
+РОЗШИРЕНІ КОМАНДИ (необов'язкові)
 
 ЗОБРАЖЕННЯ І МОДЕЛІ (2D)
 • Згенеруй зображення: опис ілюстрації або фону. Можна прикріпити один власний референс.

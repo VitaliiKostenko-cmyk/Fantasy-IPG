@@ -5,6 +5,10 @@ on:
     paths:
       - 'KLYVRA_9.0_EXE_Edition_Source/art_studio.py'
       - 'KLYVRA_9.0_EXE_Edition_Source/art_options.py'
+      - 'KLYVRA_9.0_EXE_Edition_Source/natural_art.py'
+      - 'KLYVRA_9.0_EXE_Edition_Source/test_natural_art.py'
+      - 'KLYVRA_9.0_EXE_Edition_Source/chat_engine.py'
+      - 'KLYVRA_9.0_EXE_Edition_Source/test_studio_desktop.py'
       - 'KLYVRA_9.0_EXE_Edition_Source/art_quality_trial.py'
       - 'KLYVRA_9.0_EXE_Edition_Source/local_engine.py'
       - 'KLYVRA_9.0_EXE_Edition_Source/test_art_options.py'
@@ -36,7 +40,7 @@ jobs:
       - name: Art operations and actual tiny SDXL/LoRA contracts
         env:
           KLYVRA_REQUIRE_DIFFUSERS: '1'
-        run: python -m unittest -v test_art_studio test_art_options test_studio_assets test_lora_readiness test_lora_pilot test_diffusers_contract test_real_diffusion test_studio_1025
+        run: python -m unittest -v test_art_studio test_art_options test_natural_art test_studio_assets test_lora_readiness test_lora_pilot test_diffusers_contract test_real_diffusion test_studio_1025
   windows-desktop:
     runs-on: windows-2022
     timeout-minutes: 15
@@ -53,8 +57,10 @@ jobs:
       - name: Actual Windows Tk desktop, animation and route checks
         env:
           KLYVRA_DESKTOP_SMOKE: '1'
-        run: python -m unittest -v test_art_studio test_art_options test_studio_desktop test_installer_paths
+        run: python -m unittest -v test_art_studio test_art_options test_natural_art test_studio_desktop test_installer_paths
   pretrained-art-quality:
+    # Opt-in, since hosted CPU runners previously failed the full-checkpoint RAM preflight.
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     defaults:

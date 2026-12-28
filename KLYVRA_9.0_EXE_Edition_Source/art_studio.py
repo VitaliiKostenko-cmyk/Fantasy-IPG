@@ -132,6 +132,61 @@ def export_sprite(library, selector, options, root, stop=lambda:False):
     folder=_publish(root,build)
     return folder,json.loads((folder/'report.json').read_text(encoding='utf-8'))
 
+def export_raster(source, options, root, stop=lambda:False, *, snapshot=False):
+    """Reformat an existing illustration or owned attachment without diffusion."""
+    from art_options import save_export,check_export_memory
+    from PIL import ImageOps
+    source=Path(source);source_hash=digest(source)
+    def build(folder):
+        if stop():raise RuntimeError('Операцію зупинено.')
+        with Image.open(source) as im:
+            check_export_memory(im.size)
+            rgba=ImageOps.exif_transpose(im).convert('RGBA')
+        alpha=rgba.getchannel('A').getextrema()[0]!=255
+        if snapshot:rgba.save(folder/'source.png')
+        output,meta=save_export(rgba,folder,options,alpha=alpha)
+        if digest(source)!=source_hash:raise ValueError('Вихідне зображення змінилося.')
+        if stop():raise RuntimeError('Операцію зупинено.')
+        meta.update(file=output.name,sha256=digest(output),source_sha256=source_hash)
+        (folder/'report.json').write_text(json.dumps(meta,ensure_ascii=False,indent=2),encoding='utf-8')
+    folder=_publish(root,build)
+    return folder,json.loads((folder/'report.json').read_text(encoding='utf-8'))
+
+def remove_art_background(source, root, status=lambda _:None, stop=lambda:False):
+    """Attempt alpha segmentation without replacing the original or inventing a mask."""
+    from sprite_matte import matte_plain_background,looks_like_filled_panel
+    from local_engine import open_image
+    source=Path(source);sha=digest(source)
+    im=open_image(source)
+    def valid(alpha):
+        count=alpha.point(lambda x:255 if x>=128 else 0).histogram()[255]
+        return alpha.getextrema()[0]==0 and count>0 and count<im.width*im.height*.98 and not looks_like_filled_panel(alpha)
+    if stop():raise RuntimeError('Операцію зупинено.')
+    alpha=im.getchannel('A')
+    if valid(alpha):method='existing_alpha'
+    else:
+        try:
+            candidate,audit=matte_plain_background(im)
+            alpha=candidate.getchannel('A')
+            if not valid(alpha):raise ValueError('Ненадійна маска.')
+            method='border_connected_color'
+        except ValueError:
+            status('Відокремлюю об’єкт від складного фону локально…')
+            try:
+                from rembg import remove,new_session
+                result=remove(im.convert('RGB'),session=new_session('isnet-general-use',providers=['CPUExecutionProvider'])).convert('RGBA')
+                if result.size!=im.size or not valid(result.getchannel('A')):raise ValueError('Ненадійна маска.')
+                alpha=result.getchannel('A');method='isnet-general-use'
+            except Exception as exc:raise ValueError('Не вдалося надійно видалити фон. Оригінал збережено; спробуйте простіше тло або локальну маску.') from exc
+    if stop():raise RuntimeError('Операцію зупинено.')
+    im.putalpha(alpha)
+    def build(folder):
+        if digest(source)!=sha:raise ValueError('Вихідне зображення змінилося.')
+        target=folder/'transparent.png';im.save(target)
+        (folder/'report.json').write_text(json.dumps({'method':method,'source_sha256':sha,'candidate_sha256':digest(target),'art_review':'pending'},ensure_ascii=False),encoding='utf-8')
+        if stop():raise RuntimeError('Операцію зупинено.')
+    return _publish(root,build)/'transparent.png'
+
 def approved_frame(library, selector):
     row,path,_=library.get(selector)
     if row['status']!='approved': raise ValueError('Спочатку затвердьте спрайт '+row['id'][:12]+'.')
