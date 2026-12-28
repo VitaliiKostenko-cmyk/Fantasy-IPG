@@ -21,7 +21,15 @@ class AnchorTests(unittest.TestCase):
             p=Path(td);Image.new('RGB',FRAME).save(p/'raw.png');Image.new('RGB',(768,768)).save(p/'identity_full.png')
             with self.assertRaisesRegex(ValueError,'exact'):load_source(p)
     def test_ab_only_ip(self):
-        a,b=ANCHOR_TRIALS.values()
+        a,b=(ANCHOR_TRIALS[k] for k in ("guard-anchor-edit","guard-anchor-ip"))
         for k in a:
             if k!='ip':self.assertEqual(a[k],b[k])
         self.assertFalse(a['ip']);self.assertTrue(b['ip'])
+
+    def test_detail_trial_is_explicit(self):
+        spec=ANCHOR_TRIALS["guard-anchor-detail"]
+        self.assertEqual(spec["size"],FRAME)
+        self.assertGreater(spec["steps"],ANCHOR_TRIALS["guard-anchor-edit"]["steps"])
+        self.assertGreater(spec["strength"],ANCHOR_TRIALS["guard-anchor-edit"]["strength"])
+        self.assertIn("expressive face",spec["prompt"])
+        self.assertFalse(spec["ip"])

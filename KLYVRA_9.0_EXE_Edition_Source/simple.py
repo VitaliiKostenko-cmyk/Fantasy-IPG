@@ -260,13 +260,23 @@ class SimpleApp:
         if action in ('project_create','project_select'):
             self.release()
             if action=='project_create':
-                row,root=self.projects.create(args[0],args[1]); ident=row['id']
+                row,root=self.projects.create('shopkeeper',args[1]); ident=row['id']
             else:ident=args[0].lower()
             dev=self.legacy_dev if ident=='legacy' else self.projects.developer(ident)
             self.projects.select(ident)
             self.project_id=ident;self.dev=dev
             entry=dev.path(dev.entry or 'Fantasy_IPG_2_Alpha_004.html')
             return 'Активний проєкт: '+ident+'\nФайл гри: '+str(entry)+'\nНапишіть «Перевір проєкт» або завдання розробки.',None
+        if action=='project_upgrade_shopkeeper':
+            if self.project_id=='legacy':raise ValueError('Спочатку оберіть Shopkeeper.')
+            changed=self.projects.upgrade_shopkeeper(self.project_id)
+            self.dev=self.projects.developer(self.project_id)
+            return ('Оновлено єдину гру. Резервна копія збережена; старий сейв можна відновити.' if changed else 'Shopkeeper уже оновлений.'),None
+        if action=='project_bind_npc':
+            if self.project_id=='legacy':raise ValueError('Спочатку оберіть Shopkeeper.')
+            from autonomous import browser_check
+            path=self.projects.bind_npc(self.project_id,args[1].lower(),self.library,args[0],lambda p:browser_check(p,'shopkeeper'))
+            return 'Затверджений спрайт NPC інтегровано: '+str(path),None
         if action=='project_check':
             from autonomous import browser_check
             entry=self.dev.path(self.dev.entry or 'Fantasy_IPG_2_Alpha_004.html')

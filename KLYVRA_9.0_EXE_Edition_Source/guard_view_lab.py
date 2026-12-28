@@ -58,6 +58,9 @@ ANCHOR_NEGATIVE = "nsfw, nude, child, chibi, cropped, extra limbs, extra hands, 
 ANCHOR_TRIALS = {
     "guard-anchor-edit":dict(mode="edit",size=(640,960),steps=24,strength=.42,seed=757,prompt=ANCHOR_PROMPT,negative=ANCHOR_NEGATIVE,view="left_profile",ip=False),
     "guard-anchor-ip":dict(mode="edit",size=(640,960),steps=24,strength=.42,seed=757,prompt=ANCHOR_PROMPT,negative=ANCHOR_NEGATIVE,view="left_profile",ip=True,ip_scale=.40),
+    "guard-anchor-detail":dict(mode="edit",size=(640,960),steps=28,strength=.50,seed=757,
+        prompt="masterpiece, full body, side view, adult woman, indigo bob, clear gray eye, defined nose, expressive face, navy quilted jacket, gold clasps, gray trousers, matching black boots, thin clean lineart, crisp cel shading, pink backdrop",
+        negative=ANCHOR_NEGATIVE,view="left_profile",ip=False),
 }
 
 def trial_spec(trial):

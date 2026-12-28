@@ -7,7 +7,7 @@ from pathlib import Path
 from uuid import uuid4
 
 KINDS = {
-    'shopkeeper': 'Оригінальна гра про торгівлю: закупівля, склад, продаж, економіка, баланс.',
+    'shopkeeper': 'Оригінальна гра про торгівлю, спільний інвентар, NPC, економіку, дослідження, бої, прогресію та збереження.',
     'adventure': 'Оригінальна пригодницька гра: дослідження, покрокові битви, нагороди, відновлення.',
 }
 
@@ -235,7 +235,7 @@ for(const button of document.querySelectorAll('button[data-action]')){
   });
 }
 """
-def starter(kind, title, project_id=None):
+def legacy_starter(kind, title, project_id=None):
     if kind not in KINDS:
         raise ValueError('Невідомий жанр')
     project_id=project_id or uuid4().hex[:12]
@@ -251,6 +251,18 @@ def starter(kind, title, project_id=None):
         script=ADVENTURE
     controls=''.join(f'<button id="{key}" data-action="{key}">{label}</button>' for key,label in buttons+[('save','Зберегти'),('load','Завантажити'),('reset','Почати заново')])
     return f'<!doctype html><html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{name}</title><style>{CSS}</style></head><body><header><h1>{name}</h1><p>{desc}</p></header><main><p id="stats" aria-live="polite"></p>{controls}<p id="log" aria-live="polite">Готово до початку.</p></main><footer>Локальний ігровий прототип KLYVRA</footer><script>const PROJECT_ID={json.dumps(project_id)};{script}{COMMON}</script></body></html>'
+
+
+def starter(kind, title, project_id=None):
+    """All new Shopkeeper workspaces use the unified game; retain legacy readers."""
+    if kind != 'shopkeeper':
+        return legacy_starter(kind,title,project_id)
+    project_id=project_id or uuid4().hex[:12]
+    if not re.fullmatch(r'[a-f0-9]{12}',project_id):
+        raise ValueError('Невалідний ID проєкту')
+    from shopkeeper_world import build
+    return build(title,project_id)
+
 
 class Projects:
     def __init__(self, root):
@@ -293,6 +305,79 @@ class Projects:
             raise
         return row,game
 
+    def upgrade_shopkeeper(self,ident):
+        """Explicit safe upgrade only if the starter was never customized."""
+        row,game=self.get(ident)
+        if row['kind']!='shopkeeper':raise ValueError('Оберіть наявний Shopkeeper.')
+        entry=game/'index.html'
+        if entry.is_symlink():raise ValueError('Недозволений шлях гри')
+        old=entry.read_text(encoding='utf-8')
+        new=starter('shopkeeper',row['title'],ident)
+        if old==new:return False
+        if old!=legacy_starter('shopkeeper',row['title'],ident):
+            raise ValueError('Власні зміни або інша версія прототипу: автоматичне оновлення зупинено.')
+        backup=game.parent/'index.pre-unified.html'
+        if backup.exists():raise ValueError('Резервна копія вже існує; оновлення зупинено.')
+        with backup.open('x',encoding='utf-8') as f:f.write(old)
+        tmp=game/('upgrade-'+uuid4().hex+'.tmp')
+        try:
+            tmp.write_text(new,encoding='utf-8')
+            tmp.replace(entry)
+        finally:tmp.unlink(missing_ok=True)
+        return True
+
+    def bind_npc(self,ident,npc,library,selector,check):
+        """Explicit integration of a hash-bound, human-approved original profile."""
+        from studio_assets import digest,atomic_copy
+        from PIL import Image
+        profiles={'guard':'guard','merchant':'klyvra_dark_elf','innkeeper':'bartender'}
+        row,game=self.get(ident)
+        if row['kind']!='shopkeeper' or npc not in profiles:raise ValueError('Оберіть Shopkeeper та guard, merchant або innkeeper.')
+        candidate,path,report=library.get(selector)
+        if candidate.get('status')!='approved' or not (candidate.get('review') or {}).get('human'):
+            raise ValueError('Потрібне явне затвердження спрайта.')
+        library._verified(candidate,require_pass=True)
+        if (report.get('generation') or {}).get('character_profile')!=profiles[npc]:
+            raise ValueError('Спрайт не відповідає оригінальному профілю NPC.')
+        with Image.open(path) as im:
+            if im.mode!='RGBA':raise ValueError('Потрібен спрайт RGBA.')
+        entry=game/'index.html'
+        if entry.is_symlink():raise ValueError('Недозволений шлях гри.')
+        old=entry.read_text(encoding='utf-8')
+        pattern=r'const NPC_ART=(\{[^\n]*\}); // KLYVRA_NPC_ART'
+        matches=list(re.finditer(pattern,old))
+        if len(matches)!=1:raise ValueError('Не знайдено єдиний маркер NPC.')
+        manifest=json.loads(matches[0].group(1))
+        name=npc+'-'+candidate['sha256']+'.png'
+        assets=game/'assets'
+        if assets.is_symlink():raise ValueError('Недозволений шлях ресурсів.')
+        assets.mkdir(exist_ok=True)
+        dest=assets/name
+        if dest.is_symlink() or (dest.exists() and digest(dest)!=candidate['sha256']):
+            raise ValueError('Конфлікт файла ресурсу.')
+        created=not dest.exists()
+        if created:
+            atomic_copy(path,dest)
+            if digest(dest)!=candidate['sha256']:
+                dest.unlink();raise ValueError('Файл змінено під час копіювання.')
+        manifest[npc]='assets/'+name
+        new=old[:matches[0].start()]+'const NPC_ART='+json.dumps(manifest,separators=(',',':'))+'; // KLYVRA_NPC_ART'+old[matches[0].end():]
+        backup=game.parent/('npc-backup-'+uuid4().hex+'.html')
+        tmp=game/('npc-'+uuid4().hex+'.tmp')
+        try:
+            backup.write_text(old,encoding='utf-8')
+            tmp.write_text(new,encoding='utf-8')
+            if entry.read_text(encoding='utf-8')!=old:raise ValueError('Гра змінилася під час підготовки.')
+            tmp.replace(entry)
+            check(entry)
+            if entry.read_text(encoding='utf-8')!=new:raise ValueError('Гра змінилася під час тесту.')
+        except Exception:
+            if entry.read_text(encoding='utf-8')==new:atomic_copy(backup,entry)
+            if created and entry.read_text(encoding='utf-8')==old:dest.unlink(missing_ok=True)
+            raise
+        finally:tmp.unlink(missing_ok=True)
+        return dest
+
     def list(self):
         return [self.get(f.name)[0] for f in sorted(self.root.iterdir()) if f.is_dir() and re.fullmatch(r'[a-f0-9]{12}',f.name)]
 
@@ -319,6 +404,9 @@ class Projects:
 
 def verify_game(page,kind):
     """Core interaction checks; not just loading a page. Fresh browser per test."""
+    if kind=='shopkeeper' and page.evaluate("typeof WORLD_SCHEMA !== 'undefined' && WORLD_SCHEMA === 4"):
+        from shopkeeper_world import verify_world
+        return verify_world(page)
     if kind=='shopkeeper':
         page.click('#buy'); assert 'Монети: 35 | Зілля: 3' in page.locator('#stats').inner_text()
         page.click('#sell'); assert 'Монети: 43 | Зілля: 2' in page.locator('#stats').inner_text()

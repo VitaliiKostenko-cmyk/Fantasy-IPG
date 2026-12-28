@@ -4,7 +4,7 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
-from game_projects import Projects, SHOP, ADVENTURE, starter
+from game_projects import Projects, SHOP, ADVENTURE, starter, legacy_starter
 from studio_dialog import parse
 from autonomous import Autonomous
 
@@ -193,7 +193,8 @@ class CostumeQualityPresetTests(unittest.TestCase):
             browser=launch_chromium(pw)
             try:
                 for kind in ("shopkeeper","adventure"):
-                    _,root=projects.create(kind,kind)
+                    row,root=projects.create(kind,kind)
+                    (root/'index.html').write_text(legacy_starter(kind,kind,row['id']),encoding='utf-8')
                     page=browser.new_page()
                     errors=[]
                     page.on("pageerror",lambda err:errors.append(str(err)))
