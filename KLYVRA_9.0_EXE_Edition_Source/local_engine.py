@@ -834,7 +834,7 @@ class LocalEngine:
     def render(self, prompt, status=lambda s: None, *, reference=None, mask=None,
                control=None, identity=None, strength=.35, seed=None, sprite=True,
                preserve_alpha=True, size=None, steps=None, guidance_scale=None, single_character=False,
-               negative_detail="", framing_retry=False, view=None, pose=None, draft=False, stop=lambda:False, profile_id=None, design_profile=None, design_variant=None):
+               negative_detail="", framing_retry=False, view=None, pose=None, draft=False, stop=lambda:False, profile_id=None, design_profile=None, design_variant=None, guard_trial=None):
         if stop(): raise GenerationCancelled("Генерацію зупинено.")
         requested_size = tuple(size) if size is not None else None
         if requested_size is not None and (len(requested_size) != 2 or any(
@@ -855,6 +855,11 @@ class LocalEngine:
                 or any(x is not None for x in (reference,mask,control,identity,view,pose))
                 or self.config.lora or design_variant not in (*TRIALS.values(),"cel","native_anime") or prompt!=design_prompt(design_profile,design_variant)):
                 raise ValueError("Experimental original design requires standalone SDXL text-only generation")
+        if guard_trial is not None:
+            from guard_view_lab import validate_request
+            if sprite or single_character or draft or any(x is not None for x in (control,mask,view,pose,profile_id,design_profile,design_variant)):
+                raise ValueError("Guard lab requires standalone controlled text/img2img")
+            validate_request(self.config,guard_trial,prompt,reference,identity,requested_size,steps,seed,strength,guidance_scale)
         if type(draft) is not bool:
             raise ValueError("draft must be boolean")
         if draft:
@@ -1048,6 +1053,9 @@ class LocalEngine:
                     if design_profile is not None:
                         from original_design_lab import design_conditioning
                         kwargs.update(design_conditioning(pipe,design_profile,design_variant))
+                    if guard_trial is not None:
+                        from guard_view_lab import conditioning
+                        kwargs.update(conditioning(pipe,guard_trial))
                     # Keep the actual conditioning strings for reproducible audit, even when
                     # the pipeline is called with embeddings instead of text.
                     conditioning = {k: kwargs[k] for k in ("prompt","prompt_2","negative_prompt","negative_prompt_2","guidance_scale") if k in kwargs}
@@ -1101,6 +1109,10 @@ class LocalEngine:
                                      profile_conditioning_revision=(__import__("character_profiles").PROFILE_CONDITIONING_REVISION if profile_id else None),
                                      design_profile=design_profile, design_variant=design_variant,
                                      design_revision=(__import__("native_design_lab").REVISION if design_variant=="native_anime" else __import__("cel_design_lab").REVISION if design_variant=="cel" else __import__("original_design_lab").REVISION if design_profile else None),
+                                     guard_trial=guard_trial,
+                                     guard_revision=(__import__("guard_view_lab").REVISION if guard_trial else None),
+                                     reference_pixel_sha256=hashlib.sha256(src.tobytes()).hexdigest() if src is not None else None,
+                                     identity_pixel_sha256=hashlib.sha256(ident.tobytes()).hexdigest() if ident is not None else None,
                                      composition_draft=draft, draft_pixel_sha256=draft_hash, draft_revision=draft_revision,
                                      draft_wide_margin=bool(draft and framing_retry),
                                      img2img_strength=strength if mode in ("edit","mask") else None,
