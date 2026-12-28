@@ -131,8 +131,8 @@ class NaturalPipelineTests(unittest.TestCase):
         with patch.object(self.app,"generate",return_value=("done",p)) as gen:
             self.submit("Зроби плащ синім")
             self.assertEqual(gen.call_args.kwargs["parent"],row["id"])
-            self.assertEqual(gen.call_args.kwargs["reference"],p)
-            self.assertEqual(gen.call_args.kwargs["identity"],p)
+            self.assertEqual(gen.call_args.kwargs["reference"],p.resolve())
+            self.assertEqual(gen.call_args.kwargs["identity"],p.resolve())
         self.submit("Затверджую цей спрайт")
         self.assertEqual(self.app.library.get(row["id"])[0]["status"],"approved")
     def test_changed_context_stops_before_generation(self):
