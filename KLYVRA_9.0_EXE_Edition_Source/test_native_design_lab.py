@@ -73,6 +73,20 @@ class NativeTests(unittest.TestCase):
             self.assertFalse(q["passed"])
             self.assertIn("independent_matte_unavailable",q["issues"])
 
+    def test_recovery_keeps_cloth_and_never_promotes_conflict(self):
+        from native_matte import recover_flat_foreground
+        im=picture().convert("RGBA")
+        # Mask has a significant hole inside the tunic; original is intact.
+        mask=exact_mask(im)
+        ImageDraw.Draw(mask).rectangle((70,90,120,145),fill=0)
+        seg=im.copy();seg.putalpha(mask)
+        repaired,audit=recover_flat_foreground(im,seg)
+        self.assertGreater(audit["restored_pixels"],1000)
+        self.assertEqual(repaired.getchannel("A").getpixel((90,110)),255)
+        self.assertEqual(repaired.getchannel("A").getpixel((5,5)),0)
+        self.assertEqual(repaired.convert("RGB").tobytes(),im.convert("RGB").tobytes())
+        self.assertTrue(audit["manual_review_required"])
+
     def test_disagreement_is_not_auto_approved(self):
         im=picture()
         def disagree(raw):

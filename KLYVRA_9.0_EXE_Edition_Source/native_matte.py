@@ -34,6 +34,48 @@ def inspect(candidate, raw_edges):
     return qc
 
 
+def recover_flat_foreground(raw, segment):
+    """Diagnostic reconstruction of opaque flat-art regions missed by ISNet.
+
+    Keep only non-background connected components supported by ISNet. Require
+    uniform inset background samples and stability across two color thresholds.
+    This is never automatic art approval, and does not synthesize pixels.
+    """
+    from scipy.ndimage import label
+    rgb=np.asarray(raw.convert("RGB"),dtype=np.int16)
+    h,w=rgb.shape[:2]
+    if min(w,h)<128 or raw.size!=segment.size:
+        raise ValueError("Recovery requires matching original and mask")
+    a,b=max(2,w//25),max(3,w//12)
+    margin=max(3,h//100)
+    strips=np.concatenate([rgb[margin:-margin,a:b].reshape(-1,3),
+                           rgb[margin:-margin,-b:-a].reshape(-1,3)])
+    bg=np.median(strips,axis=0)
+    dist=np.max(np.abs(rgb-bg),axis=2)
+    if np.quantile(np.max(np.abs(strips-bg),axis=1),.99)>12:
+        raise ValueError("Inset backdrop not uniform")
+    support=np.asarray(segment.getchannel("A"))>=128
+    if not support.any():
+        raise ValueError("ISNet support is empty")
+    def reconstruct(t):
+        labels,n=label(dist>t,structure=np.ones((3,3)))
+        sizes=np.bincount(labels.ravel(),minlength=n+1)
+        overlap=np.bincount(labels[support],minlength=n+1)
+        keep=np.where(overlap>=np.maximum(20,sizes*.12))[0]
+        return np.isin(labels,keep[keep>0])
+    strict,loose=reconstruct(18),reconstruct(28)
+    if not strict.any() or np.count_nonzero(strict^loose)/np.count_nonzero(strict|loose)>.035:
+        raise ValueError("Reconstruction threshold unstable")
+    if np.count_nonzero(strict&support)/np.count_nonzero(support)<.97:
+        raise ValueError("Recovery loses significant ISNet foreground")
+    recovered=int(np.count_nonzero(strict&~support))
+    if recovered<.03*np.count_nonzero(support):
+        raise ValueError("No substantial missing foreground")
+    result=raw.copy();result.putalpha(Image.fromarray(np.uint8(strict)*255))
+    return result,{"restored_pixels":recovered,"background_rgb":bg.tolist(),
+                   "manual_review_required":True,"thresholds":[18,28],
+                   "rgb_preserved":True}
+
 def evaluate_mattes(raw, out, *, segmenter=None):
     raw=raw.convert("RGBA")
     if raw.getchannel("A").getextrema()!=(255,255):
@@ -78,6 +120,16 @@ def evaluate_mattes(raw, out, *, segmenter=None):
         audit["mask_iou"]=round(np.count_nonzero(c&s)/max(1,union),5)
         audit["color_only_fraction"]=round(np.count_nonzero(c&~s)/max(1,np.count_nonzero(c)),5)
         audit["segment_only_fraction"]=round(np.count_nonzero(s&~c)/max(1,np.count_nonzero(s)),5)
+    # Offer a conservative diagnostic reconstruction if opaque clothing has
+    # vanished from ISNet. Do not promote a conflicting mask to game approval.
+    if seg is not None and (color is None or audit.get("mask_iou",1)<.92):
+        try:
+            repaired,repair_audit=recover_flat_foreground(raw,seg)
+            repaired.save(out/"foreground_recovery.png")
+            repair_audit["qc"]=inspect(repaired,edges)
+            audit["foreground_recovery"]=repair_audit
+        except (ValueError,ImportError) as exc:
+            audit["foreground_recovery_error"]=str(exc)
     # Prefer valid segmented candidate only where color was invalid or both agree.
     # Otherwise keep the known color candidate and explicitly block approval.
     if sq and sq["passed"] and (not cq or not cq["passed"] or audit.get("mask_iou",0)>=.92):
@@ -93,6 +145,8 @@ def evaluate_mattes(raw, out, *, segmenter=None):
         qc["issues"].append("independent_matte_unavailable")
     if cq and sq and cq["passed"] and sq["passed"] and audit["mask_iou"]<.92:
         qc["issues"].append("matte_disagreement")
+    if audit.get("foreground_recovery") and color is None:
+        qc["issues"].append("possible_segment_foreground_loss")
     qc["passed"]=not qc["issues"]
     if candidate.convert("RGB").tobytes()!=raw.convert("RGB").tobytes():
         raise RuntimeError("RGB invariant violated")
