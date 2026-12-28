@@ -51,8 +51,17 @@ WIDE_TRIALS = {
         view="original_pose",ip=False,negative=WIDE_NEGATIVE),
 }
 
+# One repaired original pose guide, fixed seed/resolution/strength, optional
+# full-frame IP identity. A/B changes only the conditioning method.
+ANCHOR_PROMPT = "masterpiece, full body, head to toe, side view, adult woman, indigo bob, gray eyes, navy quilted jacket, gold clasps, gray trousers, matching black leather boots, clean thin lineart, two tone cel shading, plain pink backdrop"
+ANCHOR_NEGATIVE = "nsfw, nude, child, chibi, cropped, extra limbs, extra hands, mismatched boots, purple boots, ground shadow, blurry, 3d, photo, text, watermark"
+ANCHOR_TRIALS = {
+    "guard-anchor-edit":dict(mode="edit",size=(640,960),steps=24,strength=.42,seed=757,prompt=ANCHOR_PROMPT,negative=ANCHOR_NEGATIVE,view="left_profile",ip=False),
+    "guard-anchor-ip":dict(mode="edit",size=(640,960),steps=24,strength=.42,seed=757,prompt=ANCHOR_PROMPT,negative=ANCHOR_NEGATIVE,view="left_profile",ip=True,ip_scale=.40),
+}
+
 def trial_spec(trial):
-    return (TRIALS | FACE_TRIALS | WIDE_TRIALS)[trial]
+    return (TRIALS | FACE_TRIALS | WIDE_TRIALS | ANCHOR_TRIALS)[trial]
 
 def file_sha(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
