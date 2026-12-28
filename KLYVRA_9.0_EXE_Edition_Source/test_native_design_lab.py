@@ -105,6 +105,23 @@ class NativeTests(unittest.TestCase):
             self.assertEqual(c.getchannel("A").getpixel((96,240)),0)
             self.assertEqual(c.convert("RGB").tobytes(),im.convert("RGB").tobytes())
 
+    def test_enclosed_recovery_corrects_ghosted_opaque_interior(self):
+        im=picture().convert("RGBA")
+        def segment(raw):
+            mask=exact_mask(raw)
+            d=ImageDraw.Draw(mask)
+            d.rectangle((68,83,120,145),fill=0)
+            d.rectangle((71,151,103,172),fill=180)
+            return mask
+        with tempfile.TemporaryDirectory() as td:
+            c,m,q,a=evaluate_mattes(im,td,segmenter=segment)
+            self.assertEqual(m,"isnet_enclosed_color_recovery")
+            self.assertGreater(a["enclosed_recovery"]["interior_soft_alpha_corrected"],100)
+            self.assertEqual(c.getchannel("A").getpixel((85,160)),255)
+            self.assertEqual(c.getchannel("A").getpixel((96,240)),0)
+            self.assertTrue(q["passed"])
+            self.assertEqual(c.convert("RGB").tobytes(),im.convert("RGB").tobytes())
+
     def test_enclosed_recovery_rejects_edge_loss(self):
         from native_matte import restore_enclosed_color_gaps
         im=picture().convert("RGBA")

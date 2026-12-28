@@ -110,15 +110,25 @@ def restore_enclosed_color_gaps(raw, color, segment):
     # Restore neighboring soft numerical tails, but never outside the core.
     restore_area=binary_dilation(restored,iterations=2)&(distance>=3)&(contrast>14)
     alpha=sa.copy();alpha[restore_area]=np.maximum(alpha[restore_area],ca[restore_area])
+    # ISNet can also leave ghosted opacity across intact opaque cloth/skin.
+    # Correct only where BOTH masks classify foreground, the flat background
+    # color evidence is strong, and the pixel is safely interior to the silhouette.
+    # Feather from 3 to 8 pixels so the outer antialiased edge is untouched.
+    before_core=alpha.copy()
+    valid=(ca==255)&(alpha>=128)&(contrast>14)&(distance>=3)
+    weight=np.clip((distance-3)/5,0,1)
+    target=np.rint(alpha.astype(float)+(255-alpha.astype(float))*weight).astype(np.uint8)
+    alpha[valid]=target[valid]
     candidate=raw.copy();candidate.putalpha(Image.fromarray(alpha))
     bmask=alpha>=128
     before_iou=np.count_nonzero(c&s)/max(1,np.count_nonzero(c|s))
     after_iou=np.count_nonzero(c&bmask)/max(1,np.count_nonzero(c|bmask))
     if after_iou<.92 or after_iou<=before_iou:
         raise ValueError("Enclosed recovery does not reconcile masks")
-    return candidate,{"method":"enclosed_color_gap_v1","components":records,
+    return candidate,{"method":"enclosed_color_gap_v2","components":records,
         "pixels_restored":int(np.count_nonzero((alpha>sa)&(sa<128))),
-        "fully_transparent_to_opaque":int(np.count_nonzero((sa==0)&(alpha==255))),"alpha_changed_pixels":int(np.count_nonzero(alpha!=sa)),
+        "fully_transparent_to_opaque":int(np.count_nonzero((sa==0)&(alpha==255))),
+        "interior_soft_alpha_corrected":int(np.count_nonzero(alpha!=before_core)),"alpha_changed_pixels":int(np.count_nonzero(alpha!=sa)),
         "iou_before":round(before_iou,5),"iou_after":round(after_iou,5),
         "rgb_preserved":True,"manual_review_required":True}
 
