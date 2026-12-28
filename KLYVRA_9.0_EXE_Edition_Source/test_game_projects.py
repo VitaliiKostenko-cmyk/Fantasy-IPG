@@ -162,6 +162,16 @@ class CostumeQualityPresetTests(unittest.TestCase):
             p=subprocess.run(['node','-e',"const assert=require('node:assert/strict');"+code+check],capture_output=True,text=True,timeout=10)
             self.assertEqual(p.returncode,0,p.stderr)
 
+    @unittest.skipUnless(shutil.which('node'),'Node required')
+    def test_settlement_and_safe_tactics(self):
+        cases=[
+            (SHOP,"let s={...initial(),stock:6};assert.deepEqual(settlement(s),{contract:2,sales:4,qty:6,revenue:52});[s]=action(s,'settle');assert.equal(s.gold,92);assert.equal(s.stock,0);assert.equal(s.demand,0);assert.equal(s.contracts,1);let old=s;[s]=action(s,'settle');assert.deepEqual(s,old);s={...initial(),stock:1};assert.equal(settlement(s).contract,0);"),
+            (ADVENTURE,"let s={...initial(),foe:8,steps:1};let p=combatPlan(s);assert.equal(p.hp,12);while(s.foe>0){let old=s;[s]=action(s,'tactic');assert(s.foe<old.foe)}assert.equal(s.hp,p.hp);assert.equal(s.wins,1);s={...initial(),hp:1,foe:12,focus:0};assert.equal(combatPlan(s),null);let old=s;[s]=action(s,'tactic');assert.deepEqual(s,old);")
+        ]
+        for source,check in cases:
+            proc=subprocess.run(['node','-e',"const assert=require('node:assert/strict');"+source+check],capture_output=True,text=True,timeout=10)
+            self.assertEqual(proc.returncode,0,proc.stderr)
+
     @unittest.skipUnless(__import__('os').environ.get('KLYVRA_PROJECT_BROWSER')=='1','Requires real Chromium')
     def test_browser_progression(self):
         from playwright.sync_api import sync_playwright
@@ -286,6 +296,16 @@ class CostumeQualityPresetTests(unittest.TestCase):
                         self.assertIn("−4 ворогу, −1 HP",page.locator("#precision").inner_text())
                         page.click("#precision")
                         self.assertIn("Здоров’я: 11/12 | Вартовий: 2",page.locator("#stats").inner_text())
+                    page.click("#reset")
+                    if kind=="shopkeeper":
+                        page.click("#plan_order");page.click("#settle")
+                        self.assertIn("Монети: 74 | Зілля: 0",page.locator("#stats").inner_text())
+                        self.assertTrue(page.locator("#settle").is_disabled())
+                    else:
+                        page.click("#explore");self.assertIn("HP 12/12",page.locator("#tactic").inner_text())
+                        page.click("#tactic")
+                        self.assertIn("Вартовий: 0",page.locator("#stats").inner_text())
+                        self.assertTrue(page.locator("#tactic").is_disabled())
                     snapshot=page.locator("#stats").inner_text()
                     page.click("#save");page.reload();page.click("#load")
                     self.assertEqual(snapshot,page.locator("#stats").inner_text())

@@ -8,7 +8,7 @@ on:
         type: choice
         description: Select original-art trial
         default: all
-        options: [all, face, costume, forest, tailor, portrait, forest-guide, forest-retouch, forest-textwide, forest-anatomy, forest-limbs, design-shared, design-split, cel-base, cel-anime, cel-guard, native-forest, native-guard, native-matte, native-forest-matte, guard-polish, guard-text-profile, guard-ip-profile, guard-face-gentle, guard-face-strong, guard-face-neutral, guard-matte, guard-wide-profile, guard-wide-polish]
+        options: [all, face, costume, forest, tailor, portrait, forest-guide, forest-retouch, forest-textwide, forest-anatomy, forest-limbs, design-shared, design-split, cel-base, cel-anime, cel-guard, native-forest, native-guard, native-matte, native-forest-matte, guard-polish, guard-text-profile, guard-ip-profile, guard-face-gentle, guard-face-strong, guard-face-neutral, guard-matte, guard-wide-profile, guard-wide-polish, guard-profile-matte]
 permissions:
   contents: read
   actions: read
@@ -19,7 +19,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        trial: ${{ fromJSON((github.event_name == 'workflow_dispatch' && inputs.trial != 'all' && format('["{0}"]', inputs.trial)) || (contains(github.event.head_commit.message, '[guard-wide]') && '["guard-wide-profile","guard-wide-polish"]') || (contains(github.event.head_commit.message, '[guard-neutral-fringe]') && '["guard-face-neutral","guard-matte"]') || (contains(github.event.head_commit.message, '[guard-face-local]') && '["guard-face-gentle","guard-face-strong"]') || (contains(github.event.head_commit.message, '[guard-profile-retry]') && '["guard-text-profile","guard-ip-profile"]') || (contains(github.event.head_commit.message, '[guard-identity]') && '["guard-polish","guard-text-profile","guard-ip-profile"]') || (contains(github.event.head_commit.message, '[matte-recovery]') && '["native-matte","native-forest-matte"]') || (contains(github.event.head_commit.message, '[native-illustration]') && '["native-forest","native-guard","native-matte"]') || (contains(github.event.head_commit.message, '[cel-checkpoint]') && '["cel-base","cel-anime","cel-guard"]') || (contains(github.event.head_commit.message, '[original-design]') && '["design-shared","design-split"]') || (contains(github.event.head_commit.message, '[forest-anatomy]') && '["forest-anatomy","forest-limbs"]') || (contains(github.event.head_commit.message, '[forest-retouch-retry]') && '["forest-retouch"]') || (contains(github.event.head_commit.message, '[forest-detail]') && '["forest-retouch","forest-textwide"]') || (contains(github.event.head_commit.message, '[forest-guide]') && '["forest-guide","tailor"]') || (contains(github.event.head_commit.message, '[ab-detail]') && '["tailor","portrait"]') || (contains(github.event.head_commit.message, '[retry-costume]') && '["costume"]') || (contains(github.event.head_commit.message, '[retry-regions]') && '["costume","forest"]') || '["face","costume","forest"]') }}
+        trial: ${{ fromJSON((github.event_name == 'workflow_dispatch' && inputs.trial != 'all' && format('["{0}"]', inputs.trial)) || (contains(github.event.head_commit.message, '[guard-support]') && '["guard-profile-matte"]') || (contains(github.event.head_commit.message, '[guard-wide]') && '["guard-wide-profile","guard-wide-polish"]') || (contains(github.event.head_commit.message, '[guard-neutral-fringe]') && '["guard-face-neutral","guard-matte"]') || (contains(github.event.head_commit.message, '[guard-face-local]') && '["guard-face-gentle","guard-face-strong"]') || (contains(github.event.head_commit.message, '[guard-profile-retry]') && '["guard-text-profile","guard-ip-profile"]') || (contains(github.event.head_commit.message, '[guard-identity]') && '["guard-polish","guard-text-profile","guard-ip-profile"]') || (contains(github.event.head_commit.message, '[matte-recovery]') && '["native-matte","native-forest-matte"]') || (contains(github.event.head_commit.message, '[native-illustration]') && '["native-forest","native-guard","native-matte"]') || (contains(github.event.head_commit.message, '[cel-checkpoint]') && '["cel-base","cel-anime","cel-guard"]') || (contains(github.event.head_commit.message, '[original-design]') && '["design-shared","design-split"]') || (contains(github.event.head_commit.message, '[forest-anatomy]') && '["forest-anatomy","forest-limbs"]') || (contains(github.event.head_commit.message, '[forest-retouch-retry]') && '["forest-retouch"]') || (contains(github.event.head_commit.message, '[forest-detail]') && '["forest-retouch","forest-textwide"]') || (contains(github.event.head_commit.message, '[forest-guide]') && '["forest-guide","tailor"]') || (contains(github.event.head_commit.message, '[ab-detail]') && '["tailor","portrait"]') || (contains(github.event.head_commit.message, '[retry-costume]') && '["costume"]') || (contains(github.event.head_commit.message, '[retry-regions]') && '["costume","forest"]') || '["face","costume","forest"]') }}
     defaults:
       run:
         working-directory: KLYVRA_9.0_EXE_Edition_Source
@@ -30,7 +30,7 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install --no-cache-dir torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
       - run: python -m pip install --no-cache-dir diffusers==0.32.2 transformers==4.49.0 accelerate==1.4.0 peft==0.14.0 "Pillow>=10,<13" "safetensors>=0.4" psutil numpy scipy opencv-python-headless "rembg[cpu]==2.0.67"
-      - run: python -m unittest -v test_costume_detail_lab test_costume_region_lab test_costume_ab_lab test_forest_guide_lab test_forest_detail_lab test_forest_anatomy_lab test_original_design_lab test_cel_design_lab test_native_design_lab test_guard_view_lab test_guard_face_lab test_matte_fringe test_guard_wide_lab
+      - run: python -m unittest -v test_costume_detail_lab test_costume_region_lab test_costume_ab_lab test_forest_guide_lab test_forest_detail_lab test_forest_anatomy_lab test_original_design_lab test_cel_design_lab test_native_design_lab test_guard_view_lab test_guard_face_lab test_matte_fringe test_guard_wide_lab test_matte_consensus
       - name: Fetch exact previous guided candidate
         if: ${{ matrix.trial == 'forest-retouch' }}
         uses: actions/download-artifact@v4
@@ -95,6 +95,14 @@ jobs:
           run-id: 52320363726
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: KLYVRA_9.0_EXE_Edition_Source/prior-guard-fringe
+      - name: Fetch rejected profile for diagnostic matte replay
+        if: ${{ matrix.trial == 'guard-profile-matte' }}
+        uses: actions/download-artifact@v4
+        with:
+          name: klyvra-1026-regional-guard-ip-profile-attempt-1
+          run-id: 52318125589
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: KLYVRA_9.0_EXE_Edition_Source/prior-guard-profile
       - name: Actual pretrained SDXL original-art trial
         env:
           OMP_NUM_THREADS: '4'
@@ -102,6 +110,7 @@ jobs:
           PYTHONUNBUFFERED: '1'
         run: |
           case "${{ matrix.trial }}" in
+            guard-profile-matte) python native_matte.py prior-guard-profile/raw.png ci-detail --sha256 03c79ded2eabfeba683782d53df4d2a8fe071c2e64e244d5e37c80119937a3ca ;;
             guard-wide-profile|guard-wide-polish) python guard_wide_lab.py "${{ matrix.trial }}" ci-detail --eyes prior-guard-eyes/candidate.png --matte prior-guard-fringe/candidate.png ;;
             guard-face-gentle|guard-face-strong|guard-face-neutral) python guard_face_lab.py "${{ matrix.trial }}" ci-detail --prior prior-guard-polished ;;
             guard-matte) python native_matte.py prior-guard-polished/raw.png ci-detail --sha256 67cd3957d82699da0009e5efb14ff062fe9a2d39b09401c4de1a1b5ddb52b719 ;;
@@ -140,7 +149,7 @@ jobs:
       - name: Model contracts, tiny real SDXL and LoRA, dataset and VRAM regression
         env:
           KLYVRA_REQUIRE_DIFFUSERS: '1'
-        run: python -m unittest -v test_diffusers_contract test_real_diffusion test_lora_readiness test_lora_pilot test_studio_1025 test_game_projects test_costume_detail_lab test_costume_region_lab test_costume_ab_lab test_forest_guide_lab test_forest_detail_lab test_forest_anatomy_lab test_original_design_lab test_cel_design_lab test_native_design_lab test_guard_view_lab test_guard_face_lab test_matte_fringe test_guard_wide_lab
+        run: python -m unittest -v test_diffusers_contract test_real_diffusion test_lora_readiness test_lora_pilot test_studio_1025 test_game_projects test_costume_detail_lab test_costume_region_lab test_costume_ab_lab test_forest_guide_lab test_forest_detail_lab test_forest_anatomy_lab test_original_design_lab test_cel_design_lab test_native_design_lab test_guard_view_lab test_guard_face_lab test_matte_fringe test_guard_wide_lab test_matte_consensus
       - name: Install Chromium
         run: python -m playwright install --with-deps chromium
       - name: Actual game browser interaction

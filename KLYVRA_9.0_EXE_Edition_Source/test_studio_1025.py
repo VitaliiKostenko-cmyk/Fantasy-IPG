@@ -109,4 +109,16 @@ class Studio1025(unittest.TestCase):
         self.assertIsNone(e._text_cache);self.assertIsNone(e._identity_cache)
         self.assertEqual(len(f.builds),1)
         self.assertEqual(e.last_run["size"],(640,960))
+    def test_explicit_large_frame_residency_budget_preserves_dimensions(self):
+        from test_graphics_generation import engine
+        f=Factory();e=engine(f,gib=13)
+        e.render("adult fantasy sprite",size=(832,1216),steps=2,seed=9)
+        self.assertEqual(f.builds[-1][-1],"offload")
+        self.assertEqual(e.last_run["size"],(832,1216))
+        self.assertTrue(e.last_run["vram"]["explicit_large_frame"])
+        g=Factory();e=engine(g,gib=13)
+        e.render("adult fantasy sprite",size=(640,960),steps=2,seed=9)
+        self.assertEqual(g.builds[-1][-1],"cuda")
+        self.assertFalse(e.last_run["vram"]["explicit_large_frame"])
+
 if __name__=="__main__":unittest.main()

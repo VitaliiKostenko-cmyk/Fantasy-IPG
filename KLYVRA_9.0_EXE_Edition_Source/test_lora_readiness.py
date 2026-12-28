@@ -57,6 +57,13 @@ class ReadinessTest(unittest.TestCase):
         self.assertIn("derivative_not_independent",result["reviews"][1]["blockers"])
         self.assertFalse(result["ready_for_training"])
 
+    def test_full_frame_reference_and_draft_lineage(self):
+        from lora_readiness import derivative_candidate
+        self.assertTrue(derivative_candidate({"parent_eye_sha256":"a"*64}))
+        self.assertTrue(derivative_candidate({"actual":{"composition_draft":True}}))
+        self.assertTrue(derivative_candidate({"actual":{"draft_pixel_sha256":"a"*64}}))
+        self.assertFalse(derivative_candidate({"actual":{"mode":"text"}}))
+
     def test_modified_caption_or_generated_art_blocked(self):
         self.records[1]["role"]="generated_derivative"
         (self.root/"0.txt").write_text("changed")

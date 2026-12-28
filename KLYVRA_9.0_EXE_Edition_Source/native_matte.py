@@ -196,6 +196,17 @@ def evaluate_mattes(raw, out, *, segmenter=None):
             audit["enclosed_recovery"]=enclosed_audit
         except (ValueError,ImportError) as exc:
             audit["enclosed_recovery_error"]=str(exc)
+    # A clipped output remains rejected even if interior opacity improves.
+    # Preserve a diagnostic alpha-only candidate separately for visual review.
+    if seg is not None and color is not None and audit.get("mask_iou",1)<.96:
+        try:
+            from matte_consensus import restore_supported_opacity
+            opacity,opacity_audit=restore_supported_opacity(raw,color,seg)
+            opacity_audit["qc"]=inspect(opacity,edges)
+            opacity.save(out/"supported_opacity.png")
+            audit["supported_opacity"]=opacity_audit
+        except (ValueError,ImportError) as exc:
+            audit["supported_opacity_error"]=str(exc)
     # Prefer valid segmented candidate only where color was invalid or both agree.
     # Otherwise keep the known color candidate and explicitly block approval.
     if eq and eq["passed"]:

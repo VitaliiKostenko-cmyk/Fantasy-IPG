@@ -792,10 +792,15 @@ class LocalEngine:
                            "negative_pooled_prompt_embeds"), embeds))
         return reused, round(perf_counter()-start, 3)
 
-    def _initial_policy(self, diag, heavy=False):
+    def _initial_policy(self, diag, heavy=False, explicit_size=None):
+        """Conservative cold-load headroom; preserve explicit pixel dimensions."""
+
         if diag["device"] == "cpu":
             return "cpu"
         threshold = (12 if self.config.family == "sdxl" else 6) + (4 if heavy else 0)
+        if self.config.family=="sdxl" and explicit_size:
+            pixels=explicit_size[0]*explicit_size[1]
+            threshold+=4 if pixels>=1_500_000 else 2 if pixels>=900_000 else 0
         # Offload installs hooks only on a newly loaded CPU pipeline.
         return "cuda" if diag["free_gib"] >= threshold else "offload"
 
@@ -923,7 +928,7 @@ class LocalEngine:
             # Keep a warm CPU fallback under low free VRAM to avoid thrashing.
             cpu_promoted = bool(self._key is not None and self._key[3]=="cpu" and
                                 diag["device"]=="cuda" and not self._cpu_fallback_failed_gpu and
-                                self._initial_policy(diag,guide is not None or ident is not None)=="cuda")
+                                self._initial_policy(diag,guide is not None or ident is not None,requested_size)=="cuda")
             if cpu_promoted:
                 self._clear()
                 diag=self.diagnostics()
@@ -954,7 +959,9 @@ class LocalEngine:
             # before inference, then move to managed offload (not smaller
             # explicit images). Unknown telemetry retains the old behavior.
             proactive_offload=False
-            if self._key is not None and self._key[3]=="cuda" and diag["device"]=="cuda" and diag["free_gib"]<.5:
+            large_explicit=self.config.family=="sdxl" and requested_size is not None and requested_size[0]*requested_size[1]>=900_000
+            pressure_floor=1.5 if large_explicit else .5
+            if self._key is not None and self._key[3]=="cuda" and diag["device"]=="cuda" and diag["free_gib"]<pressure_floor:
                 try:
                     cuda=self.torch().cuda
                     idle=(cuda.memory_reserved()-cuda.memory_allocated())/2**30
@@ -965,7 +972,7 @@ class LocalEngine:
                     self._clear()
                     diag=self.diagnostics()
                     status("VRAM: критичний тиск; перехід на кероване вивантаження моделі.")
-            first = self._initial_policy(diag, guide is not None or ident is not None)
+            first = self._initial_policy(diag, guide is not None or ident is not None, requested_size)
             if proactive_offload and first=="cuda":first="offload"
             if first=="cpu" and not self.config.cpu_fallback:
                 raise RuntimeError(diag["error"] or "CUDA GPU unavailable; CPU fallback disabled")
@@ -1097,7 +1104,7 @@ class LocalEngine:
                                      attempts=i+1, mode=mode, recovery=last_error, steps=settings["num_inference_steps"],
                                      vram={"before":memory_before,"after_load":memory_loaded,"after":memory_after,"auto_budget_gib":round(budget,2),
                                            "auto_recovery_level":level,"explicit_size":requested_size is not None,
-                                           "idle_cache_trimmed":cache_trimmed,"conditioning_cache_evicted":conditioning_evicted,"proactive_offload":proactive_offload,"device_lost_released":device_lost,"device_changed_released":device_changed,
+                                           "idle_cache_trimmed":cache_trimmed,"conditioning_cache_evicted":conditioning_evicted,"proactive_offload":proactive_offload,"explicit_large_frame":large_explicit,"warm_pressure_floor_gib":pressure_floor,"device_lost_released":device_lost,"device_changed_released":device_changed,
                                            "device_index":diag.get("device_index") if policy!="cpu" else None,"cpu_promoted":cpu_promoted},
                                      model=self.config.model or MODELS[self.config.family],
                                      style_profile=STYLE_ID if sprite else None,

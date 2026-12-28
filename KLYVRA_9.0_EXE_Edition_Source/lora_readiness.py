@@ -38,8 +38,8 @@ def derivative_candidate(provenance):
     if not isinstance(actual,dict):raise ValueError("Invalid generation provenance")
     scales=actual.get("adapter_scales") or {}
     return bool(provenance.get("independent_source") is False or provenance.get("reference_used") is True
-        or any(provenance.get(k) for k in ("parent_raw_sha256","parent_matte_sha256","source_matte_sha256"))
-        or actual.get("mode") in ("edit","mask") or any(actual.get(k) for k in ("reference_pixel_sha256","identity_pixel_sha256","control_image_sha256"))
+        or any(provenance.get(k) for k in ("parent_raw_sha256","parent_matte_sha256","parent_eye_sha256","source_matte_sha256"))
+        or actual.get("composition_draft") is True or actual.get("mode") in ("edit","mask") or any(actual.get(k) for k in ("reference_pixel_sha256","identity_pixel_sha256","control_image_sha256","draft_pixel_sha256"))
         or any(scales.get(k) is not None for k in ("identity","control","lora")))
 
 def readiness(records, root):
