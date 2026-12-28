@@ -26,6 +26,16 @@ TRIALS = {
     "guard-ip-profile": dict(mode="text",size=(640,960),steps=24,seed=757,prompt=PROFILE_PROMPT,view="left_profile",ip=True),
 }
 
+# Same source, resolution and seed; only the denoising strength differs.
+FACE_PROMPT = "masterpiece, best quality, adult woman, close-up portrait, indigo bob, grey blue eyes, clear pupils, fine eyelashes, natural nose and lips, calm expression, clean thin lineart, two tone cel shading"
+FACE_NEGATIVE = "nsfw, nude, child, chibi, pixel art, photo, 3d, bad anatomy, crossed eyes, malformed eyes, extra eyes, blurry eyes, thick outlines, lowres, watermark, text"
+FACE_TRIALS = {
+    "guard-face-gentle":dict(mode="edit",size=(512,512),steps=20,strength=.40,seed=919,prompt=FACE_PROMPT,view="original_pose",ip=False,negative=FACE_NEGATIVE),
+    "guard-face-strong":dict(mode="edit",size=(512,512),steps=20,strength=.55,seed=919,prompt=FACE_PROMPT,view="original_pose",ip=False,negative=FACE_NEGATIVE),
+}
+def trial_spec(trial):
+    return (TRIALS | FACE_TRIALS)[trial]
+
 def file_sha(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
@@ -43,19 +53,19 @@ def load_parent(folder):
         return r.convert("RGB"),m.copy()
 
 def conditioning(pipe,trial):
-    p=TRIALS[trial]["prompt"]
+    spec=trial_spec(trial);p=spec["prompt"];negative=spec.get("negative",NEGATIVE)
     result={}
     for suffix,tok in (("",getattr(pipe,"tokenizer",None)),("_2",getattr(pipe,"tokenizer_2",None))):
         if tok is None:raise ValueError("Guard trial requires both real tokenizers")
-        for text in (p,NEGATIVE):
+        for text in (p,negative):
             if len(tok.encode(text,add_special_tokens=False))>tok.model_max_length-tok.num_special_tokens_to_add(pair=False):
                 raise ValueError("Guard trial exceeds actual CLIP token budget")
         result["prompt"+suffix]=p
-        result["negative_prompt"+suffix]=NEGATIVE
+        result["negative_prompt"+suffix]=negative
     return result
 
 def validate_request(config,trial,prompt,reference,identity,size,steps,seed,strength,guidance_scale):
-    spec=TRIALS[trial]
+    spec=trial_spec(trial)
     if (config.family!="sdxl" or config.model!=ANIME or config.scheduler!=SCHEDULER or config.lora
         or prompt!=spec["prompt"] or tuple(size or ())!=spec["size"] or steps!=spec["steps"]
         or seed!=spec["seed"] or guidance_scale!=CFG or bool(reference is not None)!=(spec["mode"]=="edit")
@@ -64,7 +74,7 @@ def validate_request(config,trial,prompt,reference,identity,size,steps,seed,stre
         raise ValueError("Guard trial does not match fixed A/B specification")
 
 def validate_actual(actual,trial,raw,reference,identity):
-    spec=TRIALS[trial];c=actual.get("conditioning") or {}
+    spec=trial_spec(trial);c=actual.get("conditioning") or {}
     expected_steps=int(spec["steps"]*spec["strength"]) if spec["mode"]=="edit" else spec["steps"]
     if (actual.get("family")!="sdxl" or actual.get("model")!=ANIME or actual.get("mode")!=spec["mode"]
         or actual.get("seed")!=spec["seed"] or tuple(actual.get("size",()))!=spec["size"] or raw.size!=spec["size"]
@@ -77,7 +87,7 @@ def validate_actual(actual,trial,raw,reference,identity):
         or (actual.get("adapter_scales") or {}).get("identity")!=(SCALE if spec["ip"] else None)
         or actual.get("ip_variant")!=("base" if spec["ip"] else None)
         or c.get("guidance_scale")!=CFG or any(c.get(k)!=spec["prompt"] for k in ("prompt","prompt_2"))
-        or any(c.get(k)!=NEGATIVE for k in ("negative_prompt","negative_prompt_2"))):
+        or any(c.get(k)!=spec.get("negative",NEGATIVE) for k in ("negative_prompt","negative_prompt_2"))):
         raise RuntimeError("Actual SDXL evidence does not match controlled guard trial")
 
 def run_trial(engine,trial,out,parent,segmenter=None):
