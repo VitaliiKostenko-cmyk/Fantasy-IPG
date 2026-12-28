@@ -9,7 +9,8 @@ from PIL import Image, ImageTk
 from local_engine import LocalEngine, EngineConfig, QualityRejected
 from chat_engine import ChatEngine, request
 from studio_dialog import parse_art, ART_HELP, ART_ACTIONS, approved_reference, translate_prompt
-from art_studio import render_art, approved_frame, export_animation
+from art_studio import render_art, approved_frame, export_animation, export_sprite
+from art_options import ArtOptions, QUALITY, plan_canvas, check_export_memory
 from studio_assets import SpriteLibrary, digest
 from studio_refine import refine_candidate, retry_mask
 from wardrobe_layers import export_wardrobe
@@ -83,7 +84,7 @@ class SimpleApp:
                 r=data['candidates'][-1];self.append('Останній спрайт: '+r['id'][:12]+'. Напишіть «Покажи спрайт».\n')
         except Exception as exc:self.append('Помилка журналу спрайтів: '+str(exc)+'\n')
         self.entry.focus_set();win.after(80,self.poll)
-    def get_engine(self):
+    def get_engine(self, purpose=None, model_mode="auto"):
         if self.engine is None:
             config=EngineConfig.from_env()
             if 'KLYVRA_GRAPHICS_SCHEDULER' not in os.environ:
@@ -91,6 +92,19 @@ class SimpleApp:
             self.engine=LocalEngine(config,output=self.output)
         if self.trial_weight_sha and digest(self.engine.config.lora)!=self.trial_weight_sha:
             raise ValueError('Кандидатні ваги LoRA змінено. Вимкніть LoRA або повторіть перевірку.')
+        cfg=self.engine.config
+        if purpose and model_mode!="auto" and (cfg.lora or cfg.family!="sdxl" or os.getenv('KLYVRA_GRAPHICS_MODEL')):
+            # Configured third-party models and LoRA are authoritative; never silently rebind weights.
+            if cfg.lora or cfg.family!="sdxl":raise ValueError("Спочатку вимкніть активну LoRA або оберіть SDXL для перемикання моделі.")
+            raise ValueError("Зараз задано власний чекпойнт через KLYVRA_GRAPHICS_MODEL. Для перемикання приберіть це налаштування.")
+        if purpose and not cfg.lora and cfg.family=="sdxl" and not os.getenv('KLYVRA_GRAPHICS_MODEL'):
+            base=EngineConfig.from_env()
+            anime=model_mode=="anime" or (model_mode=="auto" and purpose in ("sprite","equipment"))
+            model="cagliostrolab/animagine-xl-3.1" if anime else base.model
+            scheduler=os.getenv('KLYVRA_GRAPHICS_SCHEDULER') or ('euler_ancestral' if anime else 'dpmpp_2m_karras')
+            desired=replace(cfg,model=model,scheduler=scheduler)
+            if desired!=cfg:
+                self.engine.release();self.engine.config=desired
         return self.engine
     def release(self):
         if self.engine is not None:self.engine.release()
@@ -120,7 +134,7 @@ class SimpleApp:
         self.submit();return 'break'
     def attach_file(self):
         if self.busy:return
-        paths=filedialog.askopenfilenames(filetypes=[('Зображення','*.png *.jpg *.jpeg *.webp')])
+        paths=filedialog.askopenfilenames(filetypes=[('Зображення','*.png *.jpg *.jpeg *.webp *.tif *.tiff *.bmp')])
         if len(paths)>12:
             self.status.configure(text='Прикріпіть до 12 зображень. Для одного спрайта — максимум два.');return
         self.refs=list(paths)
@@ -138,7 +152,9 @@ class SimpleApp:
     def submit(self):
         prompt=self.entry.get('1.0','end').strip()
         if not prompt:return
-        action,args=parse_art(prompt,bool(self.refs))
+        try:action,args=parse_art(prompt,bool(self.refs))
+        except ValueError as exc:
+            self.status.configure(text=str(exc));return
         if action=='stop':
             self.entry.delete('1.0','end');self.stop_request();return
         if self.busy:
@@ -160,7 +176,7 @@ class SimpleApp:
                 logging.exception('Studio operation')
                 self.q.put(('error',str(exc)))
         threading.Thread(target=worker,daemon=True).start()
-    def generate(self,prompt,refs,status,*,style=False,parent=None,identity=None,reference=None,control=None,view=None,pose=None,guided=False,draft=False,profile_id=None,expected_reference_sha=None,profile_quality="balanced"):
+    def generate(self,prompt,refs,status,*,style=False,parent=None,identity=None,reference=None,control=None,view=None,pose=None,guided=False,draft=False,profile_id=None,expected_reference_sha=None,profile_quality="balanced",art_spec=None):
         if not prompt:raise ValueError('Опишіть потрібного персонажа або зміни.')
         validate_direction(view,pose)
         if len(refs)>2:raise ValueError('Максимум два файли.')
@@ -175,12 +191,22 @@ class SimpleApp:
             english=prompt
         else:
             english=translate_prompt(prompt,status,self.stop.is_set)
-        engine=self.get_engine()
+        engine=self.get_engine("sprite",art_spec.model if art_spec else "auto")
+        if art_spec and art_spec.size:check_export_memory(art_spec.size)
         if self.trial_lora_base and profile_id is not None:
             raise ValueError("Вимкніть експериментальну LoRA перед генерацією затвердженого профілю.")
         if self.trial_lora_base:english=STYLE_TRIGGER+', '+english
         options={'reference':str(reference) if reference else None,'control':str(control) if control else None,'identity':str(identity) if identity else None,'style':style,'view':view,'pose':pose,'guided':guided,'draft':draft}
         extra={}
+        if profile_id is None:
+            quality=art_spec.quality if art_spec else "detail"
+            extra["art_steps"]=QUALITY[quality][0]
+            if art_spec:
+                if art_spec.size:extra["art_size"]=plan_canvas(engine,art_spec,portrait=True,detail_pass=quality=="detail")
+                if art_spec.seed is not None:extra["seed"]=art_spec.seed
+        if art_spec:
+            from dataclasses import asdict
+            options["art_spec"]=asdict(art_spec)
         if profile_id is not None:
             options.update(character_profile=profile_id,profile_sha256=profile_sha256(profile_id),identity_sha256=expected_reference_sha,style_lock=STYLE_LOCK,profile_quality=profile_quality)
             extra["profile_id"]=profile_id;extra["profile_quality"]=profile_quality
@@ -218,6 +244,15 @@ class SimpleApp:
                 msg+='\nОцінка ШІ (не затвердження): '+json.dumps(visual,ensure_ascii=False)[:1800]
         except Exception as exc:
             logging.info('Optional vision review unavailable: %s',exc)
+        if art_spec:
+            try:
+                folder,export=export_sprite(self.library,row['id'],art_spec,self.output/'exports',self.stop.is_set)
+                msg+='\nЕкспорт: '+str(folder/export['file'])+' ('+'×'.join(map(str,export['size']))+').'
+                if export['resampled']:msg+=' Розмір експорту відрізняється від нативного спрайта.'
+                if export['alpha_flattened']:msg+=' Альфа-канал збережено тільки в оригінальному PNG.'
+                return msg,folder/export['file']
+            except (ValueError,OSError,RuntimeError) as exc:
+                msg+='\nОригінал збережено; експорт не виконано: '+str(exc)
         return msg,result
     def analyze(self,row,path):
         from vision_agent import vision
@@ -237,7 +272,17 @@ class SimpleApp:
     def refine_local(self,selector,prompt,status,*,mask=None,region=None):
         english=translate_prompt(prompt,status,self.stop.is_set)
         if self.trial_lora_base:english=STYLE_TRIGGER+', '+english
-        row,path,report=refine_candidate(self.library,self.get_engine(),selector,prompt,
+        # For our own automatic model profiles, preserve the parent checkpoint
+        # when editing after another illustration has changed the active model.
+        _,_,parent_report=self.library.get(selector)
+        parent_model=(parent_report.get("generation") or {}).get("model")
+        engine=self.get_engine()
+        if engine.config.family=="sdxl" and not engine.config.lora and not os.getenv("KLYVRA_GRAPHICS_MODEL"):
+            if parent_model=="cagliostrolab/animagine-xl-3.1":
+                engine=self.get_engine("sprite","anime")
+            elif parent_model=="stabilityai/stable-diffusion-xl-base-1.0":
+                engine=self.get_engine("sprite","general")
+        row,path,report=refine_candidate(self.library,engine,selector,prompt,
             english=english,mask=mask,region=region,status=status,stop=self.stop.is_set)
         self.q.put(('refs_used',None))
         if not report['passed']:
@@ -253,18 +298,30 @@ class SimpleApp:
             return 'KLYVRA тепер працює лише з графікою. Ігрові проєкти залишені без змін. Напишіть «Допомога».',None
         if action=='help':return ART_HELP,None
         if action=='art_outputs':return 'Зображення, екіпірування, анімації та спрайти: '+str(self.output),None
+        if action=='sprite_format':
+            return self.generate(args[0],refs,status,art_spec=args[1])
+        if action=='sprite_export':
+            if refs:raise ValueError('Для експорту використайте ID спрайта без вкладень.')
+            folder,info=export_sprite(self.library,args[0],args[1],self.output/'exports',self.stop.is_set)
+            return 'Експорт: '+str(folder/info['file'])+' • '+ '×'.join(map(str,info['size'])),folder/info['file']
         if action in ('image','equipment'):
             if len(refs)>1:raise ValueError('Прикріпіть до одного власного референсу.')
+            spec=args[1] if len(args)>1 else ArtOptions()
+            if spec.size:check_export_memory(spec.size)
             prompt=translate_prompt(args[0],status,self.stop.is_set)
             if self.trial_lora_base:prompt=STYLE_TRIGGER+', '+prompt
-            folder,info=render_art(self.get_engine(),prompt,refs[0] if refs else None,action,
-                self.output/'art',status,self.stop.is_set)
+            folder,info=render_art(self.get_engine(action,spec.model),prompt,refs[0] if refs else None,action,
+                self.output/'art',status,self.stop.is_set,options=spec)
             self.q.put(('refs_used',None))
-            if action=='equipment':
-                if info.get('matte')=='candidate':
-                    return 'Кандидат прозорого предмета (перевірте контури вручну): '+str(folder),folder/'equipment.png'
-                return 'Предмет згенеровано, але прозора маска потребує правки: '+str(info.get('matte_error'))+'\n'+str(folder),folder/'image.png'
-            return 'Зображення згенеровано: '+str(folder)+'; художня перевірка ще потрібна.',folder/'image.png'
+            if 'export' not in info:
+                return 'Нативне зображення збережено: '+str(folder)+'; експорт не завершено: '+str(info.get('export_error')),folder/('equipment.png' if info.get('matte')=='candidate' else 'image.png')
+            export=info['export']
+            msg='Збережено: '+str(folder/export['file'])+' • '+ '×'.join(map(str,export['size']))
+            if info.get('refinement',{}).get('status')=='fallback':msg+='\nДругий прохід не завершено; збережено перший.'
+            if export['resampled']:msg+='\nЕкспорт масштабовано з нативного розміру '+ '×'.join(map(str,export['native_size']))+'.'
+            if action=='equipment' and info.get('matte')!='candidate':msg+='\nМаска потребує ручної правки.'
+            if export['alpha_flattened']:msg+='\nФормат не підтримує альфа-канал; прозорий PNG збережено окремо.'
+            return msg+'\nХудожня перевірка ще потрібна.',folder/export['file']
         if action in ('animation','idle'):
             ids=args[1].replace(',',' ').split() if args[1] else []
             if ids and refs: raise ValueError('Використайте або ID спрайтів, або вкладені кадри.')
@@ -347,7 +404,8 @@ class SimpleApp:
                 if options.get(name) and not Path(options[name]).is_file():raise ValueError('Попередній референс недоступний. Прикріпіть його повторно.')
             return self.generate(row['prompt'],row.get('references',[]),status,parent=row['id'],style=bool(options.get('style')),
                                  reference=options.get('reference'),control=options.get('control'),identity=options.get('identity'),
-                                 view=options.get('view'),pose=options.get('pose'),guided=bool(options.get('guided')),draft=bool(options.get('draft')))
+                                 view=options.get('view'),pose=options.get('pose'),guided=bool(options.get('guided')),draft=bool(options.get('draft')),
+                                 art_spec=ArtOptions(**options["art_spec"]) if options.get("art_spec") else None)
         if action in ('show','vision'):
             row,path,report=self.library.get(args[0])
             if action=='vision':
@@ -402,7 +460,7 @@ class SimpleApp:
                 row=studio.review(args[0],args[1].lower(),args[2])
                 return 'Явне затвердження LoRA '+row['sample_id'][:12]+' та прав збережено.',None
             if action=='lora_compare':
-                folder,report,sheet=compare_lora(self.get_engine(),studio.root,args[0],self.output/'lora-comparisons',status,self.stop.is_set)
+                folder,report,sheet=compare_lora(self.get_engine("image","auto"),studio.root,args[0],self.output/'lora-comparisons',status,self.stop.is_set)
                 if report['status']!='complete':
                     return 'A/B не завершено: '+str(report.get('error'))+'. Звіт: '+str(folder),None
                 return ('Порівняння SDXL без LoRA та з LoRA. Спільні параметри: '+str(report['comparable'])+
@@ -413,7 +471,7 @@ class SimpleApp:
                 engine=self.engine or self.get_engine()
                 self.release()
                 if self.trial_lora_base is None:self.trial_lora_base=engine.config
-                engine.config=replace(self.trial_lora_base,lora=str(weights),lora_scale=.8)
+                engine.config=replace(self.trial_lora_base,family="sdxl",model=report["model"],model_variant="",scheduler="dpmpp_2m_karras",lora=str(weights),lora_scale=.8)
                 self.trial_weight_sha=report['sha256']
                 return 'Кандидатні ваги підключено для пробної генерації. Не художнє затвердження. Напишіть «Згенеруй ...», для повернення — «Вимкни LoRA».',None
             if action=='lora_train':

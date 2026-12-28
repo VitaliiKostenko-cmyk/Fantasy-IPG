@@ -38,6 +38,13 @@ class DesktopSmoke(unittest.TestCase):
                     self.assertEqual(len(app.previews),2)
                     self.assertIsNotNone(app.animation_timer)
                     self.assertIsNone(app.engine,'Animation assembly must not load diffusion')
+                    send('Експортуй спрайт '+row['id'][:12]+': 123x187 WebP')
+                    from PIL import Image
+                    exports=list((app.output/'exports').glob('*/export.webp'))
+                    self.assertEqual(len(exports),1)
+                    with Image.open(exports[0]) as exported:
+                        self.assertEqual(exported.size,(123,187))
+                    self.assertIsNone(app.engine,'Raster export must not load diffusion')
                     send('Список проєктів')
                     self.assertIn('лише з графікою',app.dialog.get('1.0','end'))
                     self.assertFalse((root/'data'/'Projects').exists())

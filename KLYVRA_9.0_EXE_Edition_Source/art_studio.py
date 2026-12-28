@@ -25,48 +25,112 @@ def _publish(root, build):
         shutil.rmtree(staging, ignore_errors=True)
         raise
 
-def render_art(engine, prompt, reference, kind, root, status=lambda _:None, stop=lambda:False):
-    """Use the same SDXL engine, but don't require a human silhouette for a prop/scene."""
+def render_art(engine, prompt, reference, kind, root, status=lambda _:None, stop=lambda:False, *, options=None):
+    """Native generation + optional low-denoise detail pass + exact raster export."""
+    from art_options import ArtOptions, QUALITY, plan_canvas, save_export, check_export_memory, canvas_image
+    from local_engine import GenerationCancelled, open_image
     if kind not in ('image', 'equipment') or not prompt.strip():
         raise ValueError('Потрібен опис зображення або предмета.')
+    spec=options or ArtOptions(quality="balanced")
+    if spec.size:check_export_memory(spec.size)
     source_sha = digest(reference) if reference else None
     request = prompt
     if kind == 'equipment':
-        request = ('single isolated original fantasy equipment item, centered, entire object visible, '
-                   'plain solid contrasting background, no person, crisp 2D cel shading, ' + prompt)
-    im = engine.render(request, status, reference=reference, sprite=False, preserve_alpha=False,
-                       stop=stop)
-    if reference and digest(reference) != source_sha:
-        raise ValueError('Референс змінився під час генерації.')
-    if stop(): raise RuntimeError('Операцію зупинено.')
-    generation = dict(engine.last_run or {})
+        # Put the actual item first so a long template cannot consume CLIP's token budget.
+        request = ('single isolated ' + prompt + ', original equipment item, full object, centered, '
+                   'plain contrasting background, no person, crisp 2D cel shading, detailed material and edges')
+    kwargs={'reference':reference,'sprite':False,'preserve_alpha':False,'stop':stop}
+    if options is not None:
+        steps,detail=QUALITY[spec.quality]
+        kwargs.update(steps=steps,seed=spec.seed,guidance_scale=6.0 if spec.quality!='draft' else 5.5)
+        if spec.size:
+            native=plan_canvas(engine,spec,portrait=kind=='equipment')
+            kwargs['size']=native
+            if reference:
+                kwargs['reference']=canvas_image(open_image(reference),native,alpha=(kind=='equipment'))
+    first=engine.render(request,status,**kwargs)
+    if reference and digest(reference)!=source_sha:raise ValueError('Референс змінився під час генерації.')
+    if stop():raise GenerationCancelled('Операцію зупинено.')
+    first_gen=dict(engine.last_run or {})
+    im=first
+    refinement={'status':'not_requested'}
+    if options is not None and QUALITY[spec.quality][1]:
+        target=spec.size or first.size
+        from dataclasses import replace
+        # Generate more detail at the largest safe native canvas, not at the
+        # arbitrarily large export dimensions. Keep first image if unavailable.
+        native=plan_canvas(engine,replace(spec,size=target),portrait=kind=='equipment',detail_pass=True)
+        src=canvas_image(first,native,alpha=(kind=='equipment'))
+        status('Деталізація SDXL: другий прохід зі збереженням композиції…')
+        try:
+            polished=engine.render(request,status,reference=src,sprite=False,preserve_alpha=False,
+                size=native,steps=30,strength=.30,seed=first_gen.get('seed',spec.seed),
+                guidance_scale=5.5,stop=stop)
+            if polished.size!=native:raise ValueError('Невідповідний розмір другого проходу.')
+            im=polished;refinement={'status':'complete','generation':dict(engine.last_run or {})}
+        except GenerationCancelled:raise
+        except (RuntimeError,MemoryError,ValueError,OSError) as exc:
+            if stop():raise GenerationCancelled('Операцію зупинено.') from exc
+            refinement={'status':'fallback','error':str(exc)}
+            release=getattr(engine,'release',None)
+            if callable(release):release()
+            status('Другий прохід не завершився; збережу перший результат.')
+    if reference and digest(reference)!=source_sha:raise ValueError('Референс змінився під час генерації.')
+    if stop():raise GenerationCancelled('Операцію зупинено.')
+    generation=refinement.get('generation',first_gen)
     def build(folder):
-        raw = folder/'image.png'
+        raw=folder/'image.png'
         im.convert('RGBA').save(raw)
-        info = {'kind':kind,'prompt':prompt,'reference_sha256':source_sha,
-                'generation':generation,'raw_sha256':digest(raw),'art_review':'pending'}
-        if kind == 'equipment':
-            from sprite_matte import matte_plain_background, looks_like_filled_panel
+        info={'kind':kind,'prompt':prompt,'reference_sha256':source_sha,'generation':generation,
+              'initial_generation':first_gen,'refinement':refinement,'raw_sha256':digest(raw),'art_review':'pending'}
+        if refinement['status']=='complete':
+            first.save(folder/'first_pass.png');info['first_pass_sha256']=digest(folder/'first_pass.png')
+        chosen=im;alpha=False
+        if kind=='equipment':
+            from sprite_matte import matte_plain_background,looks_like_filled_panel
             try:
                 status('Видаляю однотонне тло предмета…')
                 rgba=im.convert('RGBA')
                 if rgba.getchannel('A').getextrema()==(255,255):
-                    rgba, audit = matte_plain_background(rgba)
-                else: audit={'method':'existing_alpha'}
-                alpha=rgba.getchannel('A')
-                box=alpha.getbbox()
-                if (not box or alpha.getextrema()[0]!=0 or not alpha.getextrema()[1]
-                    or min(box[0],box[1],rgba.width-box[2],rgba.height-box[3])<2
-                    or looks_like_filled_panel(alpha)):
+                    rgba,audit=matte_plain_background(rgba)
+                else:audit={'method':'existing_alpha'}
+                mask=rgba.getchannel('A');box=mask.getbbox()
+                if (not box or mask.getextrema()[0]!=0 or not mask.getextrema()[1]
+                    or min(box[0],box[1],rgba.width-box[2],rgba.height-box[3])<2 or looks_like_filled_panel(mask)):
                     raise ValueError('Маска порожня, обрізана або схожа на фонову панель.')
                 rgba.save(folder/'equipment.png')
-                info.update(matte='candidate', matte_method=audit['method'], equipment_sha256=digest(folder/'equipment.png'))
-            except ValueError as exc:
-                info.update(matte='needs_manual_repair',matte_error=str(exc))
-        if stop(): raise RuntimeError('Операцію зупинено.')
+                info.update(matte='candidate',matte_method=audit['method'],equipment_sha256=digest(folder/'equipment.png'))
+                chosen=rgba;alpha=True
+            except ValueError as exc:info.update(matte='needs_manual_repair',matte_error=str(exc))
+        if options is not None:
+            try:
+                path,export=save_export(chosen,folder,spec,alpha=alpha)
+                info['export']=dict(export,file=path.name,sha256=digest(path))
+            except (ValueError,MemoryError,OSError) as exc:
+                for candidate in folder.glob('export.*'):candidate.unlink(missing_ok=True)
+                info['export_error']=str(exc)
+        if stop():raise GenerationCancelled('Операцію зупинено.')
         (folder/'report.json').write_text(json.dumps(info,ensure_ascii=False,indent=2),encoding='utf-8')
     folder=_publish(root,build)
-    return folder, json.loads((folder/'report.json').read_text(encoding='utf-8'))
+    return folder,json.loads((folder/'report.json').read_text(encoding='utf-8'))
+
+def export_sprite(library, selector, options, root, stop=lambda:False):
+    """Non-destructive export: the original reviewed PNG and audit stay intact."""
+    from art_options import save_export,check_export_memory
+    row,path,_=library.get(selector)
+    library._verified(row,require_pass=True)
+    if options.size:check_export_memory(options.size)
+    def build(folder):
+        if stop():raise RuntimeError('Операцію зупинено.')
+        with Image.open(path) as im:
+            output,meta=save_export(im,folder,options,alpha=True)
+        if digest(path)!=row['sha256']:raise ValueError('Спрайт змінився під час експорту.')
+        meta.update(file=output.name,sha256=digest(output),source_sha256=row['sha256'],
+                    source_id=row['id'],source_status=row['status'])
+        if stop():raise RuntimeError('Операцію зупинено.')
+        (folder/'report.json').write_text(json.dumps(meta,ensure_ascii=False,indent=2),encoding='utf-8')
+    folder=_publish(root,build)
+    return folder,json.loads((folder/'report.json').read_text(encoding='utf-8'))
 
 def approved_frame(library, selector):
     row,path,_=library.get(selector)

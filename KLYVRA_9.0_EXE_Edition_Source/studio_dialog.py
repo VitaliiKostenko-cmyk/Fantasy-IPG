@@ -167,10 +167,20 @@ ART_ACTIONS = frozenset(('help','assets','diagnose','show','vision','approve_spr
     'generate','draft_sprite','directed_sprite','wardrobe_export','mask_refine','region_refine','refine','retry',
     'lora','lora_stage','lora_stage_sprite','lora_stage_profile','lora_review','lora_prepare','lora_train',
     'lora_trial','lora_compare','lora_disable','gpu_smoke','image','equipment','animation','idle',
-    'lora_batch','chat','stop','art_only','art_outputs'))
+    'lora_batch','chat','stop','art_only','art_outputs','sprite_format','sprite_export'))
 
 def parse_art(text, has_reference=False):
     norm=text.strip().rstrip('!.').strip()
+    from art_options import parse_options
+    # Explicit header before ':'; ordinary prose stays in the normal parser.
+    m=re.fullmatch(r'(?:згенеруй|намалюй|створи)\s+(зображення|фон|ілюстрацію|екіпірування|предмет|спрайт|модель)\s+([^:]+):\s*(.+)',norm,re.I|re.S)
+    if m:
+        kind,head,prompt=m.groups()
+        if re.search(r'\d+\s*[xх×]\s*\d+|\b(?:png|jpe?g|webp|tiff?|bmp|деталізація|баланс|чернетка|seed|anime|general|auto)\b',head,re.I):
+            action='sprite_format' if kind.lower() in ('спрайт','модель') else 'equipment' if kind.lower() in ('екіпірування','предмет') else 'image'
+            return action,(prompt,parse_options(head))
+    m=re.fullmatch(r'експортуй спрайт\s+([a-f0-9]{6,32})\s*:\s*(.+)',norm,re.I|re.S)
+    if m:return 'sprite_export',(m[1],parse_options(m[2]))
     patterns=[
         (r'(?:згенеруй|намалюй|створи)\s+(?:зображення|фон|ілюстрацію)(?:\s*:\s*|\s+)(.+)','image'),
         (r'(?:згенеруй|намалюй|створи)\s+(?:екіпірування|предмет)(?:\s*:\s*|\s+)(.+)','equipment'),
@@ -190,6 +200,12 @@ ART_HELP="""KLYVRA — локальна художня студія. Керуй�
 
 ЗОБРАЖЕННЯ І МОДЕЛІ (2D)
 • Згенеруй зображення: опис ілюстрації або фону. Можна прикріпити один власний референс.
+• Згенеруй зображення 1920x1080 WebP деталізація: опис
+• Згенеруй спрайт 1200x1800 PNG деталізація anime: опис
+• Експортуй спрайт ID: 1600x2400 TIFF
+  Формати: PNG, JPEG, WebP, TIFF, BMP. Розмір підбирається під RAM/VRAM; експорт має точні запитані пікселі.
+  Режими: чернетка, баланс, деталізація; seed 42; anime/general/auto. Деталізація має два проходи для ілюстрації та спрайтів без референсу (з перевіркою силуету); великий експорт може масштабувати нативне зображення.
+  PNG/WebP/TIFF підтримують альфа-канал; JPEG/BMP — біле тло для спрайта.
 • Згенеруй дорослу ельфійку в костюмі — прозорий повнофігурний спрайт SDXL.
 • Згенеруй ракурс три-чверті поза стоячи: опис — контроль пози і ракурсу.
 • Профілі персонажів / Збережи референс профілю ID (один файл).

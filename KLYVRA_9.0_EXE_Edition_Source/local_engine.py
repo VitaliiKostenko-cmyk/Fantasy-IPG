@@ -1271,7 +1271,7 @@ class LocalEngine:
 
     def generate_checked(self, prompt, status=lambda s:None, *, reference=None,
                          control=None, identity=None, strength=.35, seed=None,
-                         stop=lambda:False, candidates=2, view=None, pose=None, guided=False, draft=False, profile_id=None, profile_quality="balanced"):
+                         stop=lambda:False, candidates=2, view=None, pose=None, guided=False, draft=False, profile_id=None, profile_quality="balanced", art_size=None, art_steps=None):
         """User-facing single-sprite flow; raw output + technical candidate audit.
         The established render API remains available for benchmark and masked-edit tools.
         """
@@ -1287,6 +1287,13 @@ class LocalEngine:
         profile_steps(profile_quality)
         if profile_quality!="balanced" and (profile_id is None or self.config.family!="sdxl"):
             raise ValueError("Деталізація призначена для фіксованих SDXL-профілів у костюмах.")
+        if art_size is not None:
+            if len(art_size)!=2 or any(type(n) is not int or not 64<=n<=1536 or n%64 for n in art_size):
+                raise ValueError("Invalid native art size")
+        if art_steps is not None and (type(art_steps) is not int or not 1<=art_steps<=100):
+            raise ValueError("Invalid art steps")
+        if profile_id is not None and (art_steps is not None or art_size is not None):
+            raise ValueError("Fixed profile size/steps follow its approved profile settings.")
         from composition_draft import DRAFT_VIEWS, DRAFT_POSES, DRAFT_STRENGTH, DRAFT_RETRY_STRENGTH, profile_draft_strength
         if draft and (guided or self.config.family!="sdxl" or view not in DRAFT_VIEWS or pose not in DRAFT_POSES or reference is not None or control is not None):
             raise ValueError("Draft requires SDXL front/threequarter with an explicit pose and no edit/control input")
@@ -1310,7 +1317,7 @@ class LocalEngine:
                 try:
                     # Text-only identity conditioning may coexist with the rig.
                     return self.generate_checked(prompt,status,control=draw_guide(pose),identity=identity,
-                            strength=strength,seed=seed,stop=stop,candidates=candidates,view=view,pose=pose)
+                            strength=strength,seed=seed,stop=stop,candidates=candidates,view=view,pose=pose,art_size=art_size,art_steps=art_steps)
                 finally:
                     self._clear()
                     self.config = old_config
@@ -1328,8 +1335,9 @@ class LocalEngine:
                 image=self.render(prompt,status,reference=reference,control=control,identity=identity,
                                   strength=(profile_draft_strength(profile_id,prior_draft and framing_retry) if profile_id else DRAFT_RETRY_STRENGTH if prior_draft and framing_retry else DRAFT_STRENGTH) if draft_retry else strength,seed=current_seed,sprite=True,single_character=True,view=view,pose=pose,draft=draft_retry,
                                   preserve_alpha=reference is not None,stop=stop,negative_detail=feedback,framing_retry=framing_retry,
-                                  steps=profile_steps(profile_quality,draft_retry) if self.config.family=="sdxl" else None,
+                                  steps=art_steps if art_steps is not None else profile_steps(profile_quality,draft_retry) if self.config.family=="sdxl" else None,
                                   guidance_scale=6.5 if self.config.family=="sdxl" else None,
+                                  **({"size":art_size} if art_size is not None else {}),
                                   **({"profile_id":profile_id} if profile_id is not None else {}))
                 if stop(): raise GenerationCancelled("Генерацію зупинено.")
                 path=root/(uuid4().hex+".png")
@@ -1342,6 +1350,25 @@ class LocalEngine:
                     apply_profile_floor_gate(image,qc,profile_id=profile_id,pose=pose)
                 if stop(): raise GenerationCancelled("Генерацію зупинено.")
                 base_generation=self.last_run
+                detail_audit=None
+                if (art_steps is not None and art_steps>=38 and self.config.family=="sdxl"
+                    and profile_id is None and not draft_retry and reference is None
+                    and identity is None and control is None and qc["passed"]):
+                    from art_options import refine_sprite_detail
+                    status("Деталізація спрайта: другий прохід з контролем силуету…")
+                    detail_source=open_image(raw,"RGB")
+                    refined,detail_audit=refine_sprite_detail(self,prompt,detail_source,image,status,stop,current_seed,view=view,pose=pose)
+                    if refined is not None:
+                        # Preserve both actual denoising results for visual review.
+                        detail_source.save(path.with_suffix(".first_pass.raw.png"))
+                        image.save(path.with_suffix(".first_pass.png"))
+                        detail_audit["initial_generation"]=base_generation
+                        detail_audit["first_pass_file"]=path.with_suffix(".first_pass.png").name
+                        polished,image,matte_method,qc,matte_errors=refined
+                        polished.save(raw,format="PNG")
+                        base_generation=detail_audit["generation"]
+                    else:
+                        status("Другий прохід не пройшов перевірку; залишаю перший спрайт.")
                 repair_audit=None
                 if profile_id is None and draft_retry and reference is None and control is None and identity is None:
                     from head_detail_repair import repairable,repair_head
@@ -1363,7 +1390,7 @@ class LocalEngine:
                             repair_audit={"attempted":True,"applied":False,"error":str(exc)}
                 image.save(path,format="PNG")
                 report=dict(qc,seed=current_seed,matte_method=matte_method,generation=base_generation,
-                            auto_head_repair=repair_audit,
+                            auto_head_repair=repair_audit,detail_refinement=detail_audit,
                             matte_errors=matte_errors,source_sha256=hashlib.sha256(raw.read_bytes()).hexdigest(),
                             candidate_sha256=hashlib.sha256(path.read_bytes()).hexdigest(),retry_negative_detail=feedback,framing_retry=framing_retry,
                             art_review=art_checklist(view,pose))

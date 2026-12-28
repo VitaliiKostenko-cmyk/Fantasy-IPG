@@ -134,6 +134,19 @@ class ActualDiffusion(unittest.TestCase):
                 edited=engine.render("a",reference=src,mask=mask,seed=1,strength=1.,size=(64,64),steps=2,sprite=False)
                 self.assertEqual(edited.getpixel((0,0)),src.getpixel((0,0)))
                 self.assertEqual(edited.size,src.size)
+                # New detail route: actual denoising in both modes on tiny
+                # random SDXL weights, plus an exact non-grid raster export.
+                from art_studio import render_art
+                from art_options import ArtOptions
+                folder,report=render_art(engine,"a",None,"image",root/"art",
+                    options=ArtOptions((65,63),"png","detail",42))
+                self.assertEqual(report["refinement"]["status"],"complete")
+                self.assertTrue(report["initial_generation"]["denoising_trace"])
+                self.assertTrue(report["generation"]["denoising_trace"])
+                self.assertEqual(report["generation"]["mode"],"edit")
+                self.assertTrue((folder/"first_pass.png").is_file())
+                with Image.open(folder/report["export"]["file"]) as exported:
+                    self.assertEqual(exported.size,(65,63))
             finally:
                 engine.close()
 
