@@ -117,7 +117,8 @@ def restore_enclosed_color_gaps(raw, color, segment):
     if after_iou<.92 or after_iou<=before_iou:
         raise ValueError("Enclosed recovery does not reconcile masks")
     return candidate,{"method":"enclosed_color_gap_v1","components":records,
-        "pixels_restored":int(np.count_nonzero((alpha>sa)&(sa<128))),"alpha_changed_pixels":int(np.count_nonzero(alpha!=sa)),
+        "pixels_restored":int(np.count_nonzero((alpha>sa)&(sa<128))),
+        "fully_transparent_to_opaque":int(np.count_nonzero((sa==0)&(alpha==255))),"alpha_changed_pixels":int(np.count_nonzero(alpha!=sa)),
         "iou_before":round(before_iou,5),"iou_after":round(after_iou,5),
         "rgb_preserved":True,"manual_review_required":True}
 
