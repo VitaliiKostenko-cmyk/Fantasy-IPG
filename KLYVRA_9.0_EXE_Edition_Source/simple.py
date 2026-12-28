@@ -8,10 +8,8 @@ from tkinter import filedialog, messagebox
 from PIL import Image, ImageTk
 from local_engine import LocalEngine, EngineConfig, QualityRejected
 from chat_engine import ChatEngine, request
-from developer_engine import DeveloperEngine
-from graphics_engine import GraphicsEngine
-from studio_controller import execute
-from studio_dialog import parse, HELP, approved_reference, translate_prompt
+from studio_dialog import parse_art, ART_HELP, ART_ACTIONS, approved_reference, translate_prompt
+from art_studio import render_art, approved_frame, export_animation
 from studio_assets import SpriteLibrary, digest
 from studio_refine import refine_candidate, retry_mask
 from wardrobe_layers import export_wardrobe
@@ -21,7 +19,7 @@ from studio_lora import TrainingStudio
 from studio_gpu import gpu_smoke
 from studio_train import train_pilot, checked_weights, STYLE_TRIGGER
 from studio_lora_compare import compare_lora
-from game_projects import Projects
+from memory_store import MemoryStore
 
 ROOT=Path(__file__).resolve().parent
 DATA=Path.home()/'KLYVRA-data'
@@ -46,25 +44,18 @@ def instance_lock(folder=DATA):
 
 class SimpleApp:
     def __init__(self, win):
-        self.win=win; self.engine=None; self.trial_lora_base=None; self.trial_weight_sha=None; self.chat=ChatEngine()
-        self.legacy_dev=DeveloperEngine(ROOT/'game');self.graphics=GraphicsEngine(self.legacy_dev.root)
-        self.projects=Projects(DATA/'Projects')
-        self.project_error=None
-        try:
-            self.project_id=self.projects.active()
-            self.dev=self.legacy_dev if self.project_id=='legacy' else self.projects.developer(self.project_id)
-        except Exception as exc:
-            self.project_error=str(exc);self.project_id='legacy';self.dev=self.legacy_dev
+        self.win=win; self.engine=None; self.trial_lora_base=None; self.trial_weight_sha=None
+        self.chat=ChatEngine(MemoryStore(DATA/'art_dialog.json'),art_only=True)
         self.output=Path(os.getenv('KLYVRA_GRAPHICS_OUTPUT',str(Path.home()/'Documents'/'KLYVRA'/'LOCAL'))).resolve()
-        self.library=SpriteLibrary(self.output,DATA/'sprite_review.json',self.graphics)
+        self.library=SpriteLibrary(self.output,DATA/'sprite_review.json',None)
         self.refs=[];self.busy=False;self.q=queue.Queue();self.stop=threading.Event()
-        self.previews=[];self.current=None;self.active_prompt=None;self.phase='Готово';self.started=0
+        self.previews=[];self.animation_timer=None;self.current=None;self.active_prompt=None;self.phase='Готово';self.started=0
         bg='#14201b'; panel='#24352c'; ink='#e9eee5'; muted='#a3b5a7'; accent='#b7d39c'
-        win.title('KLYVRA • Local Studio 10.26 RC'); win.geometry('960x760'); win.minsize(480,480);win.configure(bg=bg)
+        win.title('KLYVRA • Art Studio 10.26 RC'); win.geometry('960x760'); win.minsize(480,480);win.configure(bg=bg)
         win.protocol('WM_DELETE_WINDOW',self.close)
         header=tk.Frame(win,bg=bg);header.pack(fill='x',padx=26,pady=(18,8))
         tk.Label(header,text='✦  K L Y V R A',bg=bg,fg=accent,font=('Segoe UI',16,'bold')).pack(side='left')
-        tk.Label(header,text='LOCAL / 10.26 RC',bg=bg,fg=muted,font=('Segoe UI',10)).pack(side='right')
+        tk.Label(header,text='ART STUDIO / 10.26 RC',bg=bg,fg=muted,font=('Segoe UI',10)).pack(side='right')
         footer=tk.Frame(win,bg=bg);footer.pack(side='bottom',fill='x',padx=26,pady=(8,18))
         self.status=tk.Label(footer,text='Готово • напишіть «Допомога»',bg=bg,fg=muted,font=('Segoe UI',10),wraplength=720)
         self.status.pack(fill='x',pady=(0,6))
@@ -85,15 +76,12 @@ class SimpleApp:
         if self.chat.history:
             for m in self.chat.history:
                 self.append(('Ви: ' if m['role']=='user' else 'KLYVRA: ')+m['content']+'\n\n','user' if m['role']=='user' else None)
-        else:self.append('KLYVRA: Що створимо сьогодні? Напишіть «Допомога» для команд.\n\n')
+        else:self.append('KLYVRA: Створюємо зображення, 2D-моделі, екіпірування та анімації. Напишіть «Допомога» для команд.\n\n')
         try:
             data=self.library.load()
-            if data.get('pending_install'):self.append('Увага: незавершена інтеграція. Напишіть «Віднови спрайт» для безпечного відновлення.\n')
             if data['candidates']:
                 r=data['candidates'][-1];self.append('Останній спрайт: '+r['id'][:12]+'. Напишіть «Покажи спрайт».\n')
         except Exception as exc:self.append('Помилка журналу спрайтів: '+str(exc)+'\n')
-        self.append('Активний проєкт: '+self.project_id+'\n')
-        if self.project_error:self.append('Не вдалося відновити проєкт: '+self.project_error+'\n')
         self.entry.focus_set();win.after(80,self.poll)
     def get_engine(self):
         if self.engine is None:
@@ -111,44 +99,52 @@ class SimpleApp:
         self.dialog.insert('end',str(text),tag or ())
         self.dialog.configure(state='disabled');self.dialog.see('end')
     def preview(self,path):
+        if self.animation_timer is not None:
+            self.win.after_cancel(self.animation_timer);self.animation_timer=None
         with Image.open(path) as im:
-            im.thumbnail((640,480));photo=ImageTk.PhotoImage(im.copy())
+            frames=[];durations=[]
+            for i in range(min(getattr(im,'n_frames',1),12)):
+                im.seek(i);frame=im.convert('RGBA');frame.thumbnail((640,480))
+                frames.append(frame);durations.append(max(40,int(im.info.get('duration',125))))
+        photo=ImageTk.PhotoImage(frames[0])
         self.previews.append(photo)
         self.dialog.configure(state='normal');self.dialog.image_create('end',image=photo)
         self.dialog.configure(state='disabled');self.append('\n')
+        if len(frames)>1:
+            def tick(i):
+                photo.paste(frames[i])
+                self.animation_timer=self.win.after(durations[i],tick,(i+1)%len(frames))
+            self.animation_timer=self.win.after(durations[0],tick,1)
     def enter(self,event):
         if event.state&1:return None
         self.submit();return 'break'
     def attach_file(self):
         if self.busy:return
         paths=filedialog.askopenfilenames(filetypes=[('Зображення','*.png *.jpg *.jpeg *.webp')])
-        if len(paths)>2:
-            self.status.configure(text='Прикріпіть до двох зображень: референс, а потім карту ControlNet.');return
+        if len(paths)>12:
+            self.status.configure(text='Прикріпіть до 12 зображень. Для одного спрайта — максимум два.');return
         self.refs=list(paths)
         self.ref_label.configure(text='Файли: '+', '.join(Path(p).name for p in self.refs) if self.refs else '')
     def stop_request(self):
-        self.stop.set();self.dev.stop.set();self.status.configure(text='Зупиняю на найближчому безпечному кроці…')
+        self.stop.set();self.status.configure(text='Зупиняю на найближчому безпечному кроці…')
     def close(self):
         if self.busy:
             self.stop_request()
             messagebox.showinfo('KLYVRA','Дочекайтеся завершення поточної операції перед закриттям.')
             return
+        if self.animation_timer is not None:self.win.after_cancel(self.animation_timer)
         if self.engine is not None:self.release()
         self.win.destroy()
     def submit(self):
         prompt=self.entry.get('1.0','end').strip()
         if not prompt:return
-        action,args=parse(prompt,bool(self.refs))
+        action,args=parse_art(prompt,bool(self.refs))
         if action=='stop':
             self.entry.delete('1.0','end');self.stop_request();return
         if self.busy:
             self.status.configure(text='Поточна операція ще виконується. Напишіть «Стоп», щоб зупинити.');return
-        if action=='install':
-            # The text command identifies the candidate; separate explicit confirmation clarifies the actual change.
-            if not messagebox.askyesno('Заміна спрайта','Замінити основний спрайт у локальній грі? Старі візуальні накладки можуть бути вимкнені. Збережу резервну копію та перевірю гру.'):
-                return
         self.entry.delete('1.0','end');self.append('\nВи: '+prompt+'\n','user');self.append('KLYVRA: ')
-        self.active_prompt=prompt;self.busy=True;self.started=time.monotonic();self.phase='Виконую';self.stop.clear();self.dev.stop.clear()
+        self.active_prompt=prompt;self.busy=True;self.started=time.monotonic();self.phase='Виконую';self.stop.clear()
         refs=list(self.refs)
         def worker():
             status=lambda s:self.q.put(('status',str(s)))
@@ -253,38 +249,36 @@ class SimpleApp:
         studio=TrainingStudio(root,ROOT/'reference_assets');studio.seed_all()
         return studio
     def perform(self,action,args,refs,status):
-        if action=='help':return HELP,None
-        if action=='projects':
-            rows=self.projects.list()
-            return 'Активний: '+self.project_id+'\nlegacy — Fantasy I.P.G. 2\n'+'\n'.join(r['id']+' — '+r['title']+' ('+r['kind']+')' for r in rows),None
-        if action in ('project_create','project_select'):
-            self.release()
-            if action=='project_create':
-                row,root=self.projects.create('shopkeeper',args[1]); ident=row['id']
-            else:ident=args[0].lower()
-            dev=self.legacy_dev if ident=='legacy' else self.projects.developer(ident)
-            self.projects.select(ident)
-            self.project_id=ident;self.dev=dev
-            entry=dev.path(dev.entry or 'Fantasy_IPG_2_Alpha_004.html')
-            return 'Активний проєкт: '+ident+'\nФайл гри: '+str(entry)+'\nНапишіть «Перевір проєкт» або завдання розробки.',None
-        if action=='project_upgrade_shopkeeper':
-            if self.project_id=='legacy':raise ValueError('Спочатку оберіть Shopkeeper.')
-            changed=self.projects.upgrade_shopkeeper(self.project_id)
-            self.dev=self.projects.developer(self.project_id)
-            return ('Оновлено єдину гру. Резервна копія збережена; старий сейв можна відновити.' if changed else 'Shopkeeper уже оновлений.'),None
-        if action=='project_bind_npc':
-            if self.project_id=='legacy':raise ValueError('Спочатку оберіть Shopkeeper.')
-            from autonomous import browser_check
-            path=self.projects.bind_npc(self.project_id,args[1].lower(),self.library,args[0],lambda p:browser_check(p,'shopkeeper'))
-            return 'Затверджений спрайт NPC інтегровано: '+str(path),None
-        if action=='project_check':
-            from autonomous import browser_check
-            entry=self.dev.path(self.dev.entry or 'Fantasy_IPG_2_Alpha_004.html')
-            self.dev.validate(entry,entry.read_text(encoding='utf-8'))
-            result=browser_check(entry,self.dev.game_kind)
-            return 'Синтаксис і браузерна перевірка пройдені: '+result,None
-        if action in ('install','restore') and self.project_id!='legacy':
-            raise ValueError('Ця команда призначена для старої Fantasy I.P.G. 2. Перемкніть проєкт або редагуйте новий окремо.')
+        if action not in ART_ACTIONS or action=='art_only':
+            return 'KLYVRA тепер працює лише з графікою. Ігрові проєкти залишені без змін. Напишіть «Допомога».',None
+        if action=='help':return ART_HELP,None
+        if action=='art_outputs':return 'Зображення, екіпірування, анімації та спрайти: '+str(self.output),None
+        if action in ('image','equipment'):
+            if len(refs)>1:raise ValueError('Прикріпіть до одного власного референсу.')
+            prompt=translate_prompt(args[0],status,self.stop.is_set)
+            if self.trial_lora_base:prompt=STYLE_TRIGGER+', '+prompt
+            folder,info=render_art(self.get_engine(),prompt,refs[0] if refs else None,action,
+                self.output/'art',status,self.stop.is_set)
+            self.q.put(('refs_used',None))
+            if action=='equipment':
+                if info.get('matte')=='candidate':
+                    return 'Кандидат прозорого предмета (перевірте контури вручну): '+str(folder),folder/'equipment.png'
+                return 'Предмет згенеровано, але прозора маска потребує правки: '+str(info.get('matte_error'))+'\n'+str(folder),folder/'image.png'
+            return 'Зображення згенеровано: '+str(folder)+'; художня перевірка ще потрібна.',folder/'image.png'
+        if action in ('animation','idle'):
+            ids=args[1].replace(',',' ').split() if args[1] else []
+            if ids and refs: raise ValueError('Використайте або ID спрайтів, або вкладені кадри.')
+            hashes=None
+            if ids:
+                records=[approved_frame(self.library,i) for i in ids]
+                profiles={r[2] for r in records if r[2]}
+                if len(profiles)>1:raise ValueError('Не змішуйте різні профілі персонажів у одному циклі.')
+                paths=[r[0] for r in records];hashes=[r[1] for r in records]
+            else:paths=refs
+            folder=export_animation(paths,int(args[0]),self.output/'animations',expected_hashes=hashes,
+                idle=action=='idle',stop=self.stop.is_set)
+            self.q.put(('refs_used',None))
+            return 'Анімацію збережено: '+str(folder)+'\nanimation.png (APNG), spritesheet.png, animation.json.',folder/'animation.png'
         if action=='assets':return self.library.list_text(),None
         if action=='character_profiles':
             return roster_status(ProfileReferences(DATA/'CharacterProfiles')),None
@@ -363,28 +357,17 @@ class SimpleApp:
             return f"Спрайт {row['id'][:12]}, стан: {row['status']}, розмір: {report['size'][0]}×{report['size'][1]} px.\nПромпт: {row['prompt']}\nТехнічні зауваження: {', '.join(report.get('issues',[])) or 'немає'}",path
         if action in ('approve_sprite','reject_sprite'):
             row=self.library.review(args[0],action=='approve_sprite',args[1] if len(args)>1 else '')
-            msg='Затверджено для гри; ще не встановлено. Напишіть «Встанови спрайт '+row['id'][:12]+'».' if action=='approve_sprite' else 'Відхилено. Напишіть «Доопрацюй спрайт '+row['id'][:12]+': ...».'
+            msg='Художньо затверджено. ID: '+row['id'][:12]+'. Можна використовувати для експорту та анімацій; дозвіл LoRA окремий.' if action=='approve_sprite' else 'Відхилено. Напишіть «Доопрацюй спрайт '+row['id'][:12]+': ...».'
             return msg,None
-        if action=='install':
-            from autonomous import browser_check
-            status('Резервна копія та перевірка гри…')
-            self.library.install(args[0],browser_check,self.stop.is_set)
-            return 'Спрайт встановлено, браузерний тест пройдено. Для скасування: «Віднови спрайт».',None
-        if action=='restore':
-            self.library.restore();return 'Попередню версію спрайта відновлено з перевіреної копії.',None
         if action=='diagnose':
             from runtime_check import diagnose
-            result=diagnose()
+            result=diagnose(art_only=True)
             return json.dumps(result,ensure_ascii=False,indent=2),None
-        if action=='tasks':
-            from autonomous import Autonomous
-            agent=Autonomous(self.dev,lambda ctx:{})
-            return json.dumps(agent.data['tasks'],ensure_ascii=False,indent=2) if agent.data['tasks'] else 'Черга розробки порожня.',None
         if action=='lora_disable':
             if self.trial_lora_base is None:return 'Кандидатні ваги не підключено.',None
             self.release();self.engine.config=self.trial_lora_base;self.trial_lora_base=None;self.trial_weight_sha=None
             return 'Попередню конфігурацію графічного рушія відновлено.',None
-        if action in ('lora','lora_stage','lora_stage_sprite','lora_stage_profile','lora_review','lora_prepare','lora_train','lora_trial','lora_compare'):
+        if action in ('lora','lora_batch','lora_stage','lora_stage_sprite','lora_stage_profile','lora_review','lora_prepare','lora_train','lora_trial','lora_compare'):
             studio=self.training_studio()
             if action=='lora_stage_profile':
                 if refs:raise ValueError('Спочатку імпортуйте власний референс профілю окремою командою.')
@@ -395,6 +378,21 @@ class SimpleApp:
                 if refs:raise ValueError('Для імпорту спрайта за ID не прикріплюйте інші файли.')
                 row=studio.stage_reviewed_candidate(self.library,args[0],args[1],args[2])
                 return 'Додано незалежний спрайт до черги LoRA: '+row['sample_id'][:12]+'. Затвердження прав та навчання окремою командою.',studio.root/row['file']
+            if action=='lora_batch':
+                if not 1<=len(refs)<=12:raise ValueError('Прикріпіть 1–12 споріднених оригінальних спрайтів.')
+                lines=[]
+                for path in refs:
+                    if self.stop.is_set():
+                        lines.append('Зупинено. Попередні записи збережені.');break
+                    try:
+                        row=studio.stage(path,args[0],args[1])
+                        if row['source_family']!=args[0].strip():raise ValueError('Файл уже належить іншому сімейству.')
+                        state='раніше дозволено' if row.get('approved_for_training') else 'очікує підтвердження прав та якості'
+                        lines.append(Path(path).name+' — '+row['sample_id'][:12]+' — '+state)
+                    except (ValueError,OSError) as exc:
+                        lines.append(Path(path).name+' — не додано: '+str(exc))
+                self.q.put(('refs_used',None))
+                return '\n'.join(lines)+'\nНавчання не запущене.',None
             if action=='lora_stage':
                 if len(refs)!=1:raise ValueError('Прикріпіть рівно одну оригінальну роботу.')
                 row=studio.stage(refs[0],args[0],args[1])
@@ -447,8 +445,7 @@ class SimpleApp:
             path,report=gpu_smoke(self.get_engine(),folder,status,self.stop.is_set,identity=identity,control=control)
             return ('GPU тест: '+('пройдено' if report['passed'] else 'не пройдено: '+str(report.get('error'))) +
                     '. Звіт: '+str(path)+'. Це технічний тест, не художнє затвердження.'),None
-        self.release()
-        return execute(self.dev,action,args[0] if args else '',status),None
+        return 'Напишіть «Допомога» для художніх команд.',None
     def poll(self):
         try:
             for _ in range(30):

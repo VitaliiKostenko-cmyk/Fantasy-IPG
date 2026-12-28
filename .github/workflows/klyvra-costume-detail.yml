@@ -14,6 +14,7 @@ permissions:
   actions: read
 jobs:
   costume-detail:
+    if: ${{ !contains(github.event.head_commit.message, '[art-studio]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
@@ -151,7 +152,7 @@ jobs:
           path: KLYVRA_9.0_EXE_Edition_Source/ci-detail/
           if-no-files-found: warn
   compatibility:
-    if: ${{ !contains(github.event.head_commit.message, '[retry-regions]') && !contains(github.event.head_commit.message, '[retry-costume]') }}
+    if: ${{ !contains(github.event.head_commit.message, '[retry-regions]') && !contains(github.event.head_commit.message, '[retry-costume]') && !contains(github.event.head_commit.message, '[art-studio]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     defaults:

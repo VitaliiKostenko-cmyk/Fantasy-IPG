@@ -1,0 +1,51 @@
+name: KLYVRA Art Studio RC
+on:
+  push:
+    branches: [klyvra-10.26-art-rc]
+    paths:
+      - 'KLYVRA_9.0_EXE_Edition_Source/art_studio.py'
+      - 'KLYVRA_9.0_EXE_Edition_Source/simple.py'
+      - 'KLYVRA_9.0_EXE_Edition_Source/requirements-art.txt'
+      - 'KLYVRA_9.0_EXE_Edition_Source/studio_dialog.py'
+      - 'KLYVRA_9.0_EXE_Edition_Source/test_art_studio.py'
+      - '.github/workflows/klyvra-art-studio.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  PYTHONUTF8: '1'
+jobs:
+  art-runtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: KLYVRA_9.0_EXE_Edition_Source
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+      - run: python -m pip install diffusers==0.32.2 transformers==4.49.0 accelerate==1.4.0 peft==0.14.0 "Pillow>=10,<13" "safetensors>=0.4" numpy scipy opencv-python-headless psutil
+      - name: Art operations and actual tiny SDXL/LoRA contracts
+        env:
+          KLYVRA_REQUIRE_DIFFUSERS: '1'
+        run: python -m unittest -v test_art_studio test_studio_assets test_lora_readiness test_lora_pilot test_diffusers_contract test_real_diffusion test_studio_1025
+  windows-desktop:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: KLYVRA_9.0_EXE_Edition_Source
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install "Pillow>=10,<13" "numpy>=1.26,<3" "opencv-python-headless>=4.8,<5" "psutil>=5.9,<8"
+      - run: python -m compileall -q .
+      - name: Actual Windows Tk desktop, animation and route checks
+        env:
+          KLYVRA_DESKTOP_SMOKE: '1'
+        run: python -m unittest -v test_art_studio test_studio_desktop test_installer_paths

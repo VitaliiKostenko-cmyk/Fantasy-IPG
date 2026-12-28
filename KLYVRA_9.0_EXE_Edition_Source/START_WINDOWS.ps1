@@ -41,7 +41,7 @@ try {
             $volume = [IO.DriveInfo]::new($volumeRoot)
             if (!$volume.IsReady -or $volume.DriveType -ne [IO.DriveType]::Fixed) { throw 'Select a ready local fixed drive.' }
             New-Item -ItemType Directory -Force -Path $candidate | Out-Null
-            foreach ($sub in @('', 'Temp','Models','PipCache','HFCache','Browsers','TorchCache','U2Net','Ollama','LoRA','Diagnostics')) {
+            foreach ($sub in @('', 'Temp','Models','PipCache','HFCache','TorchCache','U2Net','Ollama','LoRA','Diagnostics')) {
                 $dir = if ($sub) { Join-Path $candidate $sub } else { $candidate }
                 New-Item -ItemType Directory -Force -Path $dir | Out-Null
                 $probe = Join-Path $dir ('.klyvra-probe-' + [guid]::NewGuid())
@@ -106,7 +106,7 @@ try {
         Set-Content -LiteralPath $config -Value $root -Encoding UTF8
     } catch { Write-Warning "Could not save runtime path: $_" }
     New-Item -ItemType Directory -Force -Path $root | Out-Null
-    foreach ($name in @('Temp','Models','PipCache','HFCache','Browsers','TorchCache','U2Net','Ollama','LoRA','Diagnostics')) {
+    foreach ($name in @('Temp','Models','PipCache','HFCache','TorchCache','U2Net','Ollama','LoRA','Diagnostics')) {
         New-Item -ItemType Directory -Force -Path (Join-Path $root $name) | Out-Null
     }
     Start-Transcript -Path (Join-Path $root 'install.log') -Append | Out-Null
@@ -117,7 +117,6 @@ try {
     $env:KLYVRA_DIAGNOSTICS_DIR = Join-Path $root 'Diagnostics'
     $env:TORCH_HOME = Join-Path $root 'TorchCache'
     $env:U2NET_HOME = Join-Path $root 'U2Net'
-    $env:PLAYWRIGHT_BROWSERS_PATH = Join-Path $root 'Browsers'
     $env:OLLAMA_MODELS = Join-Path $root 'Models'
     [Environment]::SetEnvironmentVariable('OLLAMA_MODELS', $env:OLLAMA_MODELS, 'User')
     $env:KLYVRA_OLLAMA = Join-Path $root 'Ollama\ollama.exe'
@@ -148,11 +147,11 @@ try {
         & $python -m venv $venv
         if ($LASTEXITCODE -ne 0) { throw 'Environment creation failed.' }
     }
-    $req = Join-Path $PSScriptRoot 'requirements.txt'
+    $req = Join-Path $PSScriptRoot 'requirements-art.txt'
     $reqHash = (Get-FileHash $req -Algorithm SHA256).Hash
-    $depStamp = Join-Path $root 'requirements.sha256'
+    $depStamp = Join-Path $root 'requirements-art.sha256'
     $oldHash = if (Test-Path $depStamp) { (Get-Content $depStamp -Raw).Trim() } else { '' }
-    & $vp -c 'import torch, diffusers, transformers, accelerate, peft, PIL, tkinter, cv2, rembg, playwright'
+    & $vp -c 'import torch, diffusers, transformers, accelerate, peft, PIL, tkinter, cv2, rembg'
     $importsOk = ($LASTEXITCODE -eq 0)
     if (!$importsOk -or $oldHash -ne $reqHash) {
         Write-Host 'Installing local AI dependencies (several GB)...'
@@ -161,18 +160,12 @@ try {
         if ($gpu) { $index = 'https://download.pytorch.org/whl/cu124' }
         & $vp -m pip install --retries 5 --timeout 120 torch==2.6.0 --index-url $index
         if ($LASTEXITCODE -ne 0) { throw 'PyTorch installation failed.' }
-        & $vp -m pip install --retries 5 --timeout 120 -r (Join-Path $PSScriptRoot 'requirements.txt')
+        & $vp -m pip install --retries 5 --timeout 120 -r (Join-Path $PSScriptRoot 'requirements-art.txt')
         if ($LASTEXITCODE -ne 0) { throw 'Dependency installation failed.' }
         & $vp -m pip check
         if ($LASTEXITCODE -ne 0) { throw 'Dependency compatibility check failed.' }
         Set-Content -LiteralPath $depStamp -Value $reqHash -Encoding ASCII
     }
-    & $vp -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); b=p.chromium.launch(); b.close(); p.stop()'
-    if ($LASTEXITCODE -ne 0) {
-        & $vp -m playwright install chromium
-        if ($LASTEXITCODE -ne 0) { throw 'Chromium installation failed.' }
-    }
-    if (!(Get-Command node -ErrorAction SilentlyContinue)) { Write-Warning 'Install Node.js LTS from nodejs.org before game development.' }
     # Portable official Windows distribution avoids the GUI installer exit code 5.
     if (!(Test-Path $env:KLYVRA_OLLAMA)) {
         Write-Host 'Downloading official Ollama Windows ZIP to selected runtime folder: ...'
@@ -203,7 +196,7 @@ try {
         $link.TargetPath = Join-Path $PSScriptRoot 'KLYVRA.exe'
         if (!(Test-Path $link.TargetPath)) { $link.TargetPath = Join-Path $PSScriptRoot 'KLYVRA.bat' }
         $link.WorkingDirectory = $PSScriptRoot
-        $link.Description = 'KLYVRA 10.26 RC - local game development agent'
+        $link.Description = 'KLYVRA 10.26 RC - local art studio'
         $link.IconLocation = (Join-Path $venv 'Scripts\pythonw.exe') + ',0'
         $link.Save()
     } catch { Write-Warning "Desktop shortcut could not be created: $_" }

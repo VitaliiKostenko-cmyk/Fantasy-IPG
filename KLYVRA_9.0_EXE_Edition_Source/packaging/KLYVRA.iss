@@ -20,7 +20,6 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "ukrainian"; MessagesFile: "compiler:Languages\Ukrainian.isl"
 [Files]
 Source: "..\payload\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs; Excludes: "game\*"
-Source: "..\payload\game\*"; DestDir: "{app}\game"; Flags: onlyifdoesntexist recursesubdirs createallsubdirs uninsneveruninstall
 [Icons]
 Name: "{group}\KLYVRA"; Filename: "{app}\KLYVRA.exe"; WorkingDir: "{app}"
 Name: "{userdesktop}\KLYVRA"; Filename: "{app}\KLYVRA.exe"; WorkingDir: "{app}"

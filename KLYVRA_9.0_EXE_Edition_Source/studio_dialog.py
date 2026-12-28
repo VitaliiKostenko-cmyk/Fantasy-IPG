@@ -159,3 +159,65 @@ def translate_prompt(prompt,status=lambda s:None,stop=lambda:False):
         if stop(): raise RuntimeError('Операцію зупинено.')
         status('Переклад недоступний; використовую початковий опис без підміни.')
         return prompt
+
+# The legacy parser remains for existing project tooling, but the desktop routes
+# only these art operations. No game-writing fallback is reachable.
+ART_ACTIONS = frozenset(('help','assets','diagnose','show','vision','approve_sprite','reject_sprite',
+    'character_profiles','roster_progress','profile_progress','profile_reference','profile_sprite',
+    'generate','draft_sprite','directed_sprite','wardrobe_export','mask_refine','region_refine','refine','retry',
+    'lora','lora_stage','lora_stage_sprite','lora_stage_profile','lora_review','lora_prepare','lora_train',
+    'lora_trial','lora_compare','lora_disable','gpu_smoke','image','equipment','animation','idle',
+    'lora_batch','chat','stop','art_only','art_outputs'))
+
+def parse_art(text, has_reference=False):
+    norm=text.strip().rstrip('!.').strip()
+    patterns=[
+        (r'(?:згенеруй|намалюй|створи)\s+(?:зображення|фон|ілюстрацію)(?:\s*:\s*|\s+)(.+)','image'),
+        (r'(?:згенеруй|намалюй|створи)\s+(?:екіпірування|предмет)(?:\s*:\s*|\s+)(.+)','equipment'),
+        (r'(?:збери|створи)\s+анімацію\s+(\d+)\s*fps(?:\s*:\s*([a-f0-9 ,]+))?','animation'),
+        (r'(?:збери|створи)\s+анімацію спокою\s+(\d+)\s*fps(?:\s*:\s*([a-f0-9]{6,32}))?','idle'),
+        (r'додай референси lora\s+([^:]+):\s*(.+)','lora_batch'),
+        (r'(?:папка результатів|результати|експорт)','art_outputs'),
+    ]
+    for pattern, action in patterns:
+        m=re.fullmatch(pattern,norm,re.I|re.S)
+        if m:return action,tuple(x or '' for x in m.groups())
+    action,args=parse(text,has_reference)
+    if action not in ART_ACTIONS:return 'art_only',()
+    return action,args
+
+ART_HELP="""KLYVRA — локальна художня студія. Керуйте повідомленнями.
+
+ЗОБРАЖЕННЯ І МОДЕЛІ (2D)
+• Згенеруй зображення: опис ілюстрації або фону. Можна прикріпити один власний референс.
+• Згенеруй дорослу ельфійку в костюмі — прозорий повнофігурний спрайт SDXL.
+• Згенеруй ракурс три-чверті поза стоячи: опис — контроль пози і ракурсу.
+• Профілі персонажів / Збережи референс профілю ID (один файл).
+• Згенеруй профіль ID ракурс спереду поза стоячи режим деталізація.
+• Список спрайтів / Покажи спрайт ID / Перевір спрайт ID / Затверджую спрайт ID.
+• Доопрацюй спрайт ID: зміни / Повтори генерацію.
+• Виправ маскою ID: зміни (одна чорно-біла маска, біле = редагувати).
+• Виправ область ID x1 y1 x2 y2: зміни.
+
+ЕКІПІРУВАННЯ
+• Згенеруй екіпірування: опис одного предмета (зброя, плащ, обладунок тощо).
+  Зберігаються оригінал і кандидат прозорого PNG, якщо маска придатна.
+• Експортуй шар одягу ID — після затвердженої локальної правки одягу.
+
+АНІМАЦІЯ
+• Збери анімацію 8 FPS — прикріпіть 2–12 PNG у потрібному порядку, однакового розміру.
+• Збери анімацію 8 FPS: ID1 ID2 ID3 — або використайте затверджені спрайти.
+• Створи анімацію спокою 8 FPS: ID — плавний вертикальний рух одного спрайта; або прикріпіть один PNG.
+  Експорт: APNG, прозорий атлас і JSON. Це монтаж кадрів, не модель AI-відео.
+
+РЕФЕРЕНСИ І НАВЧАННЯ
+• Додай оригінал LoRA СІМЕЙСТВО: опис — один власний прозорий спрайт.
+• Додай референси LoRA СІМЕЙСТВО: опис — до 12 споріднених оригінальних спрайтів.
+• Стан LoRA — список і готовність.
+• Затверджую LoRA ID: owned; підтверджую якість і права на локальне навчання
+  Або licensed_for_ml / public_domain, якщо це відповідає правам.
+• Підготуй датасет LoRA / Навчи LoRA / Порівняй LoRA ID / Тестуй LoRA ID / Вимкни LoRA.
+  Навчання — окрема явна команда, після перевірки прав та якості. Референс для генерації не є дозволом на навчання.
+
+Діагностика / Тест SDXL GPU / Папка результатів / Стоп.
+ID можна скоротити до однозначних 6+ символів. Старі ігрові проєкти збережені окремо."""

@@ -10,16 +10,18 @@ def launch_chromium(playwright):
     if system: return playwright.chromium.launch(executable_path=system)
     raise RuntimeError('Chromium missing: restart KLYVRA.exe')
 
-def diagnose():
+def diagnose(*, art_only=False):
     from ollama_setup import find_ollama
     from quality_agent import hardware
-    result={'node':shutil.which('node'),'ollama':str(find_ollama() or ''),'hardware':hardware()}
-    try:
-        from playwright.sync_api import sync_playwright
-        with sync_playwright() as p:
-            b=launch_chromium(p); b.close()
-        result['browser']='ok'
-    except Exception as e: result['browser']=str(e)
+    result={'ollama':str(find_ollama() or ''),'hardware':hardware()}
+    if not art_only:
+        result['node']=shutil.which('node')
+        try:
+            from playwright.sync_api import sync_playwright
+            with sync_playwright() as p:
+                b=launch_chromium(p); b.close()
+            result['browser']='ok'
+        except Exception as e: result['browser']=str(e)
     result['modules']={m:importlib.util.find_spec(m) is not None for m in ('torch','diffusers','cv2','rembg','tkinter')}
     try:
         from local_engine import LocalEngine,EngineConfig,cpu_memory_budget
