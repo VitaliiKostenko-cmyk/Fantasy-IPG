@@ -37,8 +37,22 @@ FACE_TRIALS = {
         view="original_pose",ip=False,negative="nsfw, nude, child, chibi, pixel art, photo, 3d, crossed eyes, malformed eyes, extra eyes, cyan eyes, glowing eyes, neon colors, pink nose, lipstick, distorted pupils, blurry, watermark, text",eyes_only=True),
 
 }
+# Full-frame conditioning: explicitly avoid the prior close-cropped torso reference.
+WIDE_NEGATIVE = "nsfw, nude, child, chibi, portrait, close-up, cropped, cut off feet, missing limbs, bad anatomy, extra fingers, pixel art, photorealism, 3d, thick outlines, scenery, text, watermark"
+WIDE_COSTUME = "adult woman, indigo bob, gray eyes, navy quilted gambeson, gold clasps, gray trousers, black knee boots"
+WIDE_FRAME = "full body, head to toe, entire figure, both boots visible, centered, wide margins"
+WIDE_FINISH = "clean lineart, two tone cel shading, fabric folds, plain pink backdrop, masterpiece"
+WIDE_TRIALS = {
+    "guard-wide-profile": dict(mode="text",size=(640,960),steps=22,seed=757,
+        prompt=f"{WIDE_FRAME}, standing side profile facing left, {WIDE_COSTUME}, {WIDE_FINISH}",
+        view="left_profile",ip=True,ip_scale=.55,negative=WIDE_NEGATIVE),
+    "guard-wide-polish": dict(mode="edit",size=(640,960),steps=24,strength=.43,seed=919,
+        prompt=f"{WIDE_FRAME}, relaxed balanced stance, {WIDE_COSTUME}, {WIDE_FINISH}",
+        view="original_pose",ip=False,negative=WIDE_NEGATIVE),
+}
+
 def trial_spec(trial):
-    return (TRIALS | FACE_TRIALS)[trial]
+    return (TRIALS | FACE_TRIALS | WIDE_TRIALS)[trial]
 
 def file_sha(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
@@ -74,7 +88,7 @@ def validate_request(config,trial,prompt,reference,identity,size,steps,seed,stre
         or prompt!=spec["prompt"] or tuple(size or ())!=spec["size"] or steps!=spec["steps"]
         or seed!=spec["seed"] or guidance_scale!=CFG or bool(reference is not None)!=(spec["mode"]=="edit")
         or bool(identity is not None)!=spec["ip"] or (spec["mode"]=="edit" and strength!=spec["strength"])
-        or (spec["ip"] and (config.ip_variant!="base" or config.ip_scale!=SCALE))):
+        or (spec["ip"] and (config.ip_variant!="base" or config.ip_scale!=spec.get("ip_scale",SCALE)))):
         raise ValueError("Guard trial does not match fixed A/B specification")
 
 def validate_actual(actual,trial,raw,reference,identity):
@@ -88,7 +102,7 @@ def validate_actual(actual,trial,raw,reference,identity):
         or actual.get("reference_pixel_sha256")!=(pixel_sha(reference) if reference is not None else None)
         or actual.get("identity_pixel_sha256")!=(pixel_sha(identity) if identity is not None else None)
         or actual.get("img2img_strength")!=spec.get("strength")
-        or (actual.get("adapter_scales") or {}).get("identity")!=(SCALE if spec["ip"] else None)
+        or (actual.get("adapter_scales") or {}).get("identity")!=(spec.get("ip_scale",SCALE) if spec["ip"] else None)
         or actual.get("ip_variant")!=("base" if spec["ip"] else None)
         or c.get("guidance_scale")!=CFG or any(c.get(k)!=spec["prompt"] for k in ("prompt","prompt_2"))
         or any(c.get(k)!=spec.get("negative",NEGATIVE) for k in ("negative_prompt","negative_prompt_2"))):
