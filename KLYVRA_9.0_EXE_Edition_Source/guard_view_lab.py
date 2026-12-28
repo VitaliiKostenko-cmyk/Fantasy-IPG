@@ -32,6 +32,10 @@ FACE_NEGATIVE = "nsfw, nude, child, chibi, pixel art, photo, 3d, bad anatomy, cr
 FACE_TRIALS = {
     "guard-face-gentle":dict(mode="edit",size=(512,512),steps=20,strength=.40,seed=919,prompt=FACE_PROMPT,view="original_pose",ip=False,negative=FACE_NEGATIVE),
     "guard-face-strong":dict(mode="edit",size=(512,512),steps=20,strength=.55,seed=919,prompt=FACE_PROMPT,view="original_pose",ip=False,negative=FACE_NEGATIVE),
+    "guard-face-neutral":dict(mode="edit",size=(512,512),steps=22,strength=.46,seed=919,
+        prompt="masterpiece, best quality, adult woman, close-up portrait, indigo bob, silver gray irises, dark pupils, restrained catchlights, delicate lashes, natural features, calm expression, clean thin lineart, two tone cel shading",
+        view="original_pose",ip=False,negative="nsfw, nude, child, chibi, pixel art, photo, 3d, crossed eyes, malformed eyes, extra eyes, cyan eyes, glowing eyes, neon colors, pink nose, lipstick, distorted pupils, blurry, watermark, text",eyes_only=True),
+
 }
 def trial_spec(trial):
     return (TRIALS | FACE_TRIALS)[trial]

@@ -28,6 +28,9 @@ class TrainingStudio:
         source=Path(source).resolve();sha=digest(source)
         if seed_record and sha!=seed_record.get('sha256'):raise ValueError('Затверджений референс змінився.')
         if candidate_source and sha!=candidate_source.get('candidate_sha256'):raise ValueError('Спрайт змінився під час підготовки.')
+        if candidate_source:
+            from lora_readiness import derivative_candidate
+            if derivative_candidate(candidate_source):raise ValueError("Похідний або керований референсом спрайт не є незалежним джерелом LoRA.")
         if profile_source is not None:
             from lora_readiness import validate_profile_source
             validate_profile_source(profile_source,group,sha,profile_source.get("source_sha256"))

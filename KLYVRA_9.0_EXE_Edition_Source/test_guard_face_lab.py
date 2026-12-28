@@ -23,7 +23,7 @@ class FaceTests(unittest.TestCase):
         self.assertEqual(out.getpixel((382,700)),src.getpixel((382,700)))
         self.assertEqual(out.getpixel((405,70)),src.getpixel((405,70)))
     def test_trace_and_matched_comparison(self):
-        a,b=FACE_TRIALS.values()
+        a,b=FACE_TRIALS["guard-face-gentle"],FACE_TRIALS["guard-face-strong"]
         self.assertEqual({k:v for k,v in a.items() if k!="strength"},{k:v for k,v in b.items() if k!="strength"})
         for trial,spec in FACE_TRIALS.items():
             class Fake:
@@ -41,6 +41,13 @@ class FaceTests(unittest.TestCase):
                 e=Fake();src=self.sample();r=run(e,trial,td,(src.convert("RGB"),src))
                 self.assertTrue(e.released);self.assertTrue(r["alpha_unchanged"]);self.assertFalse(r["approved_for_training"])
                 self.assertFalse(r["identity_verified"])
+    def test_neutral_eyes_leave_mouth_and_nose_unchanged(self):
+        src=self.sample();out,mask,a=compose(src,Image.new("RGB",(512,512),(40,90,100)),REGIONS[:2])
+        for xy in ((385,199),(385,212)):
+            self.assertEqual(mask.getpixel(xy),0)
+            self.assertEqual(out.getpixel(xy),src.getpixel(xy))
+        self.assertTrue(a["alpha_unchanged"])
+
     def test_bad_source_or_crop_rejected(self):
         with tempfile.TemporaryDirectory() as td:
             p=Path(td);self.sample().save(p/"candidate.png");self.sample().save(p/"raw.png")

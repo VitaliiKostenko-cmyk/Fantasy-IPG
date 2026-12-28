@@ -48,6 +48,15 @@ class ReadinessTest(unittest.TestCase):
         self.assertFalse(r["ready_for_training"])
         self.assertFalse(r["training_manifest"])
 
+    def test_nested_derivative_metadata_cannot_inherit_approval(self):
+        r=self.records[1]
+        r["import_sha256"]=r["prepared_sha256"]
+        r["generated_candidate"]={"raw_sha256":r["original_source_sha256"],"candidate_sha256":r["import_sha256"],
+                                  "actual":{"mode":"edit","reference_pixel_sha256":"a"*64}}
+        result=readiness(self.records,self.root)
+        self.assertIn("derivative_not_independent",result["reviews"][1]["blockers"])
+        self.assertFalse(result["ready_for_training"])
+
     def test_modified_caption_or_generated_art_blocked(self):
         self.records[1]["role"]="generated_derivative"
         (self.root/"0.txt").write_text("changed")

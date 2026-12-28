@@ -31,14 +31,19 @@ const price=s=>cost(s)+3;
 const capacity=s=>12+6*s.warehouse;
 const expansion=s=>15+10*s.warehouse;
 const wholesale=s=>3*cost(s)-2;
-const plannedQty=s=>Math.min(Math.max(0,s.demand+(s.fulfilled?0:2)-s.stock),Math.max(0,capacity(s)-s.stock),Math.floor(s.gold/cost(s)));
+const plannedCost=(s,qty)=>Math.floor(qty/3)*wholesale(s)+(qty%3)*cost(s);
+function plannedQty(s){
+  let qty=Math.min(Math.max(0,s.demand+(s.fulfilled?0:2)-s.stock),Math.max(0,capacity(s)-s.stock));
+  while(qty>0&&plannedCost(s,qty)>s.gold)qty--;
+  return qty;
+}
 const restockQty=s=>Math.min(2,Math.max(0,capacity(s)-s.stock),Math.floor(s.gold/cost(s)));
 function validState(s){
   return exactState(s,initial())&&s.day>=1&&s.demand<=4&&s.fulfilled<=1&&s.contracts<=s.day&&s.warehouse<=2&&s.stock<=capacity(s);
 }
 function action(s,a){
   if(a==='buy'&&s.gold>=cost(s)&&s.stock<capacity(s))return [{...s,gold:s.gold-cost(s),stock:s.stock+1},'Придбано зілля за '+cost(s)+' монет.'];
-  if(a==='plan_order'&&plannedQty(s)>0){const qty=plannedQty(s);return [{...s,gold:s.gold-qty*cost(s),stock:s.stock+qty},'Закуплено під залишковий попит і замовлення: '+qty+' шт.'];}
+  if(a==='plan_order'&&plannedQty(s)>0){const qty=plannedQty(s);return [{...s,gold:s.gold-plannedCost(s,qty),stock:s.stock+qty},'Закуплено під попит: '+qty+' шт. за '+plannedCost(s,qty)+' монет.'];}
   if(a==='restock'&&restockQty(s)>0){const qty=restockQty(s);return [{...s,gold:s.gold-qty*cost(s),stock:s.stock+qty},'Дозакуплено '+qty+' зілля.'];}
   if(a==='wholesale'&&s.gold>=wholesale(s)&&s.stock<=capacity(s)-3)return [{...s,gold:s.gold-wholesale(s),stock:s.stock+3},'Оптова партія: 3 зілля, знижка 2 монети.'];
   if(a==='expand'&&s.warehouse<2&&s.gold>=expansion(s))return [{...s,gold:s.gold-expansion(s),warehouse:s.warehouse+1},'Склад розширено на 6 місць.'];
@@ -59,7 +64,7 @@ function action(s,a){
 function render(s){
   by('stats').textContent='Монети: '+s.gold+' | Зілля: '+s.stock+' | Продано: '+s.sold+' | День: '+s.day+' | Попит: '+s.demand+' | Замовлення: '+s.contracts+' | Склад: '+s.stock+'/'+capacity(s);
   by('buy').disabled=s.gold<cost(s)||s.stock>=capacity(s);
-  by('plan_order').disabled=plannedQty(s)===0;by('plan_order').textContent='Закупівля під попит · '+plannedQty(s)+' шт. за '+plannedQty(s)*cost(s);
+  by('plan_order').disabled=plannedQty(s)===0;by('plan_order').textContent='Закупівля під попит · '+plannedQty(s)+' шт. за '+plannedCost(s,plannedQty(s));
   by('next').textContent='Наступний день · закупівля '+cost({...s,day:s.day+1});
   by('restock').disabled=restockQty(s)===0;by('restock').textContent='Дозакупити · '+restockQty(s)+' шт. за '+restockQty(s)*cost(s);
   by('wholesale').disabled=s.gold<wholesale(s)||s.stock>capacity(s)-3;
@@ -81,6 +86,14 @@ const v2Initial=()=>({...legacyInitial(),focus:3});
 const initial=()=>({...v2Initial(),rank:0});
 const smithCost=s=>8+4*s.rank;
 const nextFoe=s=>6+Math.min(6,s.wins*2);
+function strikePreview(s,a){
+  const powers={attack:[3,0,2],power:[5,1,2],heavy:[7,2,2],precision:[4,1,1],parry:[2,1,0]};
+  if(!Object.hasOwn(powers,a)||s.foe<=0||s.hp===0)return null;
+  const [base,focus,counter]=powers[a];
+  if(s.focus<focus)return null;
+  const damage=Math.min(s.foe,base+s.rank);
+  return {damage,focus,retaliation:damage===s.foe?0:counter};
+}
 function validState(s){
   return exactState(s,initial())&&s.hp<=12&&s.foe<=12&&s.wins<=s.steps&&s.focus<=3&&s.rank<=2;
 }
@@ -88,18 +101,11 @@ function action(s,a){
   if(a==='reset')return [initial(),'Нова подорож.'];
   if(s.hp===0)return [s,'Подорож завершена. Почніть заново.'];
   if(a==='explore'&&s.foe===0)return [{...s,foe:nextFoe(s),steps:s.steps+1},'На стежці з’явився кам’яний вартовий.'];
-  const focusCost=a==='heavy'?2:['power','precision'].includes(a)?1:0;
-  if(['attack','power','heavy','precision'].includes(a)&&s.foe>0&&s.focus>=focusCost){
-    const damage=(a==='heavy'?7:a==='power'?5:a==='precision'?4:3)+s.rank, focus=s.focus-focusCost;
-    const foe=Math.max(0,s.foe-damage);
+  const strike=strikePreview(s,a);
+  if(strike){
+    const foe=s.foe-strike.damage,focus=s.focus-strike.focus;
     if(foe===0)return [{...s,foe,focus,gold:s.gold+5,wins:s.wins+1},'Перемога! Здобуто 5 монет.'];
-    const retaliation=a==='precision'?1:2;
-    return [{...s,foe,focus,hp:Math.max(0,s.hp-retaliation)},'Удар: '+damage+'. Відповідь вартового: '+retaliation+'.'];
-  }
-  if(a==='parry'&&s.foe>0&&s.focus>0){
-    const damage=2+s.rank,foe=Math.max(0,s.foe-damage),focus=s.focus-1;
-    if(foe===0)return [{...s,foe,focus,gold:s.gold+5,wins:s.wins+1},'Контрудар: перемога, 5 монет.'];
-    return [{...s,foe,focus},'Контрудар: '+damage+', відповідь відбито.'];
+    return [{...s,foe,focus,hp:Math.max(0,s.hp-strike.retaliation)},'Удар: '+strike.damage+'. Відповідь вартового: '+strike.retaliation+'.'];
   }
   if(a==='guard'&&s.foe>0&&s.focus<3)return [{...s,hp:Math.max(0,s.hp-1),focus:Math.min(3,s.focus+1)},'Захисна стійка: втрачено 1 здоров’я, відновлено зосередження.'];
   if(a==='retreat'&&s.foe>0&&s.hp>1)return [{...s,foe:0,hp:s.hp-1},'Відступ: втрачено 1 здоров’я, без нагороди.'];
@@ -119,6 +125,11 @@ function render(s){
   by('heavy').disabled=s.foe===0||s.hp===0||s.focus<2;
   by('precision').disabled=s.foe===0||s.hp===0||s.focus===0;
   by('explore').textContent='Дослідити · вартовий '+nextFoe(s)+' HP';
+  const names={attack:'Атакувати',power:'Сильний удар',precision:'Точний удар',heavy:'Рішучий удар',parry:'Контрудар'};
+  for(const [id,name] of Object.entries(names)){
+    const p=strikePreview(s,id);
+    by(id).textContent=p?name+' · −'+p.damage+' ворогу, −'+p.retaliation+' HP, −'+p.focus+' фокус':name;
+  }
   by('power').disabled=s.foe===0||s.hp===0||s.focus===0;by('retreat').disabled=s.foe===0||s.hp<=1;
   by('explore').disabled=s.foe!==0||s.hp===0;by('attack').disabled=s.foe===0||s.hp===0;
   by('camp').disabled=s.foe!==0||s.hp===0||s.gold<3||(s.hp===12&&s.focus===3);

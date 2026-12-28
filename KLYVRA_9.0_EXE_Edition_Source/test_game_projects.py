@@ -147,8 +147,17 @@ class CostumeQualityPresetTests(unittest.TestCase):
     @unittest.skipUnless(shutil.which('node'),'Node required')
     def test_planned_order_and_precision(self):
         cases=[
-            (SHOP,"let s=initial();[s]=action(s,'plan_order');assert.equal(s.stock,6);assert.equal(s.gold,20);let old=s;[s]=action(s,'plan_order');assert.deepEqual(s,old);s={...initial(),gold:6};[s]=action(s,'plan_order');assert.equal(s.stock,3);assert.equal(s.gold,1);s={...initial(),fulfilled:1};[s]=action(s,'plan_order');assert.equal(s.stock,4);"),
+            (SHOP,"let s=initial();[s]=action(s,'plan_order');assert.equal(s.stock,6);assert.equal(s.gold,22);let old=s;[s]=action(s,'plan_order');assert.deepEqual(s,old);s={...initial(),gold:6};[s]=action(s,'plan_order');assert.equal(s.stock,3);assert.equal(s.gold,1);s={...initial(),fulfilled:1};[s]=action(s,'plan_order');assert.equal(s.stock,4);"),
             (ADVENTURE,"let s=initial();[s]=action(s,'explore');[s]=action(s,'precision');assert.equal(s.foe,2);assert.equal(s.hp,11);assert.equal(s.focus,2);[s]=action(s,'precision');assert.equal(s.foe,0);assert.equal(s.hp,11);assert.equal(s.focus,1);assert.equal(s.gold,5);let old=s;[s]=action(s,'precision');assert.deepEqual(s,old);")]
+        for code,check in cases:
+            p=subprocess.run(['node','-e',"const assert=require('node:assert/strict');"+code+check],capture_output=True,text=True,timeout=10)
+            self.assertEqual(p.returncode,0,p.stderr)
+
+    @unittest.skipUnless(shutil.which('node'),'Node required')
+    def test_wholesale_aware_procurement_and_combat_forecast(self):
+        cases=[
+            (SHOP,"let s={...initial(),gold:13};assert.equal(plannedQty(s),3);assert.equal(plannedCost(s,3),13);[s]=action(s,'plan_order');assert.equal(s.gold,0);assert.equal(s.stock,5);s={...initial(),gold:2};assert.equal(plannedQty(s),0);"),
+            (ADVENTURE,"let s={...initial(),foe:2,steps:1};let p=strikePreview(s,'attack');assert.deepEqual(p,{damage:2,focus:0,retaliation:0});let [n]=action(s,'attack');assert.equal(n.hp,s.hp);assert.equal(n.foe,0);assert.equal(n.wins,1);s={...initial(),foe:8,focus:0};assert.equal(strikePreview(s,'heavy'),null);assert.equal(strikePreview({...s,focus:1},'precision').retaliation,1);")]
         for code,check in cases:
             p=subprocess.run(['node','-e',"const assert=require('node:assert/strict');"+code+check],capture_output=True,text=True,timeout=10)
             self.assertEqual(p.returncode,0,p.stderr)
@@ -270,10 +279,12 @@ class CostumeQualityPresetTests(unittest.TestCase):
                     page.click("#reset")
                     if kind=="shopkeeper":
                         page.click("#plan_order")
-                        self.assertIn("Монети: 20 | Зілля: 6",page.locator("#stats").inner_text())
+                        self.assertIn("Монети: 22 | Зілля: 6",page.locator("#stats").inner_text())
                         self.assertTrue(page.locator("#plan_order").is_disabled())
                     else:
-                        page.click("#explore");page.click("#precision")
+                        page.click("#explore")
+                        self.assertIn("−4 ворогу, −1 HP",page.locator("#precision").inner_text())
+                        page.click("#precision")
                         self.assertIn("Здоров’я: 11/12 | Вартовий: 2",page.locator("#stats").inner_text())
                     snapshot=page.locator("#stats").inner_text()
                     page.click("#save");page.reload();page.click("#load")

@@ -208,6 +208,21 @@ def evaluate_mattes(raw, out, *, segmenter=None):
         candidate,method,qc=seg,"isnet-general-use",dict(sq)
     else:
         candidate,method,qc=raw,"unprocessed_opaque",inspect(raw,edges)
+    # A minor exterior color fringe is not a reason to change the subject.
+    # Apply only to a technically valid independent segmentation and require
+    # the new technical QC to pass before adopting the diagnostic candidate.
+    if qc["passed"] and sq and sq["passed"] and method=="isnet-general-use":
+        try:
+            from matte_fringe import trim_low_alpha_backdrop
+            cleaned,fringe_audit=trim_low_alpha_backdrop(raw,candidate)
+            new_qc=inspect(cleaned,edges)
+            fringe_audit["qc"]=new_qc
+            audit["fringe_trim"]=fringe_audit
+            if new_qc["passed"] and fringe_audit["pixels_removed"]>0:
+                candidate,method,qc=cleaned,"isnet_general_use+exterior_fringe_trim",dict(new_qc)
+                cleaned.save(out/"fringe_trim.png")
+        except (ValueError,ImportError) as exc:
+            audit["fringe_trim_error"]=str(exc)
     qc["issues"]=list(qc["issues"])
     if not audit["segmentation_executed"]:
         qc["issues"].append("independent_matte_unavailable")

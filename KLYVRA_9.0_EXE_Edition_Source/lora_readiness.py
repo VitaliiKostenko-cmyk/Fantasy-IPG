@@ -31,6 +31,17 @@ def validate_profile_source(source, family, imported_sha, original_sha):
         if not isinstance(value,str) or len(value)!=64 or any(c not in "0123456789abcdef" for c in value):
             raise ValueError("Invalid profile reference hash")
 
+def derivative_candidate(provenance):
+    """Preserve an explicit derivative declaration even in nested import metadata."""
+    if not isinstance(provenance,dict):return False
+    actual=provenance.get("actual") or provenance.get("generation") or {}
+    if not isinstance(actual,dict):raise ValueError("Invalid generation provenance")
+    scales=actual.get("adapter_scales") or {}
+    return bool(provenance.get("independent_source") is False or provenance.get("reference_used") is True
+        or any(provenance.get(k) for k in ("parent_raw_sha256","parent_matte_sha256","source_matte_sha256"))
+        or actual.get("mode") in ("edit","mask") or any(actual.get(k) for k in ("reference_pixel_sha256","identity_pixel_sha256","control_image_sha256"))
+        or any(scales.get(k) is not None for k in ("identity","control","lora")))
+
 def readiness(records, root):
     root=Path(root).resolve()
     if not isinstance(records,list):
@@ -52,7 +63,7 @@ def readiness(records, root):
             reasons.append("art_training_review_pending")
         # A geometric variant / conditioned derivative must not be promoted
         # into an independent style source by merely copying approval fields.
-        if record.get("independent_source") is False or record.get("source_family_inherited") is True:
+        if record.get("independent_source") is False or record.get("source_family_inherited") is True or derivative_candidate(record.get("generated_candidate")):
             reasons.append("derivative_not_independent")
         if record.get("style_review_status") not in (None,"approved"):
             reasons.append("style_revision_review_pending")

@@ -29,20 +29,20 @@ def load_source(folder):
             raise ValueError("Guard source frame and RGB mismatch")
         return raw.convert("RGB"),matte.copy()
 
-def facial_mask(source):
+def facial_mask(source,regions=REGIONS):
     if source.mode!="RGBA" or source.size!=FRAME:
         raise ValueError("Expected exact native RGBA frame")
     selected=Image.new("L",FRAME)
     d=ImageDraw.Draw(selected)
-    for region in REGIONS: d.ellipse(region,fill=255)
+    for region in regions: d.ellipse(region,fill=255)
     # Feather in a bounded support; mask never changes antialiased silhouette.
     selected=selected.filter(ImageFilter.GaussianBlur(FEATHER))
     return ImageChops.multiply(selected,source.getchannel("A").point(lambda v:255 if v==255 else 0))
 
-def compose(source,generated):
+def compose(source,generated,regions=REGIONS):
     if generated.size!=(512,512):
         raise ValueError("Unexpected generated crop dimensions")
-    mask=facial_mask(source)
+    mask=facial_mask(source,regions)
     original=source.crop(CROP)
     detail=generated.convert("RGBA").resize(original.size,Image.Resampling.LANCZOS)
     detail.putalpha(original.getchannel("A"))
@@ -58,7 +58,7 @@ def compose(source,generated):
         "outside_mask_changed_pixels":outside,"alpha_unchanged":alpha,
         "mask_nonzero_pixels":int(np.count_nonzero(np.asarray(mask))),
         "native_dimensions":list(FRAME),"crop_box":list(CROP),
-        "regions":[list(r) for r in REGIONS]}
+        "regions":[list(r) for r in regions]}
 
 def run(engine,trial,out,source):
     from guard_view_lab import FACE_TRIALS
@@ -74,10 +74,17 @@ def run(engine,trial,out,source):
     actual=engine.last_run or {};gen.save(out/"crop_generated.png")
     (out/"actual.json").write_text(json.dumps(actual,indent=2))
     validate_actual(actual,trial,gen,reference,None)
-    engine.release()
-    cand,mask,info=compose(matte,gen)
+    # Release diagnostic snapshots are specific to the actual device; CPU
+    # memory is never passed off as VRAM. Measurements are advisory only.
+    def memory_snapshot():
+        import psutil
+        rss=round(psutil.Process().memory_info().rss/2**20,2)
+        vram=engine._vram_measure(actual["device"]) if actual.get("device") not in (None,"cpu") and hasattr(engine,"_vram_measure") else None
+        return {"rss_mib":rss,"vram":vram}
+    memory_before=memory_snapshot();engine.release();memory_after=memory_snapshot()
+    cand,mask,info=compose(matte,gen,REGIONS[:2] if spec.get("eyes_only") else REGIONS)
     cand.save(out/"candidate.png");mask.save(out/"selection.png")
-    report=dict(info,trial=trial,actual=actual,source_raw_sha256=RAW_SHA,source_matte_sha256=MATTE_SHA,
+    report=dict(info,trial=trial,actual=actual,release_memory={"before":memory_before,"after":memory_after},source_raw_sha256=RAW_SHA,source_matte_sha256=MATTE_SHA,
           candidate_sha256=file_sha(out/"candidate.png"),source_family="klyvra_guard_design",
           independent_source=False,identity_verified=False,anatomy_verified=False,style_verified=False,
           approved_for_game=False,approved_for_training=False,rights_confirmed=False,manual_review_required=True)
