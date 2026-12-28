@@ -31,12 +31,14 @@ const price=s=>cost(s)+3;
 const capacity=s=>12+6*s.warehouse;
 const expansion=s=>15+10*s.warehouse;
 const wholesale=s=>3*cost(s)-2;
+const plannedQty=s=>Math.min(Math.max(0,s.demand+(s.fulfilled?0:2)-s.stock),Math.max(0,capacity(s)-s.stock),Math.floor(s.gold/cost(s)));
 const restockQty=s=>Math.min(2,Math.max(0,capacity(s)-s.stock),Math.floor(s.gold/cost(s)));
 function validState(s){
   return exactState(s,initial())&&s.day>=1&&s.demand<=4&&s.fulfilled<=1&&s.contracts<=s.day&&s.warehouse<=2&&s.stock<=capacity(s);
 }
 function action(s,a){
   if(a==='buy'&&s.gold>=cost(s)&&s.stock<capacity(s))return [{...s,gold:s.gold-cost(s),stock:s.stock+1},'Придбано зілля за '+cost(s)+' монет.'];
+  if(a==='plan_order'&&plannedQty(s)>0){const qty=plannedQty(s);return [{...s,gold:s.gold-qty*cost(s),stock:s.stock+qty},'Закуплено під залишковий попит і замовлення: '+qty+' шт.'];}
   if(a==='restock'&&restockQty(s)>0){const qty=restockQty(s);return [{...s,gold:s.gold-qty*cost(s),stock:s.stock+qty},'Дозакуплено '+qty+' зілля.'];}
   if(a==='wholesale'&&s.gold>=wholesale(s)&&s.stock<=capacity(s)-3)return [{...s,gold:s.gold-wholesale(s),stock:s.stock+3},'Оптова партія: 3 зілля, знижка 2 монети.'];
   if(a==='expand'&&s.warehouse<2&&s.gold>=expansion(s))return [{...s,gold:s.gold-expansion(s),warehouse:s.warehouse+1},'Склад розширено на 6 місць.'];
@@ -57,6 +59,8 @@ function action(s,a){
 function render(s){
   by('stats').textContent='Монети: '+s.gold+' | Зілля: '+s.stock+' | Продано: '+s.sold+' | День: '+s.day+' | Попит: '+s.demand+' | Замовлення: '+s.contracts+' | Склад: '+s.stock+'/'+capacity(s);
   by('buy').disabled=s.gold<cost(s)||s.stock>=capacity(s);
+  by('plan_order').disabled=plannedQty(s)===0;by('plan_order').textContent='Закупівля під попит · '+plannedQty(s)+' шт. за '+plannedQty(s)*cost(s);
+  by('next').textContent='Наступний день · закупівля '+cost({...s,day:s.day+1});
   by('restock').disabled=restockQty(s)===0;by('restock').textContent='Дозакупити · '+restockQty(s)+' шт. за '+restockQty(s)*cost(s);
   by('wholesale').disabled=s.gold<wholesale(s)||s.stock>capacity(s)-3;
   by('expand').disabled=s.warehouse>=2||s.gold<expansion(s);
@@ -76,19 +80,21 @@ const legacyInitial=()=>({hp:12,foe:0,gold:0,wins:0,steps:0,potions:0});
 const v2Initial=()=>({...legacyInitial(),focus:3});
 const initial=()=>({...v2Initial(),rank:0});
 const smithCost=s=>8+4*s.rank;
+const nextFoe=s=>6+Math.min(6,s.wins*2);
 function validState(s){
   return exactState(s,initial())&&s.hp<=12&&s.foe<=12&&s.wins<=s.steps&&s.focus<=3&&s.rank<=2;
 }
 function action(s,a){
   if(a==='reset')return [initial(),'Нова подорож.'];
   if(s.hp===0)return [s,'Подорож завершена. Почніть заново.'];
-  if(a==='explore'&&s.foe===0)return [{...s,foe:6+Math.min(6,s.wins*2),steps:s.steps+1},'На стежці з’явився кам’яний вартовий.'];
-  const focusCost=a==='heavy'?2:a==='power'?1:0;
-  if(['attack','power','heavy'].includes(a)&&s.foe>0&&s.focus>=focusCost){
-    const damage=(a==='heavy'?7:a==='power'?5:3)+s.rank, focus=s.focus-focusCost;
+  if(a==='explore'&&s.foe===0)return [{...s,foe:nextFoe(s),steps:s.steps+1},'На стежці з’явився кам’яний вартовий.'];
+  const focusCost=a==='heavy'?2:['power','precision'].includes(a)?1:0;
+  if(['attack','power','heavy','precision'].includes(a)&&s.foe>0&&s.focus>=focusCost){
+    const damage=(a==='heavy'?7:a==='power'?5:a==='precision'?4:3)+s.rank, focus=s.focus-focusCost;
     const foe=Math.max(0,s.foe-damage);
     if(foe===0)return [{...s,foe,focus,gold:s.gold+5,wins:s.wins+1},'Перемога! Здобуто 5 монет.'];
-    return [{...s,foe,focus,hp:Math.max(0,s.hp-2)},'Удар: '+damage+'. Відповідь вартового: 2.'];
+    const retaliation=a==='precision'?1:2;
+    return [{...s,foe,focus,hp:Math.max(0,s.hp-retaliation)},'Удар: '+damage+'. Відповідь вартового: '+retaliation+'.'];
   }
   if(a==='parry'&&s.foe>0&&s.focus>0){
     const damage=2+s.rank,foe=Math.max(0,s.foe-damage),focus=s.focus-1;
@@ -111,6 +117,8 @@ function render(s){
   by('parry').disabled=s.foe===0||s.hp===0||s.focus===0;
   by('guard').disabled=s.foe===0||s.hp===0||s.focus===3;
   by('heavy').disabled=s.foe===0||s.hp===0||s.focus<2;
+  by('precision').disabled=s.foe===0||s.hp===0||s.focus===0;
+  by('explore').textContent='Дослідити · вартовий '+nextFoe(s)+' HP';
   by('power').disabled=s.foe===0||s.hp===0||s.focus===0;by('retreat').disabled=s.foe===0||s.hp<=1;
   by('explore').disabled=s.foe!==0||s.hp===0;by('attack').disabled=s.foe===0||s.hp===0;
   by('camp').disabled=s.foe!==0||s.hp===0||s.gold<3||(s.hp===12&&s.focus===3);
@@ -166,11 +174,11 @@ def starter(kind, title, project_id=None):
     name=html.escape(title)
     if kind=='shopkeeper':
         desc='Закуповуйте зілля, продавайте його дорожче й ведіть власну крамницю.'
-        buttons=[('buy','Купити · 5'),('restock','Дозакупити'),('wholesale','Опт 3 шт. · 13'),('sell','Продати · 8'),('sell_all','Продати партію'),('clearance','Розпродаж залишків'),('contract','Замовлення гільдії'),('expand','Розширити склад · 15'),('next','Наступний день')]
+        buttons=[('buy','Купити · 5'),('restock','Дозакупити'),('plan_order','Закупівля під попит'),('wholesale','Опт 3 шт. · 13'),('sell','Продати · 8'),('sell_all','Продати партію'),('clearance','Розпродаж залишків'),('contract','Замовлення гільдії'),('expand','Розширити склад · 15'),('next','Наступний день')]
         script=SHOP
     else:
         desc='Досліджуйте стежку, перемагайте кам’яних вартових і відновлюйте здоров’я.'
-        buttons=[('explore','Дослідити'),('attack','Атакувати'),('power','Сильний удар · 1 зосередження'),('heavy','Рішучий удар · 2 зосередження'),('parry','Контрудар · 1 зосередження'),('guard','Захисна стійка'),('retreat','Відступити'),('rest','Відпочити'),('camp','Ночівля · 3'),('buy_potion','Купити зілля · 4'),('smith','Коваль · 8'),('heal','Випити зілля')]
+        buttons=[('explore','Дослідити'),('attack','Атакувати'),('power','Сильний удар · 1 зосередження'),('precision','Точний удар · 1 зосередження'),('heavy','Рішучий удар · 2 зосередження'),('parry','Контрудар · 1 зосередження'),('guard','Захисна стійка'),('retreat','Відступити'),('rest','Відпочити'),('camp','Ночівля · 3'),('buy_potion','Купити зілля · 4'),('smith','Коваль · 8'),('heal','Випити зілля')]
         script=ADVENTURE
     controls=''.join(f'<button id="{key}" data-action="{key}">{label}</button>' for key,label in buttons+[('save','Зберегти'),('load','Завантажити'),('reset','Почати заново')])
     return f'<!doctype html><html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{name}</title><style>{CSS}</style></head><body><header><h1>{name}</h1><p>{desc}</p></header><main><p id="stats" aria-live="polite"></p>{controls}<p id="log" aria-live="polite">Готово до початку.</p></main><footer>Локальний ігровий прототип KLYVRA</footer><script>const PROJECT_ID={json.dumps(project_id)};{script}{COMMON}</script></body></html>'

@@ -144,6 +144,15 @@ class CostumeQualityPresetTests(unittest.TestCase):
             p=subprocess.run(['node','-e',"const assert=require('node:assert/strict');"+code+check],capture_output=True,text=True,timeout=10)
             self.assertEqual(p.returncode,0,p.stderr)
 
+    @unittest.skipUnless(shutil.which('node'),'Node required')
+    def test_planned_order_and_precision(self):
+        cases=[
+            (SHOP,"let s=initial();[s]=action(s,'plan_order');assert.equal(s.stock,6);assert.equal(s.gold,20);let old=s;[s]=action(s,'plan_order');assert.deepEqual(s,old);s={...initial(),gold:6};[s]=action(s,'plan_order');assert.equal(s.stock,3);assert.equal(s.gold,1);s={...initial(),fulfilled:1};[s]=action(s,'plan_order');assert.equal(s.stock,4);"),
+            (ADVENTURE,"let s=initial();[s]=action(s,'explore');[s]=action(s,'precision');assert.equal(s.foe,2);assert.equal(s.hp,11);assert.equal(s.focus,2);[s]=action(s,'precision');assert.equal(s.foe,0);assert.equal(s.hp,11);assert.equal(s.focus,1);assert.equal(s.gold,5);let old=s;[s]=action(s,'precision');assert.deepEqual(s,old);")]
+        for code,check in cases:
+            p=subprocess.run(['node','-e',"const assert=require('node:assert/strict');"+code+check],capture_output=True,text=True,timeout=10)
+            self.assertEqual(p.returncode,0,p.stderr)
+
     @unittest.skipUnless(__import__('os').environ.get('KLYVRA_PROJECT_BROWSER')=='1','Requires real Chromium')
     def test_browser_progression(self):
         from playwright.sync_api import sync_playwright
@@ -258,6 +267,14 @@ class CostumeQualityPresetTests(unittest.TestCase):
                     else:
                         page.click("#explore");page.click("#parry")
                         self.assertIn("Здоров’я: 12/12 | Вартовий: 4",page.locator("#stats").inner_text())
+                    page.click("#reset")
+                    if kind=="shopkeeper":
+                        page.click("#plan_order")
+                        self.assertIn("Монети: 20 | Зілля: 6",page.locator("#stats").inner_text())
+                        self.assertTrue(page.locator("#plan_order").is_disabled())
+                    else:
+                        page.click("#explore");page.click("#precision")
+                        self.assertIn("Здоров’я: 11/12 | Вартовий: 2",page.locator("#stats").inner_text())
                     snapshot=page.locator("#stats").inner_text()
                     page.click("#save");page.reload();page.click("#load")
                     self.assertEqual(snapshot,page.locator("#stats").inner_text())

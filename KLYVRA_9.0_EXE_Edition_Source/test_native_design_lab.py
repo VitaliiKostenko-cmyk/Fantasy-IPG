@@ -87,6 +87,33 @@ class NativeTests(unittest.TestCase):
         self.assertEqual(repaired.convert("RGB").tobytes(),im.convert("RGB").tobytes())
         self.assertTrue(audit["manual_review_required"])
 
+    def test_enclosed_recovery_agrees_but_background_gap_stays_transparent(self):
+        im=picture().convert("RGBA")
+        # Independent segmenter loses a large opaque interior of the tunic.
+        def segment(raw):
+            mask=exact_mask(raw)
+            ImageDraw.Draw(mask).rectangle((68,83,120,150),fill=0)
+            return mask
+        with tempfile.TemporaryDirectory() as td:
+            c,m,q,a=evaluate_mattes(im,td,segmenter=segment)
+            self.assertEqual(m,"isnet_enclosed_color_recovery")
+            self.assertTrue(q["passed"])
+            self.assertTrue(a["enclosed_recovery"]["manual_review_required"])
+            self.assertGreater(a["enclosed_recovery"]["pixels_restored"],1000)
+            self.assertGreater(a["enclosed_recovery"]["iou_after"],.99)
+            self.assertEqual(c.getchannel("A").getpixel((85,100)),255)
+            self.assertEqual(c.getchannel("A").getpixel((96,240)),0)
+            self.assertEqual(c.convert("RGB").tobytes(),im.convert("RGB").tobytes())
+
+    def test_enclosed_recovery_rejects_edge_loss(self):
+        from native_matte import restore_enclosed_color_gaps
+        im=picture().convert("RGBA")
+        color=im.copy();color.putalpha(exact_mask(im))
+        seg=color.copy();mask=seg.getchannel("A")
+        ImageDraw.Draw(mask).rectangle((40,80,95,150),fill=0)
+        seg.putalpha(mask)
+        with self.assertRaises(ValueError):restore_enclosed_color_gaps(im,color,seg)
+
     def test_disagreement_is_not_auto_approved(self):
         im=picture()
         def disagree(raw):

@@ -76,6 +76,51 @@ def recover_flat_foreground(raw, segment):
                    "manual_review_required":True,"thresholds":[18,28],
                    "rgb_preserved":True}
 
+def restore_enclosed_color_gaps(raw, color, segment):
+    """Recover opaque interior gaps only if both raw color and topology support them.
+
+    Never extend the color outline or change original RGB. Background-like holes,
+    contacts with the color silhouette and mixed/nonuniform backdrops stay blocked.
+    The result is a technical review candidate, not semantic anatomy approval.
+    """
+    from scipy.ndimage import label, distance_transform_edt, binary_dilation
+    rgb=np.asarray(raw.convert("RGB"),dtype=np.int16)
+    h,w=rgb.shape[:2]
+    if min(w,h)<128 or color.size!=raw.size or segment.size!=raw.size:
+        raise ValueError("Matching masks and sufficient frame required")
+    a,b=max(2,w//25),max(3,w//12);m=max(3,h//100)
+    sides=np.concatenate([rgb[m:-m,a:b].reshape(-1,3),rgb[m:-m,-b:-a].reshape(-1,3)])
+    bg=np.median(sides,axis=0)
+    if np.quantile(np.max(np.abs(sides-bg),axis=1),.99)>12:
+        raise ValueError("Backdrop lacks uniform inset samples")
+    contrast=np.max(np.abs(rgb-bg),axis=2)
+    ca=np.asarray(color.getchannel("A"));sa=np.asarray(segment.getchannel("A"))
+    c=ca>=128;s=sa>=128
+    labels,n=label(c&~s,structure=np.ones((3,3)))
+    distance=distance_transform_edt(c)
+    sizes=np.bincount(labels.ravel(),minlength=n+1)
+    restored=np.zeros(c.shape,bool);records=[]
+    for idx in np.where(sizes>=max(24,round(w*h*.00004)))[0]:
+        if not idx:continue
+        region=labels==idx
+        if np.min(distance[region])<3 or np.mean(contrast[region]>14)<.99:continue
+        restored|=region
+        records.append(int(sizes[idx]))
+    if not records:raise ValueError("No enclosed color-supported loss")
+    # Restore neighboring soft numerical tails, but never outside the core.
+    restore_area=binary_dilation(restored,iterations=2)&(distance>=3)&(contrast>14)
+    alpha=sa.copy();alpha[restore_area]=np.maximum(alpha[restore_area],ca[restore_area])
+    candidate=raw.copy();candidate.putalpha(Image.fromarray(alpha))
+    bmask=alpha>=128
+    before_iou=np.count_nonzero(c&s)/max(1,np.count_nonzero(c|s))
+    after_iou=np.count_nonzero(c&bmask)/max(1,np.count_nonzero(c|bmask))
+    if after_iou<.92 or after_iou<=before_iou:
+        raise ValueError("Enclosed recovery does not reconcile masks")
+    return candidate,{"method":"enclosed_color_gap_v1","components":records,
+        "pixels_restored":int(np.count_nonzero((alpha>sa)&(sa<128))),"alpha_changed_pixels":int(np.count_nonzero(alpha!=sa)),
+        "iou_before":round(before_iou,5),"iou_after":round(after_iou,5),
+        "rgb_preserved":True,"manual_review_required":True}
+
 def evaluate_mattes(raw, out, *, segmenter=None):
     raw=raw.convert("RGBA")
     if raw.getchannel("A").getextrema()!=(255,255):
@@ -130,9 +175,21 @@ def evaluate_mattes(raw, out, *, segmenter=None):
             audit["foreground_recovery"]=repair_audit
         except (ValueError,ImportError) as exc:
             audit["foreground_recovery_error"]=str(exc)
+    enclosed=None;eq=None
+    if cq and sq and cq["passed"] and sq["passed"] and audit.get("mask_iou",1)<.92:
+        try:
+            enclosed,enclosed_audit=restore_enclosed_color_gaps(raw,color,seg)
+            eq=inspect(enclosed,edges)
+            enclosed_audit["qc"]=eq
+            enclosed.save(out/"enclosed_recovery.png")
+            audit["enclosed_recovery"]=enclosed_audit
+        except (ValueError,ImportError) as exc:
+            audit["enclosed_recovery_error"]=str(exc)
     # Prefer valid segmented candidate only where color was invalid or both agree.
     # Otherwise keep the known color candidate and explicitly block approval.
-    if sq and sq["passed"] and (not cq or not cq["passed"] or audit.get("mask_iou",0)>=.92):
+    if eq and eq["passed"]:
+        candidate,method,qc=enclosed,"isnet_enclosed_color_recovery",dict(eq)
+    elif sq and sq["passed"] and (not cq or not cq["passed"] or audit.get("mask_iou",0)>=.92):
         candidate,method,qc=seg,"isnet-general-use",dict(sq)
     elif color is not None:
         candidate,method,qc=color,"connected_color",dict(cq)
@@ -143,7 +200,7 @@ def evaluate_mattes(raw, out, *, segmenter=None):
     qc["issues"]=list(qc["issues"])
     if not audit["segmentation_executed"]:
         qc["issues"].append("independent_matte_unavailable")
-    if cq and sq and cq["passed"] and sq["passed"] and audit["mask_iou"]<.92:
+    if cq and sq and cq["passed"] and sq["passed"] and audit["mask_iou"]<.92 and method!="isnet_enclosed_color_recovery":
         qc["issues"].append("matte_disagreement")
     if audit.get("foreground_recovery") and color is None:
         qc["issues"].append("possible_segment_foreground_loss")
