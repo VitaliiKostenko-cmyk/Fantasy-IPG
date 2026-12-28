@@ -174,6 +174,16 @@ class ActualDiffusion(unittest.TestCase):
                 self.assertTrue(edit.is_file());self.assertNotEqual(edit,initial)
                 self.assertEqual(engine.last_run["mode"],"edit")
                 self.assertTrue(engine.last_run["denoising_trace"])
+                context=app.art_session.checked()
+                original_input=app.art_session.resolve_pointer(context["recipe"]["reference"])
+                with patch("simple.translate_prompt",return_value="a"):
+                    _,variant=send("try again")
+                self.assertNotEqual(variant,edit)
+                self.assertEqual(app.art_session.resolve_pointer(app.art_session.checked()["recipe"]["reference"]),original_input)
+                self.assertEqual(engine.last_run["mode"],"edit")
+                self.assertTrue(engine.last_run["denoising_trace"])
+                self.assertEqual(send("undo")[1],context["path"])
+                self.assertEqual(send("redo")[1],app.art_session.checked()["path"])
                 _,exported=send("save 123x187 WebP")
                 with Image.open(exported) as rendered:
                     self.assertEqual((rendered.size,rendered.format),((123,187),"WEBP"))

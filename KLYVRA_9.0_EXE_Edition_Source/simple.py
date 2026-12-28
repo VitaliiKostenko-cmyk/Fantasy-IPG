@@ -10,7 +10,7 @@ from local_engine import LocalEngine, EngineConfig, QualityRejected
 from chat_engine import ChatEngine, request
 from studio_dialog import parse_art, ART_HELP, ART_ACTIONS, approved_reference, translate_prompt
 from art_studio import render_art, approved_frame, export_animation, export_sprite, export_raster, remove_art_background
-from natural_art import ArtSession, route_message, infer_request
+from natural_art import ArtSession, route_message, infer_request, compose_edit, edit_strength
 from art_options import ArtOptions, QUALITY, plan_canvas, check_export_memory
 from studio_assets import SpriteLibrary, digest
 from studio_refine import refine_candidate, retry_mask
@@ -181,13 +181,13 @@ class SimpleApp:
                 logging.exception('Studio operation')
                 self.q.put(('error',str(exc)))
         threading.Thread(target=worker,daemon=True).start()
-    def generate(self,prompt,refs,status,*,style=False,parent=None,identity=None,reference=None,control=None,view=None,pose=None,guided=False,draft=False,profile_id=None,expected_reference_sha=None,profile_quality="balanced",art_spec=None):
+    def generate(self,prompt,refs,status,*,style=False,parent=None,identity=None,reference=None,control=None,view=None,pose=None,guided=False,draft=False,profile_id=None,expected_reference_sha=None,profile_quality="balanced",art_spec=None,recipe=None,strength=None,auto_identity=True):
         if not prompt:raise ValueError('Опишіть потрібного персонажа або зміни.')
         validate_direction(view,pose)
         if len(refs)>2:raise ValueError('Максимум два файли.')
         if reference is None and refs:reference=Path(refs[0])
         if control is None and len(refs)==2:control=Path(refs[1])
-        if identity is None:identity=reference or (approved_reference(ROOT) if style else None)
+        if identity is None and auto_identity:identity=reference or (approved_reference(ROOT) if style else None)
         if profile_id is not None:
             if prompt!=profile_prompt(profile_id,view,pose) or refs or reference is not None or control is not None:
                 raise ValueError("Профіль фіксує одяг та ідентичність; змініть лише ракурс чи позу.")
@@ -203,6 +203,9 @@ class SimpleApp:
         if self.trial_lora_base:english=STYLE_TRIGGER+', '+english
         options={'reference':str(reference) if reference else None,'control':str(control) if control else None,'identity':str(identity) if identity else None,'style':style,'view':view,'pose':pose,'guided':guided,'draft':draft}
         extra={}
+        if strength is not None:
+            extra["strength"]=strength
+            if strength>=.60:extra["preserve_reference_alpha"]=False
         if profile_id is None:
             quality=art_spec.quality if art_spec else "detail"
             extra["art_steps"]=QUALITY[quality][0]
@@ -218,17 +221,21 @@ class SimpleApp:
         try:
             result=engine.generate_checked(english,status,reference=reference,identity=identity,control=control,stop=self.stop.is_set,view=view,pose=pose,guided=guided,draft=draft,**extra)
         except QualityRejected as exc:
+            if recipe:
+                for key in ("reference","identity"):self.art_session.resolve_pointer(recipe.get(key))
             if profile_id is not None and identity is not None and digest(identity)!=expected_reference_sha:
                 raise ValueError("Референс профілю змінився під час генерації; кандидат не зареєстровано.")
             if exc.path:
                 row=self.library.record(exc.path,prompt,references=refs,conditioning=options,parent=parent)
-                self.remember_sprite(row,exc.path,art_spec)
+                self.remember_sprite(row,exc.path,art_spec,recipe=recipe)
                 return 'Технічний брак '+row['id'][:12]+': '+', '.join(row['issues'])+'. Не можна затвердити. Напишіть «Доопрацюй спрайт '+row['id'][:12]+': ...».',Path(exc.path)
             raise
         if profile_id is not None and identity is not None and digest(identity)!=expected_reference_sha:
             raise ValueError("Референс профілю змінився під час генерації; кандидат не зареєстровано.")
+        if recipe:
+            for key in ("reference","identity"):self.art_session.resolve_pointer(recipe.get(key))
         row=self.library.record(result,prompt,references=refs,conditioning=options,parent=parent)
-        self.remember_sprite(row,result,art_spec)
+        self.remember_sprite(row,result,art_spec,recipe=recipe)
         self.q.put(('refs_used',None))
         msg=f"Кандидат {row['id'][:12]} • технічна перевірка пройдена.\nЗбережено: {result}\nМожете одразу описати зміни або написати «Ще раз». Якщо результат підходить — «Затверджую цей спрайт»."
         if profile_id is not None:
@@ -301,22 +308,22 @@ class SimpleApp:
         root=Path(os.getenv('KLYVRA_TRAINING_DIR',str(DATA/'LoRA')))
         studio=TrainingStudio(root,ROOT/'reference_assets');studio.seed_all()
         return studio
-    def remember_sprite(self,row,path,spec=None):
+    def remember_sprite(self,row,path,spec=None,recipe=None):
         spec=spec or ArtOptions(**(row.get('conditioning',{}).get('art_spec') or {}))
         _,_,report=self.library.get(row['id'])
         self.art_session.remember('sprite',path,row['prompt'],spec,sprite_id=row['id'],
-            model=(report.get('generation') or {}).get('model'))
+            model=(report.get('generation') or {}).get('model'),recipe=recipe)
 
-    def generate_art_image(self,action,prompt_text,refs,status,spec=None):
+    def generate_art_image(self,action,prompt_text,refs,status,spec=None,*,identity=None,strength=None,recipe=None):
         if len(refs)>1:raise ValueError('Прикріпіть до одного власного референсу.')
         spec=spec or ArtOptions()
         if spec.size:check_export_memory(spec.size)
         prompt=translate_prompt(prompt_text,status,self.stop.is_set)
         if self.trial_lora_base:prompt=STYLE_TRIGGER+', '+prompt
         folder,info=render_art(self.get_engine(action,spec.model),prompt,refs[0] if refs else None,action,
-            self.output/'art',status,self.stop.is_set,options=spec)
+            self.output/'art',status,self.stop.is_set,options=spec,identity=identity,strength=strength)
         source=folder/('equipment.png' if info.get('matte')=='candidate' else 'image.png')
-        self.art_session.remember(action,source,prompt_text,spec,model=(info.get('generation') or {}).get('model'))
+        self.art_session.remember(action,source,prompt_text,spec,model=(info.get('generation') or {}).get('model'),recipe=recipe)
         self.q.put(('refs_used',None))
         if 'export' not in info:
             return 'Нативне зображення збережено: '+str(folder)+'; експорт не завершено: '+str(info.get('export_error')),folder/('equipment.png' if info.get('matte')=='candidate' else 'image.png')
@@ -335,6 +342,15 @@ class SimpleApp:
             req=infer_request(req,context['kind'] if context else None,bool(refs),status)
             if self.stop.is_set():raise RuntimeError('Операцію зупинено.')
         intent=req.intent
+        if intent=='reference_roles':
+            return 'Для двох референсів уточніть їхні ролі: «Перше — композиція, друге — зовнішність. Намалюй …». Або прикріпіть одне зображення. Для анімації можна додати готові кадри.',None
+        if intent in ('undo','redo','select','versions'):
+            if refs:return 'Приберіть вкладення або опишіть, як їх використати.',None
+            if intent=='versions':
+                rows=self.art_session.versions()
+                return ('\n'.join(('● ' if active else '○ ')+f"{number}. {row['prompt'][:110]}" for number,row,active in rows) or 'Варіантів ще немає.')+'\nНапишіть «Покажи варіант 2», щоб вибрати його.',None
+            row=self.art_session.select(delta=-1 if intent=='undo' else 1,version=req.version if intent=='select' else None)
+            return 'Варіант вибрано. Можна продовжити редагування; інші файли залишилися без змін.',row['path']
         if intent=='ask':return 'Що саме створити або змінити? Просто опишіть результат, який хочете побачити.',None
         if intent=='missing_target':return 'Спочатку створіть або прикріпіть зображення, яке потрібно змінити.',None
         if intent=='unsupported_3d':return 'Поки я створюю 2D-зображення і спрайти, а не геометрію 3D-моделей. Можу намалювати концепт або ракурси.',None
@@ -393,6 +409,8 @@ class SimpleApp:
         if intent not in ('new','edit','repeat'):raise ValueError('Невідомий художній запит.')
         if intent=='repeat' and refs:raise ValueError('Для повтору не потрібні нові вкладення. Опишіть новий запит із референсом.')
         row=self.art_session.checked() if intent in ('edit','repeat') and not refs else None
+        if intent=='repeat' and row and row.get('recipe') and row['spec'].model=='auto' and row.get('model') in ('cagliostrolab/animagine-xl-3.1','stabilityai/stable-diffusion-xl-base-1.0'):
+            req=replace(req,settings=dict(req.settings,model='anime' if 'animagine' in row['model'] else 'general'))
         kind=row['kind'] if row else req.kind
         spec=req.options(row['spec'] if row else ArtOptions() if refs and intent=='edit' else None)
         # A new variant receives a fresh seed unless the user explicitly sets one.
@@ -405,19 +423,57 @@ class SimpleApp:
             if registered!=row['path'] or parent['sha256']!=row['sha256']:raise ValueError('Вибраний спрайт не відповідає журналу.')
             if intent=='repeat' and parent.get('conditioning',{}).get('character_profile'):
                 return self.perform('retry',(parent['id'],),[],status)
-        if intent=='repeat':
-            prompt=row['prompt']
-        elif intent=='edit':
-            # The latest actual image is the conditioning reference. Put the
-            # requested change first; old conflicting words must not dominate.
-            prompt=req.prompt+', збережи решту деталей та композицію референсу'
-        else:prompt=req.prompt
-        status(('Редагую останній результат' if row else 'Створюю зображення')+' • '+{'sprite':'персонаж','image':'ілюстрація','equipment':'окремий предмет'}[kind])
+        reference=identity=None
+        parent_id=None
+        strength=None
+        # Retain the exact generation recipe, rather than feeding the most
+        # recent output back into itself when the user asks for another variant.
+        if intent=='repeat' and row.get('recipe'):
+            previous=row['recipe']
+            reference=self.art_session.resolve_pointer(previous.get('reference'))
+            identity=self.art_session.resolve_pointer(previous.get('identity'))
+            prompt=previous['prompt']
+            strength=previous.get('strength')
+            parent_id=previous.get('parent')
+            if parent_id:self.library.get(parent_id)
+        else:
+            snapshots=[self.art_session.snapshot(path) for path in refs]
+            if len(snapshots)>1 and (len(snapshots)!=2 or req.reference_role!='dual'):
+                return 'Уточніть роль кожного референсу.',None
+            if snapshots:
+                if "size" not in req.settings and intent=="edit" and req.reference_role!="appearance":
+                    with Image.open(snapshots[0]) as attached:spec=replace(spec,size=attached.size)
+                if req.reference_role=='appearance':identity=snapshots[0]
+                else:reference=snapshots[0]
+                if req.reference_role=='dual':identity=snapshots[1]
+                elif kind=='sprite' and reference is not None:identity=reference
+            elif row:
+                reference=row['path']
+                parent_id=row.get('sprite_id')
+                if kind=='sprite':identity=reference
+            if intent=='repeat':
+                # Old version-1 context has no saved inputs; treating its text
+                # as a new request avoids accumulating an unknown edit chain.
+                prompt=row['prompt']
+                reference=identity=None;parent_id=None
+                status('Для старого варіанта джерело не збережено; повторюю опис без підміни референсу.')
+            elif intent=='edit':
+                prompt=compose_edit(req.prompt,row['prompt'] if row else None,status)
+                strength=edit_strength(req.prompt) if reference else None
+            else:
+                prompt=req.prompt
+                strength=.48 if reference else None
+        if self.stop.is_set():raise RuntimeError('Операцію зупинено.')
+        recipe={'prompt':prompt,'reference':self.art_session.pointer(reference),
+                'identity':self.art_session.pointer(identity),'strength':strength,'parent':parent_id}
+        status(('Редагую зображення' if reference else 'Створюю зображення')+' • '+{'sprite':'персонаж','image':'ілюстрація','equipment':'окремий предмет'}[kind])
+        if identity and not reference:status('Використовую референс зовнішності через IP-Adapter; композиція не фіксується.')
         if kind=='sprite':
-            return self.generate(prompt,refs,status,art_spec=spec,
-                parent=row.get('sprite_id') if row else None,reference=row['path'] if row else None,
-                identity=row['path'] if row else None)
-        return self.generate_art_image(kind,prompt,[row['path']] if row else refs,status,spec)
+            return self.generate(prompt,[],status,art_spec=spec,
+                parent=parent_id,reference=reference,identity=identity,recipe=recipe,strength=strength,
+                auto_identity=False)
+        return self.generate_art_image(kind,prompt,[reference] if reference else [],status,spec,
+            identity=identity,strength=strength,recipe=recipe)
 
     def perform(self,action,args,refs,status):
         if action not in ART_ACTIONS or action=='art_only':

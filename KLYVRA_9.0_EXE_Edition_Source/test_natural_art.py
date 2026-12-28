@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 from PIL import Image,ImageDraw
-from natural_art import ArtRequest, ArtSession, route_message, infer_request
+from natural_art import ArtRequest, ArtSession, route_message, infer_request, compose_edit, edit_strength
 from art_options import ArtOptions
 from studio_assets import SpriteLibrary,digest
 from test_studio_assets import create
@@ -114,6 +114,7 @@ class NaturalPipelineTests(unittest.TestCase):
         _,third=self.submit("Ще раз");self.assertNotEqual(second,third);self.assertEqual(len(self.calls),3)
         _,export=self.submit("Збережи у WebP 123x187")
         self.assertEqual(len(self.calls),3)
+        self.assertEqual(self.calls[1][1]["reference"],self.calls[2][1]["reference"])
         with Image.open(export) as im:self.assertEqual((im.size,im.format),((123,187),"WEBP"))
         self.assertEqual(self.app.art_session.checked()["spec"].size,(123,187))
         _,preview=self.submit("Покажи останнє зображення");self.assertEqual(preview,self.app.art_session.checked()["path"])
@@ -121,7 +122,12 @@ class NaturalPipelineTests(unittest.TestCase):
         self.submit("Ліс 320x240 чернетка")
         ref=self.root/"ref.png";Image.new("RGB",(64,96),"red").save(ref)
         _,second=self.submit("Зміни колір на синій",[ref])
-        self.assertEqual(self.calls[1][1]["reference"],ref)
+        stored=self.app.art_session.resolve_pointer(self.app.art_session.checked()["recipe"]["reference"])
+        self.assertNotEqual(stored,ref)
+        with Image.open(stored) as im:self.assertEqual(im.convert("RGB").getpixel((0,0)),(255,0,0))
+        ref.unlink()
+        self.submit("Ще раз")
+        self.assertEqual(self.app.art_session.resolve_pointer(self.app.art_session.checked()["recipe"]["reference"]),stored)
         self.assertTrue(second.is_file())
     def test_sprite_followup_tracks_correct_registered_parent(self):
         p=create(self.app.output);row=self.app.library.record(p,"original figure")
@@ -148,3 +154,55 @@ class NaturalPipelineTests(unittest.TestCase):
         with Image.open(result) as im:self.assertEqual(im.getchannel("A").getextrema(),(0,255))
         self.assertEqual(digest(row["path"]),sha)
         self.assertEqual(len(self.calls),1)
+
+    def test_history_select_undo_repeat_original_text(self):
+        _,first=self.submit("Казковий ліс 320x240 чернетка")
+        _,variant=self.submit("Ще раз")
+        self.assertIsNone(self.calls[-1][1]["reference"])
+        self.assertNotEqual(first,variant)
+        self.assertEqual(self.submit("Назад")[1],self.app.art_session.versions()[0][1]["path"])
+        self.assertIn("Казковий",self.submit("Покажи варіанти")[0])
+        self.assertEqual(self.submit("Вперед")[1],self.app.art_session.checked()["path"])
+        self.submit("Покажи варіант 1")
+        self.submit("Додай сонячне світло")
+        self.assertEqual(len(self.app.art_session.versions()),3)
+        self.assertEqual(self.app.art_session.resolve_pointer(self.app.art_session.checked()["recipe"]["reference"]),self.app.art_session.versions()[0][1]["path"])
+    def test_roles_and_scope(self):
+        ref=self.root/"ref.png";Image.new("RGB",(128,192),"red").save(ref)
+        other=self.root/"other.png";Image.new("RGB",(128,192),"blue").save(other)
+        msg,result=self.submit("Намалюй портрет", [ref,other])
+        self.assertIsNone(result);self.assertIn("ролі",msg);self.assertEqual(len(self.calls),0)
+        self.submit("Намалюй портрет за стилем референсу 128x192 чернетка",[ref])
+        self.assertIsNone(self.calls[-1][1]["reference"])
+        self.assertIsNotNone(self.calls[-1][1]["identity"])
+        self.submit("Намалюй портрет. Перше — композиція, друге — зовнішність 128x192 чернетка",[ref,other])
+        self.assertIsNotNone(self.calls[-1][1]["reference"]);self.assertIsNotNone(self.calls[-1][1]["identity"])
+        self.submit("Трохи зміни освітлення");self.assertEqual(self.calls[-1][1]["strength"],.24)
+        self.submit("Зміни ракурс");self.assertEqual(self.calls[-1][1]["strength"],.62)
+    def test_history_migration_and_tampered_source(self):
+        self.submit("Ліс 320x240 чернетка")
+        original=self.app.art_session.checked()
+        legacy={k:v for k,v in original.items() if k not in ("path","spec","recipe")};legacy["version"]=1
+        self.app.art_session.state.write_text(json.dumps(legacy),encoding="utf-8")
+        self.assertEqual(self.app.art_session.checked()["path"],original["path"])
+        self.submit("Додай дерево")
+        self.assertEqual(len(self.app.art_session.versions()),2)
+        Image.new("RGB",(64,64),"white").save(original["path"])
+        with self.assertRaises(ValueError):self.submit("Ще раз")
+        with self.assertRaises(ValueError):self.submit("Назад")
+
+class EditComposerTests(unittest.TestCase):
+    def test_merge_validation(self):
+        from chat_engine import MODEL
+        def model(result):
+            def invoke(path,data=None,timeout=0):
+                if path=="/api/tags":return {"models":[{"name":MODEL}]}
+                self.assertEqual(data["options"]["num_gpu"],0)
+                self.assertIn("red cape",data["messages"][1]["content"])
+                return {"message":{"content":json.dumps(result)}}
+            return invoke
+        self.assertEqual(compose_edit("blue cape","guard, red cape",request_fn=model({"prompt":"blue cape, guard"})),"blue cape, guard")
+        self.assertIn("blue cape",compose_edit("blue cape","guard, red cape",request_fn=model({"command":"bad"})))
+        self.assertEqual(edit_strength("Зміни ракурс"),.62)
+        self.assertEqual(edit_strength("Трохи покращ обличчя"),.24)
+        self.assertEqual(route("Плащ має бути синім","sprite").intent,"edit")

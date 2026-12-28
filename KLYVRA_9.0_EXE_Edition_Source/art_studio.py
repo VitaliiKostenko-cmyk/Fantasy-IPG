@@ -25,7 +25,7 @@ def _publish(root, build):
         shutil.rmtree(staging, ignore_errors=True)
         raise
 
-def render_art(engine, prompt, reference, kind, root, status=lambda _:None, stop=lambda:False, *, options=None):
+def render_art(engine, prompt, reference, kind, root, status=lambda _:None, stop=lambda:False, *, options=None, identity=None, strength=None):
     """Native generation + optional low-denoise detail pass + exact raster export."""
     from art_options import ArtOptions, QUALITY, plan_canvas, save_export, check_export_memory, canvas_image
     from local_engine import GenerationCancelled, open_image
@@ -34,12 +34,15 @@ def render_art(engine, prompt, reference, kind, root, status=lambda _:None, stop
     spec=options or ArtOptions(quality="balanced")
     if spec.size:check_export_memory(spec.size)
     source_sha = digest(reference) if reference else None
+    identity_sha = digest(identity) if identity else None
     request = prompt
     if kind == 'equipment':
         # Put the actual item first so a long template cannot consume CLIP's token budget.
         request = ('single isolated ' + prompt + ', original equipment item, full object, centered, '
                    'plain contrasting background, no person, crisp 2D cel shading, detailed material and edges')
     kwargs={'reference':reference,'sprite':False,'preserve_alpha':False,'stop':stop}
+    if identity is not None:kwargs['identity']=identity
+    if strength is not None:kwargs['strength']=strength
     if options is not None:
         steps,detail=QUALITY[spec.quality]
         kwargs.update(steps=steps,seed=spec.seed,guidance_scale=6.0 if spec.quality!='draft' else 5.5)
@@ -50,6 +53,7 @@ def render_art(engine, prompt, reference, kind, root, status=lambda _:None, stop
                 kwargs['reference']=canvas_image(open_image(reference),native,alpha=(kind=='equipment'))
     first=engine.render(request,status,**kwargs)
     if reference and digest(reference)!=source_sha:raise ValueError('Референс змінився під час генерації.')
+    if identity and digest(identity)!=identity_sha:raise ValueError('Референс зовнішності змінився під час генерації.')
     if stop():raise GenerationCancelled('Операцію зупинено.')
     first_gen=dict(engine.last_run or {})
     im=first
@@ -76,12 +80,13 @@ def render_art(engine, prompt, reference, kind, root, status=lambda _:None, stop
             if callable(release):release()
             status('Другий прохід не завершився; збережу перший результат.')
     if reference and digest(reference)!=source_sha:raise ValueError('Референс змінився під час генерації.')
+    if identity and digest(identity)!=identity_sha:raise ValueError('Референс зовнішності змінився під час генерації.')
     if stop():raise GenerationCancelled('Операцію зупинено.')
     generation=refinement.get('generation',first_gen)
     def build(folder):
         raw=folder/'image.png'
         im.convert('RGBA').save(raw)
-        info={'kind':kind,'prompt':prompt,'reference_sha256':source_sha,'generation':generation,
+        info={'kind':kind,'prompt':prompt,'reference_sha256':source_sha,'appearance_sha256':identity_sha,'requested_strength':strength,'generation':generation,
               'initial_generation':first_gen,'refinement':refinement,'raw_sha256':digest(raw),'art_review':'pending'}
         if refinement['status']=='complete':
             first.save(folder/'first_pass.png');info['first_pass_sha256']=digest(folder/'first_pass.png')

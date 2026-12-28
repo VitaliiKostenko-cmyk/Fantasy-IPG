@@ -1271,7 +1271,7 @@ class LocalEngine:
 
     def generate_checked(self, prompt, status=lambda s:None, *, reference=None,
                          control=None, identity=None, strength=.35, seed=None,
-                         stop=lambda:False, candidates=2, view=None, pose=None, guided=False, draft=False, profile_id=None, profile_quality="balanced", art_size=None, art_steps=None):
+                         stop=lambda:False, candidates=2, view=None, pose=None, guided=False, draft=False, profile_id=None, profile_quality="balanced", art_size=None, art_steps=None, preserve_reference_alpha=True):
         """User-facing single-sprite flow; raw output + technical candidate audit.
         The established render API remains available for benchmark and masked-edit tools.
         """
@@ -1281,6 +1281,7 @@ class LocalEngine:
             from character_profiles import profile_prompt
             if guided or reference is not None or control is not None or self.config.lora or prompt!=profile_prompt(profile_id,view,pose):
                 raise ValueError("Profile generation requires the canonical description.")
+        if type(preserve_reference_alpha) is not bool:raise ValueError("Invalid alpha preservation mode")
         if type(guided) is not bool or type(draft) is not bool:
             raise ValueError("guided and draft must be boolean")
         from character_art import profile_steps
@@ -1334,7 +1335,7 @@ class LocalEngine:
                 status(f"Кандидат {idx+1}/{candidates}; seed {current_seed}")
                 image=self.render(prompt,status,reference=reference,control=control,identity=identity,
                                   strength=(profile_draft_strength(profile_id,prior_draft and framing_retry) if profile_id else DRAFT_RETRY_STRENGTH if prior_draft and framing_retry else DRAFT_STRENGTH) if draft_retry else strength,seed=current_seed,sprite=True,single_character=True,view=view,pose=pose,draft=draft_retry,
-                                  preserve_alpha=reference is not None,stop=stop,negative_detail=feedback,framing_retry=framing_retry,
+                                  preserve_alpha=reference is not None and preserve_reference_alpha,stop=stop,negative_detail=feedback,framing_retry=framing_retry,
                                   steps=art_steps if art_steps is not None else profile_steps(profile_quality,draft_retry) if self.config.family=="sdxl" else None,
                                   guidance_scale=6.5 if self.config.family=="sdxl" else None,
                                   **({"size":art_size} if art_size is not None else {}),
