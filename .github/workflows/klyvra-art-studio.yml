@@ -19,6 +19,8 @@ on:
       - 'KLYVRA_9.0_EXE_Edition_Source/local_art_trial.py'
       - 'KLYVRA_9.0_EXE_Edition_Source/reference_v7_trial.py'
       - 'KLYVRA_9.0_EXE_Edition_Source/reference_v8_trial.py'
+      - 'KLYVRA_9.0_EXE_Edition_Source/reference_v9_trial.py'
+      - 'KLYVRA_9.0_EXE_Edition_Source/matte_fringe.py'
       - 'KLYVRA_9.0_EXE_Edition_Source/local_engine.py'
       - 'KLYVRA_9.0_EXE_Edition_Source/test_art_options.py'
       - 'KLYVRA_9.0_EXE_Edition_Source/test_real_diffusion.py'
@@ -143,11 +145,11 @@ jobs:
           OMP_NUM_THREADS: '4'
           MKL_NUM_THREADS: '4'
           PYTHONUNBUFFERED: '1'
-        run: python art_quality_trial.py --output art-quality-trial --text-only --v8
+        run: python art_quality_trial.py --output art-quality-trial --text-only --v9
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: original-art-quality-v8
+          name: original-art-quality-v9
           path: KLYVRA_9.0_EXE_Edition_Source/art-quality-trial
           if-no-files-found: warn
   pretrained-context-edit:
@@ -159,35 +161,21 @@ jobs:
         working-directory: KLYVRA_9.0_EXE_Edition_Source
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          run-id: 52393727949
-          name: original-art-quality-ab
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          path: KLYVRA_9.0_EXE_Edition_Source/prior-art
-      - name: Download the verified v5 original guard by immutable artifact ID
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          mkdir -p prior-guard
-          gh api "repos/${GITHUB_REPOSITORY}/actions/artifacts/18146624892/zip" > prior-guard.zip
-          echo 'd26ae8d881fed33a7c60db40e146050e5a93914d27bbfdbbf26e0303e192932c  prior-guard.zip' | sha256sum -c
-          unzip -oq prior-guard.zip -d prior-guard
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - run: python -m pip install --no-cache-dir torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
       - run: python -m pip install --no-cache-dir diffusers==0.32.2 transformers==4.49.0 accelerate==1.4.0 peft==0.14.0 "Pillow>=10,<13" "safetensors>=0.4" numpy scipy opencv-python-headless psutil
-      - name: Real SDXL v8 guard face and single-metal-plate detail
+      - name: Real SDXL v9 reference-led original elf face
         env:
           OMP_NUM_THREADS: '4'
           MKL_NUM_THREADS: '4'
           PYTHONUNBUFFERED: '1'
-        run: python reference_v8_trial.py --source prior-art/01_original.png --guard prior-guard/01_original.png --output local-art-trial
+        run: python reference_v9_trial.py --output local-art-trial
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: original-art-local-edit-v8
+          name: original-art-local-edit-v9
           path: KLYVRA_9.0_EXE_Edition_Source/local-art-trial
           if-no-files-found: warn
 
@@ -225,10 +213,10 @@ jobs:
         env:
           OMP_NUM_THREADS: '4'
           MKL_NUM_THREADS: '4'
-        run: python semantic_region_trial.py --source prior-art/01_original.png --model clipseg-model --guard prior-guard/01_original.png --output semantic-region-trial
+        run: python semantic_region_trial.py --source prior-art/01_original.png --model clipseg-model --guard prior-guard/01_original.png --elf reference_assets/approved.png --output semantic-region-trial
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: semantic-region-v8
+          name: semantic-region-v9
           path: KLYVRA_9.0_EXE_Edition_Source/semantic-region-trial
           if-no-files-found: warn

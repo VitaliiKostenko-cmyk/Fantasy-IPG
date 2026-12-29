@@ -223,7 +223,12 @@ def remove_art_background(source, root, status=lambda _:None, stop=lambda:False)
         return alpha.getextrema()[0]==0 and count>0 and count<im.width*im.height*.98 and not looks_like_filled_panel(alpha)
     if stop():raise RuntimeError('Операцію зупинено.')
     alpha=im.getchannel('A')
-    if valid(alpha):method='existing_alpha'
+    cleanup=None
+    if valid(alpha):
+        method='existing_alpha'
+        from matte_fringe import clear_negligible_alpha
+        im,cleanup=clear_negligible_alpha(im)
+        alpha=im.getchannel('A')
     else:
         try:
             candidate,audit=matte_plain_background(im)
@@ -243,7 +248,7 @@ def remove_art_background(source, root, status=lambda _:None, stop=lambda:False)
     def build(folder):
         if digest(source)!=sha:raise ValueError('Вихідне зображення змінилося.')
         target=folder/'transparent.png';im.save(target)
-        (folder/'report.json').write_text(json.dumps({'method':method,'source_sha256':sha,'candidate_sha256':digest(target),'art_review':'pending'},ensure_ascii=False),encoding='utf-8')
+        (folder/'report.json').write_text(json.dumps({'method':method,'source_sha256':sha,'candidate_sha256':digest(target),'art_review':'pending','alpha_cleanup':cleanup},ensure_ascii=False),encoding='utf-8')
         if stop():raise RuntimeError('Операцію зупинено.')
     return _publish(root,build)/'transparent.png'
 

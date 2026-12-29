@@ -16,6 +16,7 @@ TARGETS={
     "face":r"\b(?:обличч\w*|face|facial features)\b",
     "sleeve":r"\b(?:рукав\w*|sleeves?)\b",
     "uniform":r"\b(?:костюм\w*|uniform|outfit)\b",
+    "armor":r"\b(?:нагрудник\w*|обладунк\w*|брон\w*|breastplate|armor|armour)\b",
 }
 COLORS=(
     (r"\b(?:forest green|лісов\w* зелен\w*)\b","#386746"),
@@ -183,17 +184,38 @@ def hair_mask(source):
       "review_required":True,"semantic_model":None,"partial_strands_possible":True}
 
 def face_mask(source):
-    """Conservative reference-palette face region; not a universal face detector."""
+    """Try the established mask first, then a bounded deeper warm-skin profile.
+    
+    Neither profile is a general face detector; ambiguous candidates are refused.
+    """
+    try:
+        return _face_palette(source, deep=False)
+    except ValueError as first:
+        try:
+            return _face_palette(source, deep=True)
+        except ValueError:
+            raise first
+
+
+def _face_palette(source, *, deep=False):
+    """Bounded color/geometry selection for full-length original illustrations."""
     im=source.convert("RGBA")
     fg,(x,y,X,Y)=foreground(im);w,h=X-x,Y-y
     if h<1.4*w or h<160:raise ValueError("Для локальної маски обличчя потрібен персонаж у повний зріст.")
     hsv=np.asarray(im.convert("RGB").convert("HSV")).astype(np.int16)
     hue,sat,val=(hsv[:,:,i] for i in range(3))
     roi=np.zeros(fg.shape,bool)
-    roi[y+round(h*.025):y+round(h*.19),x+round(w*.23):x+round(w*.80)]=True
+    bottom=.22 if deep else .19
+    roi[y+round(h*.025):y+round(h*bottom),x+round(w*.23):x+round(w*(.90 if deep else .80))]=True
     seed=np.zeros(fg.shape,bool)
-    seed[y+round(h*.055):y+round(h*.12),x+round(w*.43):x+round(w*.64)]=True
-    skin=fg&roi&(hue>=5)&(hue<=35)&(sat>=10)&(sat<=125)&(val>=155)
+    if deep:
+        # Three-quarter dark-elf reference: red-brown hue straddles zero,
+        # skin is darker than the v3 cutoff and the face is off centre.
+        seed[y+round(h*.065):y+round(h*.17),x+round(w*.40):x+round(w*.78)]=True
+        skin=fg&roi&((hue<=35)|(hue>=250))&(sat>=22)&(sat<=165)&(val>=110)
+    else:
+        seed[y+round(h*.055):y+round(h*.12),x+round(w*.43):x+round(w*.64)]=True
+        skin=fg&roi&(hue>=5)&(hue<=35)&(sat>=10)&(sat<=125)&(val>=155)
     labels,parts=_components(skin,max(32,round(w*h*.0005)))
     ranked=sorted(((int(((labels==i)&seed).sum()),i,area) for i,area in parts),reverse=True)
     if not ranked or ranked[0][0]<max(30,round(seed.sum()*.14)):
@@ -207,7 +229,7 @@ def face_mask(source):
     if not (.08*w<=bw<=.40*w and .035*h<=bh<=.15*h and .42<=bw/bh<=1.65
             and .002<=core.sum()/(w*h)<=.055):
         raise ValueError("Геометрія області обличчя неоднозначна.")
-    if ys.max()>=y+round(h*.19)-1:raise ValueError("Обличчя зливається з нижньою областю.")
+    if ys.max()>=y+round(h*bottom)-1:raise ValueError("Обличчя зливається з нижньою областю.")
     # Ink may connect an eye to the exterior of the skin component (v6
     # excluded most of one eye on the real reference). Fill bounded gaps
     # between skin pixels and within their convex envelope, not hair.
@@ -244,14 +266,40 @@ def face_mask(source):
     if additions.sum()>max(24,core.sum()*.36):
         raise ValueError("Надто велика неоднозначна область очей/контуру.")
     core|=additions
+    recovered_irises=np.zeros_like(core)
+    if deep:
+        # A saturated contrasting iris may lie at the open side of the skin
+        # envelope in three-quarter view. Recover two small red components
+        # near the independently supported face, not the complete eyelash/hair.
+        # For other eye colors rely on the normal interior or a manual mask.
+        # Exclude the cool pale hair and lower neck from this fallback.
+        from scipy.ndimage import distance_transform_edt
+        near=distance_transform_edt(~core)<=max(3,bw*.12)
+        deep_band=np.zeros_like(core)
+        deep_band[int(ys.min()+bh*.27):int(ys.min()+bh*.67)+1,
+                  max(0,int(xs.min()-bw*.12)):min(im.width,int(xs.max()+bw*.12)+1)]=True
+        bright_red=fg&near&deep_band&((hue<9)|(hue>245))&(sat>135)&(val>90)
+        el,ep=_components(bright_red,max(8,round(bw*bh*.00065)))
+        eye_parts=[]
+        for ident,area in ep:
+            yy,xx=np.where(el==ident)
+            if area<=bw*bh*.035 and xx.max()-xx.min()<bw*.30 and yy.max()-yy.min()<bh*.16:
+                eye_parts.append((ident,area,float(xx.mean()),float(yy.mean())))
+        if len(eye_parts)==2 and abs(eye_parts[0][2]-eye_parts[1][2])>=bw*.24 and abs(eye_parts[0][3]-eye_parts[1][3])<=bh*.14:
+            recovered_irises=np.isin(el,[p[0] for p in eye_parts])
+        protect_hair=(hue>=170)&(hue<245)&(val>=115)
+        core&=~protect_hair
+        pupil_fill&=~protect_hair
+        core[int(ys.min()+bh*.88):,:]=False
+        core|=recovered_irises
     mask=Image.fromarray(core.astype(np.uint8)*255).filter(ImageFilter.MinFilter(3))
     # Reapply only the strongly bounded interior, so eyes do not develop
     # holes after the erosion used to protect the face/hair contour.
-    stable=(np.asarray(mask)>0)|(pupil_fill&eye_band)
-    return _smooth_support(stable),{"method":"bounded_face_palette_v3","target":"face",
-        "interior_ink_recovered":int(additions.sum()),"eye_band_recovered":int(pupil_fill.sum()),
+    stable=(np.asarray(mask)>0)|(pupil_fill&eye_band)|recovered_irises
+    return _smooth_support(stable),{"method":"bounded_face_palette_v4_deep" if deep else "bounded_face_palette_v3","target":"face",
+        "interior_ink_recovered":int(additions.sum()),"eye_band_recovered":int(pupil_fill.sum()),"contrasting_iris_pixels":int(recovered_irises.sum()),
         "foreground_box":[x,y,X,Y],"candidate_pixels":int(stable.sum()),
-        "review_required":True,"semantic_model":None,"palette_scope":"warm_skin_only"}
+        "review_required":True,"semantic_model":None,"palette_scope":"deeper_warm_skin_only" if deep else "warm_skin_only"}
 
 # CLIPSeg scores are heuristic probabilities, not calibrated certainty.
 # Use synonyms and two views to recover small details without simply lowering
@@ -262,6 +310,7 @@ SEMANTIC_QUERIES={
     "face":("face", "human face", "facial features"),
     "sleeve":("sleeve", "clothing sleeve", "fabric covering the arm"),
     "uniform":("medieval uniform clothing", "clothed costume", "fabric garment"),
+    "armor":("metal breastplate", "chest armor plate", "steel chestplate"),
 }
 
 def _semantic_views(im,target):
@@ -279,7 +328,7 @@ def _semantic_views(im,target):
         # A full frame loses individual braids/small sleeves at CLIPSeg's 352px
         # input. Add a contextual upper-body crop; no hard crop on portraits.
         if h>=1.35*w and target!="uniform":
-            fraction={"hair":.39,"cape":.53,"sleeve":.68,"face":.27}[target]
+            fraction={"hair":.39,"cape":.53,"sleeve":.68,"face":.27,"armor":.43}[target]
             pad=max(8,int(w*.09))
             crop=(max(0,x-pad),max(0,y-pad),min(im.width,X+pad),min(im.height,y+round(h*fraction)+pad))
             if crop!=box:views.append(crop)
@@ -287,6 +336,9 @@ def _semantic_views(im,target):
                 close=(max(0,x+round(w*.20)),max(0,y-pad),min(im.width,x+round(w*.85)),min(im.height,y+round(h*.20)))
                 if close not in views:views.append(close)
                 fg[y+round(h*.22):,:]=False
+            if target=="armor":
+                fg[:y+round(h*.15),:]=False
+                fg[y+round(h*.43):,:]=False
             if target=="sleeve":
                 # Add side views for narrow sleeves at the model's small input
                 # resolution. Keep original coordinates; never union disjoint masks.

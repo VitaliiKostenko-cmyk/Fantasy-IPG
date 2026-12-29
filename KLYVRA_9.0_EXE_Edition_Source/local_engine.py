@@ -155,13 +155,13 @@ def natural_figure_conditioning(tok,tok2,prompt,negative_detail=""):
     identity=matches(r"\b(?:hair|braids?|hairstyle|ponytail|updo|eyes|skin|ears|complexion)\b")
     # Distinguish explicit eye/hair identity from generic quality modifiers.
     identity=[c for c in identity if c.casefold() not in ('expressive eyes','detailed eyes','eyes')]
-    pose=matches(r"\b(?:standing|seated|sitting|kneeling|walking|profile|three-quarter|front view|rear view|back view)\b")
+    pose=matches(r"\b(?:standing|seated|sitting|kneeling|walking|profile|three-quarter|front view|rear view|back view|arms relaxed|arms at (?:her |his |the )?sides)\b")
     wardrobe=matches(r"\b(?:cape|cloak|tunic|armor|armour|dress|skirt|trousers|pants|boots?|shoes?|belt|gloves?|shirt|coat|jacket|vest|robe|uniform|pauldrons?|greaves?)\b")
     # Keep a single canonical shared order. Prioritize face and the request's
     # garments before decorative/quality text. Model-facing tag "1girl" is
     # accompanied by the explicit adult descriptor.
     parts=["solo",gender,subject or "", "full body", *pose[:2], *identity[:4],
-        *wardrobe[:7], "clean lineart", "cel shading", bg[0] if bg else "", "best quality"]
+        *wardrobe[:7], "clean lineart", "cel shading", bg[0] if bg else "", "blank margins", "best quality"]
     tokenizers=[t for t in (tok,tok2) if t is not None]
     def packed(groups):
         accepted=[];seen=set()
@@ -179,8 +179,11 @@ def natural_figure_conditioning(tok,tok2,prompt,negative_detail=""):
     full=packed([core]+[c for c in source if c not in identity+wardrobe+pose+bg and c!=subject
                          and not re.search(r"\b(?:original adult|adult fantasy)\b",c,re.I)])
     forbidden="helmet, face mask, glowing eyes, monster face" if (female or male) and not re.search(r"\b(?:helmet|mask|glowing eyes|monster|undead|faceless|hooded|masked|visor)\b",prompt,re.I) else ""
+    pose_neg="outstretched arms, raised arms" if re.search(r"\barms (?:relaxed at|at) (?:her |his |the )?sides\b",prompt,re.I) else ""
+    wardrobe_neg="baggy pants, balloon trousers" if re.search(r"\b(?:slim|fitted) (?:\w+ )?(?:pants|trousers)\b",prompt,re.I) else ""
+    background_neg="floor shadow, floor line, decorative border" if any(re.search(r"\b(?:plain|flat|uniform)\b",c,re.I) for c in bg) else ""
     neg=packed(["multiple characters, cropped head, cropped feet, extra limbs, extra fingers, malformed hands, twisted joints, overlapping feet",
-        forbidden,"chibi, doll, photorealistic, 3d render, sketch, blurry, low quality",negative_detail,NEGATIVE])
+        forbidden,pose_neg,wardrobe_neg,background_neg,"chibi, doll, photorealistic, 3d render, sketch, blurry, low quality",negative_detail,NEGATIVE])
     out={"prompt":full,"negative_prompt":neg}
     if tok2 is not None:out.update(prompt_2=full,negative_prompt_2=neg)
     return out

@@ -395,3 +395,48 @@ class ArtV8Tests(unittest.TestCase):
         self.assertEqual(a["semantic_status"],"relative_anchor_crop_only")
         with self.assertRaises(ValueError):
             corroborate_anchor_crop(im,"face",local,"fake",lambda frame,q:np.full((4,frame.height,frame.width),.65,np.float32))
+
+class ArtV9Tests(unittest.TestCase):
+    def test_approved_deep_face_and_iris_selection(self):
+        from costume_detail_lab import source
+        from art_region import face_mask
+        mask,audit=face_mask(source())
+        self.assertEqual(audit['method'],'bounded_face_palette_v4_deep')
+        self.assertGreaterEqual(audit['contrasting_iris_pixels'],100)
+        self.assertGreater(mask.getpixel((536,276)),100)
+        self.assertGreater(mask.getpixel((589,283)),200)
+        for p in ((553,220),(560,354),(555,371),(560,253)):
+            self.assertEqual(mask.getpixel(p),0)
+    def test_explicit_alpha_cleanup_on_immutable_original(self):
+        from costume_detail_lab import source,ROOT,CONTROL_HASH
+        from art_studio import remove_art_background
+        import json
+        im=source();ref=ROOT/'reference_assets/approved.png'
+        original=np.asarray(im)
+        with tempfile.TemporaryDirectory() as d:
+            path=remove_art_background(ref,Path(d))
+            arr=np.asarray(Image.open(path).convert('RGBA'))
+            np.testing.assert_array_equal(arr[:,:,:3],original[:,:,:3])
+            alpha=original[:,:,3]
+            np.testing.assert_array_equal(arr[:,:,3],np.where(alpha<=2,0,alpha))
+            self.assertEqual(digest(ref),CONTROL_HASH)
+            r=json.loads((path.parent/'report.json').read_text())
+            self.assertEqual(r['alpha_cleanup']['pixels_removed'],13385)
+    def test_armor_target_restricted_view(self):
+        from art_region import _semantic_views
+        self.assertEqual(local_target('Refine the armor, preserve the face'),'armor')
+        fg,views=_semantic_views(fixture().convert('RGBA'),'armor')
+        self.assertGreater(len(views),1)
+        self.assertFalse(fg[:65].any())
+        self.assertFalse(fg[220:].any())
+    def test_pose_and_trouser_constraints_are_conditional(self):
+        from local_engine import natural_figure_conditioning
+        prompt='original adult fantasy guard woman, full body, standing three-quarter view, arms relaxed at sides, auburn braids, brown eyes, slim brown trousers, leather boots, short navy cape, ochre fitted tunic, clean lineart, cel shading, plain light gray background'
+        r=natural_figure_conditioning(None,None,prompt)
+        for term in ('arms relaxed at sides','slim brown trousers','short navy cape','cel shading','blank margins'):
+            self.assertIn(term,r['prompt'])
+        for term in ('outstretched arms','baggy pants','floor shadow'):
+            self.assertIn(term,r['negative_prompt'])
+        r=natural_figure_conditioning(None,None,'adult woman, arms raised, baggy pants, forest background')
+        for term in ('outstretched arms','baggy pants','floor shadow'):
+            self.assertNotIn(term,r['negative_prompt'])

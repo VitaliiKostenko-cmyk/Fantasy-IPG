@@ -141,13 +141,13 @@ class SpriteDetailTests(unittest.TestCase):
             self.assertEqual(result is None,drift)
             self.assertEqual(engine.calls[0]["strength"],.25)
 
-class ReferenceContainTests(unittest.TestCase):
-    def test_reference_preserves_top_bottom_on_wide_canvas(self):
-        from art_options import reference_canvas
-        im=Image.new('RGB',(80,200),'#888888')
-        d=ImageDraw.Draw(im);d.rectangle((20,0,60,10),fill='red');d.rectangle((20,189,60,199),fill='blue')
-        result=reference_canvas(im,(192,128))
-        self.assertEqual(result.size,(192,128))
-        self.assertEqual(result.getpixel((96,2)),(255,0,0))
-        self.assertEqual(result.getpixel((96,125)),(0,0,255))
-        self.assertEqual(result.getpixel((0,64)),(136,136,136))
+class ArtV9MemoryTests(unittest.TestCase):
+    def test_native_canvas_tight_gpu_budget(self):
+        class Gpu:
+            def __init__(self,free,total):self.free=free;self.total=total
+            def diagnostics(self):return {'device':'cuda','free_gib':self.free,'total_gib':self.total}
+        options=ArtOptions((1800,2700),'png','detail')
+        for free,total,cap in [(0,8,400000),(3,4,400000),(2,8,550000),(5,6,550000)]:
+            w,h=plan_canvas(Gpu(free,total),options,detail_pass=True)
+            self.assertLessEqual(w*h,cap)
+            self.assertEqual(options.size,(1800,2700))

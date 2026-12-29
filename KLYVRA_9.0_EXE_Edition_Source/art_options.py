@@ -86,6 +86,12 @@ def plan_canvas(engine, options, *, portrait=False, detail_pass=False):
         if not detail_pass:edge,budget=min(edge,1024),min(budget,750_000)
     else:
         edge,budget=(1024,650_000) if free>=6 else (768,400_000)
+    if diag.get("device")=="cuda":
+        capacity=float(diag.get("total_gib") or 0)
+        if free<1.0 or (0<capacity<=4):
+            edge,budget=min(edge,768),min(budget,400_000)
+        elif free<2.5 or (0<capacity<=6):
+            edge,budget=min(edge,896),min(budget,550_000)
     target=options.size or ((640,960) if portrait else (768,768))
     if options.quality=="draft":edge,budget=min(edge,768),min(budget,400_000)
     return native_canvas(target,family,long_edge=edge,pixel_budget=budget)

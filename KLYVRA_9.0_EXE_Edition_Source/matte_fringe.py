@@ -50,3 +50,20 @@ def trim_low_alpha_backdrop(raw,candidate):
     return out,{"method":"row_inset_fringe_trim_v1","pixels_removed":int(remove.sum()),
                "low_alpha_only":True,"majority_foreground_unchanged":True,
                "rgb_preserved":True,"manual_review_required":True,"threshold":14}
+
+
+def clear_negligible_alpha(source):
+    """Explicit matte/export operation, never an inpainting side effect.
+
+    Alpha 1 and 2 are invisible to normal compositing but appear as colored
+    dust in thresholded sprite previews and masks. Clear only this tiny
+    coverage, without changing RGB, the alpha >=3 contour, or a source file.
+    """
+    im=source.convert("RGBA")
+    alpha=im.getchannel("A")
+    hist=alpha.histogram()
+    cleaned=alpha.point(lambda value:0 if value<=2 else value)
+    out=im.copy();out.putalpha(cleaned)
+    return out,{"method":"negligible_alpha_floor_v1","pixels_removed":hist[1]+hist[2],
+                "alpha_threshold":2,"max_coverage_removed":round(2/255,6),
+                "alpha_ge_3_unchanged":True,"rgb_preserved":True,"manual_review_required":True}
