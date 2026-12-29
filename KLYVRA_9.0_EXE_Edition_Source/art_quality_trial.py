@@ -42,7 +42,7 @@ def main():
         return app.art_session.checked()
 
     try:
-        first=send("Draw an anime illustration of a solo original adult fantasy guard woman, full body, front three-quarter view, auburn braid, brown eyes, indigo shoulder cape, fitted ochre tunic and trousers, leather belt, brown boots, arms relaxed at sides, plain neutral background, 640x960 balanced seed 757")
+        first=send("Draw an anime illustration of an original adult fantasy guard woman, full body, standing three-quarter view, auburn braided hair, brown eyes, navy short shoulder cape, ochre fitted long-sleeved tunic, brown trousers, knee-high leather boots, simple belt, relaxed hands, plain light gray background, clean ink contours, two-tone shadows, 640x960 balanced seed 841")
         shutil.copy2(first["path"],root/"01_original.png")
         first_report=json.loads((first["path"].parent/"report.json").read_text())
         (root/"01_generation.json").write_text(json.dumps(first_report,indent=2))

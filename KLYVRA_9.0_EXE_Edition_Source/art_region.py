@@ -181,47 +181,152 @@ def hair_mask(source):
       "hue":peak,"saturation_floor":saturation,"candidate_pixels":int(core.sum()),
       "review_required":True,"semantic_model":None,"partial_strands_possible":True}
 
-def clipseg_mask(source,target,model_path):
-    """Optional locally installed model. Explicitly refuse ambiguous regions."""
-    from transformers import CLIPSegProcessor,CLIPSegForImageSegmentation
-    import torch
-    path=Path(model_path).expanduser().resolve()
-    if not path.is_dir():raise ValueError("Локальний каталог CLIPSeg не знайдено.")
-    processor=CLIPSegProcessor.from_pretrained(str(path),local_files_only=True)
-    model=CLIPSegForImageSegmentation.from_pretrained(str(path),local_files_only=True).eval()
-    descriptions={"cape":"short shoulder cape garment","hair":"hair of the character",
-                  "sleeve":"sleeves of the garment","uniform":"medieval uniform clothing"}
-    im=source.convert("RGBA")
-    with torch.inference_mode():
-        inputs=processor(text=[descriptions[target],"background"],images=[im.convert("RGB")]*2,
-                         padding=True,return_tensors="pt")
-        scores=model(**inputs).logits.sigmoid().cpu().numpy()
-    score=np.asarray(Image.fromarray(scores[0]).resize(im.size,Image.Resampling.BILINEAR))
-    bg=np.asarray(Image.fromarray(scores[1]).resize(im.size,Image.Resampling.BILINEAR))
-    support=(score>=.65)&(score-bg>=.20)&(np.asarray(im.getchannel("A"))==255)
-    labels,parts=_components(support,max(24,int(im.width*im.height*.001)))
-    if not parts:raise ValueError("CLIPSeg не знайшов надійної області.")
-    parts.sort(key=lambda v:-v[1])
-    if len(parts)>2 and parts[2][1]>.25*parts[0][1]:raise ValueError("CLIPSeg знайшов кілька неоднозначних областей.")
-    keep=[i for i,n in parts[:2] if n>=.15*parts[0][1]]
+# CLIPSeg scores are heuristic probabilities, not calibrated certainty.
+# Use synonyms and two views to recover small details without simply lowering
+# the threshold everywhere. Each inference batch is small and local to the PC.
+SEMANTIC_QUERIES={
+    "cape":("short shoulder cape", "cloak covering the shoulders", "cape fabric"),
+    "hair":("hair on the head", "hairstyle and braids", "strands of hair"),
+    "sleeve":("garment sleeves", "fabric covering the arms", "sleeves of the tunic"),
+    "uniform":("medieval uniform clothing", "clothed costume", "fabric garment"),
+}
+
+def _semantic_views(im,target):
+    box=(0,0,*im.size)
+    fg=np.asarray(im.getchannel("A"))==255
+    silhouette=None
+    try:
+        silhouette,bb=foreground(im)
+        fg &= silhouette
+    except ValueError:
+        bb=None
+    views=[box]
+    if bb:
+        x,y,X,Y=bb; w,h=X-x,Y-y
+        # A full frame loses individual braids/small sleeves at CLIPSeg's 352px
+        # input. Add a contextual upper-body crop; no hard crop on portraits.
+        if h>=1.35*w and target!="uniform":
+            fraction={"hair":.39,"cape":.53,"sleeve":.68}[target]
+            pad=max(8,int(w*.09))
+            crop=(max(0,x-pad),max(0,y-pad),min(im.width,X+pad),min(im.height,y+round(h*fraction)+pad))
+            if crop!=box:views.append(crop)
+    return fg,views
+
+def _score_support(scores,contrast,fg):
+    """Confidence hysteresis: lower-score pixels must connect to strong seeds."""
+    score=np.asarray(scores,dtype=np.float32);contrast=np.asarray(contrast,dtype=np.float32)
+    if score.shape!=fg.shape or contrast.shape!=fg.shape or not np.isfinite(score).all() or not np.isfinite(contrast).all():
+        raise ValueError("CLIPSeg: некоректна карта ймовірностей.")
+    core=fg&(score>=.62)&(contrast>=.16)
+    loose=fg&(score>=.49)&(contrast>=.10)
+    labels,parts=_components(loose,max(24,int(fg.sum()*.00065)))
+    eligible=[]
+    for i,area in parts:
+        n=int(((labels==i)&core).sum())
+        if n>=max(12,area*.12):eligible.append((i,area,n))
+    if not eligible:raise ValueError("CLIPSeg не знайшов надійної області.")
+    eligible.sort(key=lambda v:-v[2])
+    if len(eligible)>2 and eligible[2][2]>.25*eligible[0][2]:
+        raise ValueError("CLIPSeg знайшов кілька неоднозначних областей.")
+    keep=[i for i,area,n in eligible[:2] if n>=.12*eligible[0][2]]
     support=np.isin(labels,keep)
-    fraction=float(support.mean())
-    if not .002<=fraction<=.45:raise ValueError("CLIPSeg: ненадійний розмір області.")
-    return _smooth_support(support),{"method":"clipseg_local_v1","target":target,
-        "candidate_pixels":int(support.sum()),"mean_score":round(float(score[support].mean()),3),
+    fraction=float(support.sum()/max(1,fg.sum()))
+    if not .002<=fraction<=.55:raise ValueError("CLIPSeg: ненадійний розмір області.")
+    return support,int((support&core).sum())
+
+def clipseg_mask(source,target,model_path,*,predict=None):
+    """Original coordinates, multi-query local inference, confidence-bounded mask.
+
+    The optional predict callable is exclusively for tests/diagnostics; the
+    production path loads local pretrained weights and does not download data.
+    """
+    path=Path(model_path).expanduser().resolve()
+    if predict is None:
+        from transformers import CLIPSegProcessor,CLIPSegForImageSegmentation
+        import torch
+        if not path.is_dir():raise ValueError("Локальний каталог CLIPSeg не знайдено.")
+        processor=CLIPSegProcessor.from_pretrained(str(path),local_files_only=True)
+        model=CLIPSegForImageSegmentation.from_pretrained(str(path),local_files_only=True).eval()
+        def predict(frame,queries):
+            with torch.inference_mode():
+                inputs=processor(text=list(queries),images=[frame]*len(queries),padding=True,return_tensors="pt")
+                return model(**inputs).logits.sigmoid().cpu().numpy()
+    im=source.convert("RGBA")
+    # Transparent RGB stored behind alpha must not influence identification.
+    rgb=Image.new("RGBA",im.size,(235,235,235,255));rgb.alpha_composite(im);rgb=rgb.convert("RGB")
+    fg,views=_semantic_views(im,target)
+    score=np.zeros(fg.shape,np.float32);contrast=np.zeros(fg.shape,np.float32)
+    queries=SEMANTIC_QUERIES[target]+("background",)
+    for box in views:
+        x,y,X,Y=box
+        raw=np.asarray(predict(rgb.crop(box),queries),dtype=np.float32)
+        if raw.ndim!=3 or raw.shape[0]!=len(queries) or not np.isfinite(raw).all():
+            raise ValueError("CLIPSeg: некоректний результат моделі.")
+        # Median of three related descriptions prevents one prompt from taking
+        # over; compare with negative/background score on the same view.
+        positive=np.median(raw[:-1],axis=0); negative=raw[-1]
+        def resize(a):
+            return np.asarray(Image.fromarray(a).resize((X-x,Y-y),Image.Resampling.BILINEAR))
+        ps,margin=resize(positive),resize(positive-negative)
+        region=score[y:Y,x:X]; old=contrast[y:Y,x:X]
+        # Keep score and its corresponding margin from the same view, rather
+        # than taking independent maxima from unrelated predictions.
+        better=ps-np.maximum(0,.16-margin)>region-np.maximum(0,.16-old)
+        np.copyto(region,ps,where=better);np.copyto(old,margin,where=better)
+    support,seeds=_score_support(score,contrast,fg)
+    return _smooth_support(support),{"method":"clipseg_multiview_v2","target":target,
+        "candidate_pixels":int(support.sum()),"strong_seed_pixels":seeds,
+        "mean_score":round(float(score[support].mean()),3),"views":[list(v) for v in views],
+        "queries":list(queries),"foreground_constrained":bool(fg.sum()<fg.size),
         "review_required":True,"semantic_model":path.name}
+
+def reconcile_masks(heuristic,semantic):
+    """Do not silently trust incomplete or conflicting masks.
+
+    Color geometry is preferred only if it is validated independently and
+    semantic evidence substantially overlaps it. Never union disjoint areas.
+    """
+    h,ha=heuristic;s,sa=semantic
+    a=np.asarray(h)>0;b=np.asarray(s)>0
+    intersection=int((a&b).sum());na=int(a.sum());nb=int(b.sum())
+    sem_overlap=intersection/max(1,nb);local_overlap=intersection/max(1,na)
+    comparison={"semantic_pixels":nb,"heuristic_pixels":na,"intersection_pixels":intersection,
+        "semantic_overlap":round(sem_overlap,4),"heuristic_overlap":round(local_overlap,4),
+        "iou":round(intersection/max(1,int((a|b).sum())),4)}
+    if sem_overlap>=.55 and local_overlap<.67:
+        return h,dict(ha,semantic_status="partial",semantic_audit=sa,mask_comparison=comparison)
+    if local_overlap>=.67 and sem_overlap>=.55:
+        # Do not add pixels beyond the independently supported color mask;
+        # this guards face/skin, ink lines and other clothing in recolor edits.
+        return h,dict(ha,semantic_status="corroborated",semantic_audit=sa,mask_comparison=comparison)
+    raise ValueError("CLIPSeg та локальне виділення суперечать одне одному. Потрібна ручна маска.")
 
 def propose_mask(source,target,model_path=None):
     if target not in TARGETS:raise ValueError("Невідома ціль локального редагування.")
-    if model_path:return clipseg_mask(source,target,model_path)
-    if target=="cape":return cape_mask(source)
-    if target=="hair":return hair_mask(source)
-    raise ValueError("Для цієї деталі необхідний локальний CLIPSeg або ручна маска.")
-
+    selector={"cape":cape_mask,"hair":hair_mask}.get(target)
+    if not model_path:
+        if selector:return selector(source)
+        raise ValueError("Для цієї деталі необхідний локальний CLIPSeg або ручна маска.")
+    heuristic=None
+    if selector:
+        try:heuristic=selector(source)
+        except ValueError:pass
+    try:semantic=clipseg_mask(source,target,model_path)
+    except (ValueError,ImportError,OSError,RuntimeError) as exc:
+        # A failed optional model must not disable a working bounded selector.
+        # Record the fallback explicitly; it is not a neural segmentation.
+        if heuristic:
+            mask,audit=heuristic
+            return mask,dict(audit,semantic_status="unavailable_or_refused",semantic_error=str(exc))
+        raise
+    if heuristic:return reconcile_masks(heuristic,semantic)
+    mask,audit=semantic
+    return mask,dict(audit,semantic_status="semantic_only")
+    
 def audit_single_figure(image, *, plain=True):
     """Plain-background connected components are a warning, not person detection."""
     try:
-        _,box=foreground(image.convert("RGBA"))
+        fg,box=foreground(image.convert("RGBA"))
         x,y,X,Y=box
         margins=[x,y,image.width-X,image.height-Y]
         # Foreground can be a figure plus ornament touching the canvas. Do not
@@ -230,6 +335,24 @@ def audit_single_figure(image, *, plain=True):
                       or min(margins[1],margins[3])<max(2,image.height*.008)):
             return {"status":"review_required","reason":"foreground_touches_safe_margin",
                     "bbox":list(box),"margins":margins,"visual_review_required":True}
-        return {"status":"one_connected_foreground","bbox":list(box),"margins":margins,"visual_review_required":True}
+        audit={"status":"one_connected_foreground","bbox":list(box),"margins":margins,"visual_review_required":True}
+        if plain and image.convert("RGBA").getchannel("A").getextrema()==(255,255):
+            # Compare only background well away from the extracted silhouette.
+            # A texture threshold is an advisory composition rejection, not
+            # semantic recognition of a wall or ornamental frame.
+            pad=max(3,min(15,round(min(image.size)*.023)))|1
+            expanded=np.asarray(Image.fromarray(fg.astype(np.uint8)*255).filter(ImageFilter.MaxFilter(pad)))>0
+            outside=~expanded
+            if outside.sum()>=image.width*image.height*.10:
+                rgb=np.asarray(image.convert("RGB"),dtype=np.int16)[outside]
+                delta=np.max(np.abs(rgb-np.median(rgb,axis=0)),axis=1)
+                grey=image.convert("L")
+                high=np.abs(np.asarray(grey,dtype=np.float32)-np.asarray(grey.filter(ImageFilter.GaussianBlur(1.5)),dtype=np.float32))[outside]
+                stats={"pixels":int(outside.sum()),"nonuniform_fraction":round(float((delta>20).mean()),5),
+                       "texture_fraction":round(float((high>5).mean()),5),"mean_highpass":round(float(high.mean()),5)}
+                audit["background_audit"]=stats
+                if stats["nonuniform_fraction"]>.18 or (stats["texture_fraction"]>.08 and stats["mean_highpass"]>1.25):
+                    audit.update(status="review_required",reason="nonplain_background_texture")
+        return audit
     except ValueError as exc:
         return {"status":"review_required","reason":str(exc),"visual_review_required":True}

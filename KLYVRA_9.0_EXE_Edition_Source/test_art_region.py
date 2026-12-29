@@ -112,3 +112,110 @@ class QualityGuardTests(unittest.TestCase):
         a=audit_single_figure(im)
         self.assertEqual(a['status'],'review_required')
         self.assertEqual(a.get('reason'),'foreground_touches_safe_margin')
+
+class SemanticV2Tests(unittest.TestCase):
+    def test_multiview_consensus_and_foreground(self):
+        from art_region import clipseg_mask
+        im=fixture()
+        calls=[]
+        def predict(frame,queries):
+            calls.append((frame.size,queries))
+            # Return simulated probabilities ONLY to unit-test coordinate
+            # mapping, not to claim actual pretrained CLIPSeg performance.
+            result=np.full((4,frame.height,frame.width),.05,np.float32)
+            if len(calls)==1:
+                result[:3,30:57,105:132]=.78
+                result[:3,:8,:8]=.95 # background constrained away
+                result[0,160:220,80:130]=.95 # single-query false positive
+                result[:3,36:48,132:142]=.54 # weak attached pixels
+            return result
+        mask,audit=clipseg_mask(im,'hair','test-model',predict=predict)
+        self.assertEqual(len(calls),2)
+        self.assertEqual(audit['method'],'clipseg_multiview_v2')
+        self.assertEqual(mask.size,im.size)
+        self.assertEqual(mask.getpixel((2,2)),0)
+        self.assertEqual(mask.getpixel((110,175)),0)
+        self.assertGreater(mask.getpixel((112,40)),0)
+        self.assertGreater(mask.getpixel((137,40)),0)
+        self.assertTrue(audit['review_required'])
+    def test_disjoint_masks_are_never_unioned(self):
+        from art_region import reconcile_masks
+        a=Image.new('L',(100,100));b=a.copy()
+        ImageDraw.Draw(a).rectangle((20,20,55,55),fill=255)
+        ImageDraw.Draw(b).rectangle((30,30,38,38),fill=255)
+        out,report=reconcile_masks((a,{'method':'local'}),(b,{'method':'clipseg'}))
+        self.assertEqual(report['semantic_status'],'partial')
+        self.assertEqual(out.tobytes(),a.tobytes())
+        other=Image.new('L',a.size);ImageDraw.Draw(other).rectangle((65,65,85,85),fill=255)
+        with self.assertRaises(ValueError):reconcile_masks((a,{}),(other,{}))
+    def test_unavailable_model_is_audited_fallback(self):
+        from art_region import propose_mask
+        from unittest.mock import patch
+        with patch('art_region.clipseg_mask',side_effect=ValueError('uncertain')):
+            out,report=propose_mask(fixture(),'cape','test-model')
+            self.assertEqual(report['semantic_status'],'unavailable_or_refused')
+            self.assertEqual(report['semantic_error'],'uncertain')
+            self.assertEqual(out.tobytes(),cape_mask(fixture())[0].tobytes())
+            with self.assertRaises(ValueError):propose_mask(fixture(),'sleeve','test-model')
+    def test_empty_or_nonfinite_semantic_scores_refused(self):
+        from art_region import clipseg_mask
+        for value in (.08,np.nan):
+            with self.assertRaises(ValueError):
+                clipseg_mask(fixture(),'cape','test-model',predict=lambda frame,q:np.full((4,16,16),value,np.float32))
+
+class DetailV5Tests(unittest.TestCase):
+    def test_texture_loss_detected_not_confused_with_seams(self):
+        from regional_quality import inspect_detail
+        im=Image.new('RGB',(100,100),'#808080')
+        d=ImageDraw.Draw(im)
+        for x in range(10,90,5):d.line((x,10,x,90),fill='#707070',width=1)
+        mask=Image.new('L',im.size);ImageDraw.Draw(mask).rectangle((10,10,89,89),fill=255)
+        flat=Image.new('RGB',im.size,'#808080')
+        self.assertIn('lost_fine_detail',inspect_detail(im,flat,mask)['issues'])
+        self.assertIn('insufficient_detail_change',inspect_detail(im,im,mask)['issues'])
+        # Stronger but controlled seams inside the mask count as a change.
+        better=im.copy();d=ImageDraw.Draw(better)
+        for y in range(15,85,6):d.line((12,y,87,y),fill='#707070',width=1)
+        self.assertEqual(inspect_detail(im,better,mask)['status'],'candidate')
+    def test_material_profile_and_fallback(self):
+        from regional_quality import palette_guide
+        im=fixture().convert('RGBA');mask,_=cape_mask(im)
+        class Engine:
+            last_run={'mode':'mask','model':'test'}
+            def render(self,prompt,status,**kwargs):
+                self.kw=kwargs
+                return kwargs['reference'].copy()
+        with tempfile.TemporaryDirectory() as t:
+            p=Path(t)/'ref.png';im.save(p);engine=Engine()
+            folder,r=render_local_art(engine,'detailed woven cape',p,Path(t)/'out',mask=mask,guide_color='#386746')
+            self.assertEqual(r['selected_mode'],'palette_fallback')
+            self.assertIn('insufficient_detail_change',r['detail_audit']['issues'])
+            self.assertEqual(engine.kw['strength'],.46)
+            self.assertEqual(engine.kw['steps'],32)
+            self.assertEqual(Image.open(folder/'image.png').tobytes(),palette_guide(im,mask,'#386746').tobytes())
+            self.assertEqual(r['outside_mask_changed_pixels'],0)
+    def test_identity_reference_propagated_to_second_pass(self):
+        from art_studio import render_art
+        class Engine:
+            last_run={'seed':22}
+            def diagnostics(self):return {'free_gib':8}
+            def render(self,prompt,status,**kw):
+                self.calls.append(kw);return Image.new('RGB',kw['size'],'#987654')
+        with tempfile.TemporaryDirectory() as t:
+            p=Path(t)/'identity.png';fixture().save(p);e=Engine();e.calls=[]
+            _,report=render_art(e,'A fantasy landscape',None,'image',Path(t)/'out',identity=p,
+                                 options=ArtOptions((256,256),'png','detail',22))
+            self.assertEqual(report['refinement']['status'],'complete')
+            self.assertEqual([c['identity'] for c in e.calls],[p,p])
+    def test_plain_background_texture_warning(self):
+        from unittest.mock import patch
+        # Mock the already separately tested foreground extraction so the
+        # background metric is isolated from matte classification.
+        im=fixture();arr=np.array(im)
+        fg=np.zeros(arr.shape[:2],bool);fg[15:383,50:191]=True
+        patterned=(np.indices(fg.shape).sum(axis=0)%2)*24+102
+        arr[~fg]=np.repeat(patterned[...,None],3,axis=2)[~fg]
+        with patch('art_region.foreground',return_value=(fg,(50,15,191,384))):
+            a=audit_single_figure(Image.fromarray(arr))
+        self.assertEqual(a['reason'],'nonplain_background_texture')
+        self.assertGreater(a['background_audit']['texture_fraction'],.08)

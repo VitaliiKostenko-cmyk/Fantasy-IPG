@@ -7,6 +7,7 @@ on:
       - 'KLYVRA_9.0_EXE_Edition_Source/art_region.py'
       - 'KLYVRA_9.0_EXE_Edition_Source/regional_quality.py'
       - 'KLYVRA_9.0_EXE_Edition_Source/art_regression_trial.py'
+      - 'KLYVRA_9.0_EXE_Edition_Source/art_v5_regression.py'
       - 'KLYVRA_9.0_EXE_Edition_Source/semantic_region_trial.py'
       - 'KLYVRA_9.0_EXE_Edition_Source/test_art_region.py'
       - 'KLYVRA_9.0_EXE_Edition_Source/art_options.py'
@@ -59,7 +60,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: actual-auto-region-v4
+          name: actual-auto-region-v5
           path: KLYVRA_9.0_EXE_Edition_Source/auto-region-trial
           if-no-files-found: warn
       - uses: actions/download-artifact@v4
@@ -75,12 +76,32 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: KLYVRA_9.0_EXE_Edition_Source/prior-text-v3
       - name: Real v3 failure regression and auto hair selection
-        run: python art_regression_trial.py --edit prior-edit-v3 --text prior-text-v3 --output art-regression-v4
+        run: python art_regression_trial.py --edit prior-edit-v3 --text prior-text-v3 --output art-regression-v5
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: art-regression-v4
-          path: KLYVRA_9.0_EXE_Edition_Source/art-regression-v4
+          name: art-regression-v5
+          path: KLYVRA_9.0_EXE_Edition_Source/art-regression-v5
+          if-no-files-found: warn
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 52525097880
+          name: original-art-local-edit-v4
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: KLYVRA_9.0_EXE_Edition_Source/prior-edit-v4
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 52525097880
+          name: semantic-region-v4
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: KLYVRA_9.0_EXE_Edition_Source/prior-semantic-v4
+      - name: Real v4 material detail and incomplete CLIPSeg regression
+        run: python art_v5_regression.py --edit prior-edit-v4 --semantic prior-semantic-v4 --output real-v4-regression
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: real-v4-regression-v5
+          path: KLYVRA_9.0_EXE_Edition_Source/real-v4-regression
           if-no-files-found: warn
   windows-desktop:
     runs-on: windows-2022
@@ -114,24 +135,6 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install --no-cache-dir torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
       - run: python -m pip install --no-cache-dir diffusers==0.32.2 transformers==4.49.0 accelerate==1.4.0 peft==0.14.0 "Pillow>=10,<13" "safetensors>=0.4" numpy scipy opencv-python-headless psutil
-      - uses: actions/download-artifact@v4
-        with:
-          run-id: 52393727949
-          name: original-art-quality-ab
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          path: KLYVRA_9.0_EXE_Edition_Source/prior-art
-      - name: Actual auto-mask inpainting on the same full-checkpoint runner
-        env:
-          OMP_NUM_THREADS: '4'
-          MKL_NUM_THREADS: '4'
-          PYTHONUNBUFFERED: '1'
-        run: python local_art_trial.py --prior prior-art --output local-art-trial
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: original-art-local-edit-combined-v4
-          path: KLYVRA_9.0_EXE_Edition_Source/local-art-trial
-          if-no-files-found: warn
       - name: Pretrained Animagine text generation with memory preflight
         if: always()
         env:
@@ -142,7 +145,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: original-art-quality-v4
+          name: original-art-quality-v5
           path: KLYVRA_9.0_EXE_Edition_Source/art-quality-trial
           if-no-files-found: warn
   pretrained-context-edit:
@@ -174,7 +177,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: original-art-local-edit-v4
+          name: original-art-local-edit-v5
           path: KLYVRA_9.0_EXE_Edition_Source/local-art-trial
           if-no-files-found: warn
 
@@ -208,6 +211,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: semantic-region-v4
+          name: semantic-region-v5
           path: KLYVRA_9.0_EXE_Edition_Source/semantic-region-trial
           if-no-files-found: warn

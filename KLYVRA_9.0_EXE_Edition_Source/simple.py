@@ -464,7 +464,7 @@ class SimpleApp:
                       mask=mask,region=region,seed=spec.seed,color=color,guide_color=guide_color,selection_audit=selection_audit)
             path=(folder/'image.png').resolve()
             if report.get('selected_mode')=='original_retained':
-                return 'SDXL-кандидат відхилено: виявлено колірні дефекти. Оригінал залишено без змін; відхилений варіант у '+str(folder),None
+                return 'SDXL-кандидат відхилено: виявлено колірні дефекти або втрату деталей. Оригінал залишено без змін; відхилений варіант у '+str(folder),None
             recipe={'mode':'local_edit','prompt':prompt,'reference':self.art_session.pointer(source),
                     'mask':self.art_session.pointer(folder/'mask.png'),'color':color,'guide_color':guide_color,'selection':selection_audit}
             self.art_session.remember(kind,path,prompt,spec,model=report['generation'].get('model'),recipe=recipe)
@@ -473,7 +473,8 @@ class SimpleApp:
                 return 'SDXL-кандидат відхилено. Показано лише перефарбування, не заміну фактури. Оригінал збережено.',path
             return ('Локальна зміна готова. Поза маскою змінено 0 пікселів; прозорість збережено. '
                     + ('Точне перефарбування без SDXL.' if color else 'Перевірте результат SDXL.')
-                    + (' Автоматична область є кандидатом: перевірте межі; оригінал незмінний.' if selection_audit else '')),path
+                    + (' Автоматична область є кандидатом: перевірте межі; оригінал незмінний.' if selection_audit else '')
+                    + (' CLIPSeg не підтвердив повну область; застосовано обмежений локальний метод.' if selection_audit and selection_audit.get('semantic_status') in ('partial','unavailable_or_refused') else '')),path
         if intent not in ('new','edit','repeat'):raise ValueError('Невідомий художній запит.')
         if intent=='repeat' and refs:raise ValueError('Для повтору не потрібні нові вкладення. Опишіть новий запит із референсом.')
         row=self.art_session.checked() if intent in ('edit','repeat') and not refs else None

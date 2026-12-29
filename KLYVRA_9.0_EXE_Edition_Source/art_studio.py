@@ -48,15 +48,18 @@ def render_art(engine, prompt, reference, kind, root, status=lambda _:None, stop
         if single:
             body=re.sub(r"\b(?:portrait of|portrait|close-up|full figure|full[- ]body|head to toe|visible boots|generous margins|solo|single character)\b","",prompt,flags=re.I)
             body=", ".join(c.strip() for c in body.split(",") if c.strip())
-            plain=bool(re.search(r"\b(?:plain|solid|simple|neutral|white|blank|isolated) (?:neutral |color )?background\b",prompt,re.I))
+            plain_pattern=r"\b(?:plain|solid|simple|neutral|white|blank|isolated)(?: (?:light |dark )?(?:neutral|white|grey|gray|beige|cream|black|blue|green|color))? background\b"
+            plain=bool(re.search(plain_pattern,prompt,re.I))
             prefix="solo, one adult character, full body, feet visible, centered, clean lineart, cel shading"
             if re.search(r"\b(?:woman|female|elf woman)\b",prompt,re.I):prefix+=", 1girl, adult woman"
             if plain:
-                prefix+=", simple background, blank margins"
-                body=re.sub(r"\b(?:plain|solid|simple|neutral|white|blank) (?:neutral |color )?background\b","",body,flags=re.I).strip(" ,")
+                prefix+=", simple background, flat uniform backdrop, blank margins"
+                background=re.search(plain_pattern,prompt,re.I).group(0)
+                prefix+=", "+background
+                body=re.sub(plain_pattern,"",body,flags=re.I).strip(" ,")
             request=prefix+", "+body+", expressive eyes, detailed face, best quality"
             negative_detail="multiple characters, 2girls, 3girls, duplicate character, collage, multiple views, cropped feet, cropped head, malformed hands, extra fingers"
-            if plain:negative_detail+=", decorative border, frame, halo, ornament, patterned background, poster, crosshatching"
+            if plain:negative_detail+=", decorative border, frame, halo, ornament, patterned background, textured paper, paper border, poster, vignette, crosshatching"
             negative_detail+=", character sheet, reference sheet, turnaround, lineup, panels, close-up"
         else:
             request += ", clean line art, coherent cel shading, detailed expressive face"
@@ -98,9 +101,10 @@ def render_art(engine, prompt, reference, kind, root, status=lambda _:None, stop
         src=reference_canvas(first,native,alpha=(kind=='equipment'))
         status('Деталізація SDXL: другий прохід зі збереженням композиції…')
         try:
+            identity_kwargs={'identity':identity} if identity is not None else {}
             polished=engine.render(request,status,reference=src,sprite=False,preserve_alpha=False,
                 size=native,steps=30,strength=.30,seed=first_gen.get('seed',spec.seed),
-                guidance_scale=5.5,negative_detail=negative_detail,stop=stop)
+                guidance_scale=5.5,negative_detail=negative_detail,stop=stop,**identity_kwargs)
             if polished.size!=native:raise ValueError('Невідповідний розмір другого проходу.')
             im=polished;refinement={'status':'complete','generation':dict(engine.last_run or {})}
         except GenerationCancelled:raise
@@ -313,7 +317,7 @@ def render_local_art(engine, prompt, reference, root, status=lambda _:None, stop
     from local_engine import open_image, GenerationCancelled
     from studio_refine import selection_mask, context_crop, difference_mask
     from art_options import check_export_memory
-    from regional_quality import palette_guide,inspect_region
+    from regional_quality import palette_guide,inspect_region,inspect_detail,detail_requested
     source_hash=digest(reference)
     mask_hash=digest(mask) if mask is not None and not isinstance(mask,Image.Image) else None
     src=open_image(reference)
@@ -322,7 +326,7 @@ def render_local_art(engine, prompt, reference, root, status=lambda _:None, stop
     box=context_crop(selected)
     crop=src.crop(box); local=selected.crop(box)
     if stop():raise GenerationCancelled('Операцію зупинено.')
-    rejected=None;quality={'status':'not_requested'};chosen_mode='palette' if color is not None else 'sdxl'
+    rejected=None;quality={'status':'not_requested'};detail_audit={'status':'not_requested'};chosen_mode='palette' if color is not None else 'sdxl'
     support=local.point(lambda v:255 if v else 0)
     if color is not None:
         result=palette_guide(crop,local,color)
@@ -331,12 +335,16 @@ def render_local_art(engine, prompt, reference, root, status=lambda _:None, stop
         if not prompt.strip():raise ValueError('Опишіть зміну.')
         guide=palette_guide(crop,local,guide_color) if guide_color else crop
         status('SDXL: локальна зміна зі збереженням палітри та контурів…')
-        edge=768 if guide_color else 512
+        detailed=detail_requested(prompt)
+        # Higher denoise is opt-in for material detail, not a default for simple recoloring.
+        edge=768 if guide_color or detailed else 512
         scale=min(edge/crop.width,edge/crop.height)
         native=tuple(max(256,min(edge,round(d*scale/64)*64)) for d in crop.size)
-        generated=open_image(engine.render(prompt+', preserve original costume shape, coherent matte colors, clean subtle folds',
+        detail_prompt=(', visible subtle fabric weave, refined seam lines, coherent small folds, preserve existing ink contours' if detailed else '')
+        generated=open_image(engine.render(prompt+', preserve original costume shape, coherent matte colors, clean subtle folds'+detail_prompt,
            status,reference=guide,mask=local,size=native,seed=seed,
-           strength=.38 if guide_color else .48,steps=26 if guide_color else 24,guidance_scale=5.0,
+           strength=(.46 if guide_color else .48) if detailed else (.38 if guide_color else .48),
+           steps=32 if detailed else (26 if guide_color else 24),guidance_scale=5.2 if detailed else 5.0,
            negative_detail='neon colors, oversaturation, color clipping, multicolored patches, jagged artifacts, incoherent texture',
            sprite=False,preserve_alpha=True,stop=stop))
         generation=dict(engine.last_run or {})
@@ -344,13 +352,14 @@ def render_local_art(engine, prompt, reference, root, status=lambda _:None, stop
         generated.putalpha(crop.getchannel('A'))
         result=Image.composite(generated,crop,support)
         quality=inspect_region(guide,result,local,guide_color)
-        if quality['status']=='rejected':
+        if detailed:detail_audit=inspect_detail(guide,result,local)
+        if quality['status']=='rejected' or detail_audit['status']=='rejected':
             rejected=result
             # The color-only fallback is not a completed material edit. Keep
             # rejected SDXL evidence separate; no silent success/overwrite.
             result=guide if guide_color else crop
             chosen_mode='palette_fallback' if guide_color else 'original_retained'
-            status('SDXL-кандидат відхилено через колірні дефекти. '+('Збережено лише палітру.' if guide_color else 'Оригінал незмінний.'))
+            status('SDXL-кандидат відхилено через колірні дефекти або втрату деталей. '+('Збережено лише палітру.' if guide_color else 'Оригінал незмінний.'))
     result.putalpha(crop.getchannel('A'))
     out=src.copy();out.paste(result,box[:2])
     changed=difference_mask(src,out)
@@ -367,7 +376,7 @@ def render_local_art(engine, prompt, reference, root, status=lambda _:None, stop
               'mask_sha256':digest(folder/'mask.png'),'raw_sha256':digest(folder/'image.png'),
               'crop_box':list(box),'changed_pixels':count,'outside_mask_changed_pixels':0,'alpha_unchanged':same_alpha,
               'generation':generation,'selection':selection_audit,'guide_color':guide_color,
-              'selected_mode':chosen_mode,'quality_audit':quality,'art_review':'pending'}
+              'selected_mode':chosen_mode,'quality_audit':quality,'detail_audit':detail_audit,'art_review':'pending'}
         if rejected is not None:
             frame=src.copy();frame.paste(rejected,box[:2]);frame.save(folder/'rejected_sdxl.png')
             info['rejected_sdxl_sha256']=digest(folder/'rejected_sdxl.png')
