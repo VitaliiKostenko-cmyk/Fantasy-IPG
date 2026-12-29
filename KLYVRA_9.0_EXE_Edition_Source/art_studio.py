@@ -27,7 +27,7 @@ def _publish(root, build):
 
 def render_art(engine, prompt, reference, kind, root, status=lambda _:None, stop=lambda:False, *, options=None, identity=None, strength=None):
     """Native generation + optional low-denoise detail pass + exact raster export."""
-    from art_options import ArtOptions, QUALITY, plan_canvas, save_export, check_export_memory, canvas_image
+    from art_options import ArtOptions, QUALITY, plan_canvas, save_export, check_export_memory, canvas_image, reference_canvas
     from local_engine import GenerationCancelled, open_image
     if kind not in ('image', 'equipment') or not prompt.strip():
         raise ValueError('Потрібен опис зображення або предмета.')
@@ -39,7 +39,7 @@ def render_art(engine, prompt, reference, kind, root, status=lambda _:None, stop
     negative_detail=""
     # Animagine is tag-conditioned. Keep framing and the intended number
     # of figures ahead of free-form descriptors in BOTH CLIP token budgets.
-    single=False
+    single=False;plain=False
     if kind=='image' and reference is None and spec.model=='anime':
         import re
         full=bool(re.search(r"\b(?:full figure|full[- ]body|head to toe)\b",prompt,re.I))
@@ -48,8 +48,16 @@ def render_art(engine, prompt, reference, kind, root, status=lambda _:None, stop
         if single:
             body=re.sub(r"\b(?:portrait of|portrait|close-up|full figure|full[- ]body|head to toe|visible boots|generous margins|solo|single character)\b","",prompt,flags=re.I)
             body=", ".join(c.strip() for c in body.split(",") if c.strip())
-            request="solo, one adult character, full body, centered composition, clean lineart, cel shading, detailed face, "+body
-            negative_detail="multiple characters, 2girls, 3girls, duplicate character, character sheet, reference sheet, turnaround, lineup, collage, multiple views, panels, cropped feet, cropped head, close-up, malformed hands, extra fingers"
+            plain=bool(re.search(r"\b(?:plain|solid|simple|neutral|white|blank|isolated) (?:neutral |color )?background\b",prompt,re.I))
+            prefix="solo, one adult character, full body, feet visible, centered, clean lineart, cel shading"
+            if re.search(r"\b(?:woman|female|elf woman)\b",prompt,re.I):prefix+=", 1girl, adult woman"
+            if plain:
+                prefix+=", simple background, blank margins"
+                body=re.sub(r"\b(?:plain|solid|simple|neutral|white|blank) (?:neutral |color )?background\b","",body,flags=re.I).strip(" ,")
+            request=prefix+", "+body+", expressive eyes, detailed face, best quality"
+            negative_detail="multiple characters, 2girls, 3girls, duplicate character, collage, multiple views, cropped feet, cropped head, malformed hands, extra fingers"
+            if plain:negative_detail+=", decorative border, frame, halo, ornament, patterned background, poster, crosshatching"
+            negative_detail+=", character sheet, reference sheet, turnaround, lineup, panels, close-up"
         else:
             request += ", clean line art, coherent cel shading, detailed expressive face"
     if kind == 'equipment':
@@ -67,7 +75,7 @@ def render_art(engine, prompt, reference, kind, root, status=lambda _:None, stop
             native=plan_canvas(engine,spec,portrait=kind=='equipment')
             kwargs['size']=native
             if reference:
-                kwargs['reference']=canvas_image(open_image(reference),native,alpha=(kind=='equipment'))
+                kwargs['reference']=reference_canvas(open_image(reference),native,alpha=(kind=='equipment'))
     first=engine.render(request,status,**kwargs)
     if reference and digest(reference)!=source_sha:raise ValueError('Референс змінився під час генерації.')
     if identity and digest(identity)!=identity_sha:raise ValueError('Референс зовнішності змінився під час генерації.')
@@ -77,7 +85,7 @@ def render_art(engine, prompt, reference, kind, root, status=lambda _:None, stop
     composition={'status':'not_requested'}
     if single:
         from art_region import audit_single_figure
-        composition=audit_single_figure(first)
+        composition=audit_single_figure(first,plain=plain)
     refinement={'status':'not_requested'}
     if options is not None and QUALITY[spec.quality][1] and composition.get('status')=='review_required':
         refinement={'status':'skipped_composition_review'}
@@ -87,7 +95,7 @@ def render_art(engine, prompt, reference, kind, root, status=lambda _:None, stop
         # Generate more detail at the largest safe native canvas, not at the
         # arbitrarily large export dimensions. Keep first image if unavailable.
         native=plan_canvas(engine,replace(spec,size=target),portrait=kind=='equipment',detail_pass=True)
-        src=canvas_image(first,native,alpha=(kind=='equipment'))
+        src=reference_canvas(first,native,alpha=(kind=='equipment'))
         status('Деталізація SDXL: другий прохід зі збереженням композиції…')
         try:
             polished=engine.render(request,status,reference=src,sprite=False,preserve_alpha=False,
@@ -106,12 +114,18 @@ def render_art(engine, prompt, reference, kind, root, status=lambda _:None, stop
     if identity and digest(identity)!=identity_sha:raise ValueError('Референс зовнішності змінився під час генерації.')
     if stop():raise GenerationCancelled('Операцію зупинено.')
     generation=refinement.get('generation',first_gen)
-    if single and refinement['status']=='complete':composition=audit_single_figure(im)
+    if single and refinement['status']=='complete':
+        polished_composition=audit_single_figure(im,plain=plain)
+        if polished_composition['status']=='review_required':
+            refinement={'status':'rejected_composition','candidate_audit':polished_composition,
+                        'candidate_generation':generation}
+            im=first;generation=first_gen
+        else:composition=polished_composition
     def build(folder):
         raw=folder/'image.png'
         im.convert('RGBA').save(raw)
         info={'kind':kind,'prompt':prompt,'reference_sha256':source_sha,'appearance_sha256':identity_sha,'requested_strength':strength,'generation':generation,
-              'initial_generation':first_gen,'refinement':refinement,'composition_audit':composition,'raw_sha256':digest(raw),'art_review':'pending'}
+              'reference_fit':'contain' if reference and spec.size else None,'initial_generation':first_gen,'refinement':refinement,'composition_audit':composition,'raw_sha256':digest(raw),'art_review':'pending'}
         if refinement['status']=='complete':
             first.save(folder/'first_pass.png');info['first_pass_sha256']=digest(folder/'first_pass.png')
         chosen=im;alpha=False
@@ -293,16 +307,13 @@ def export_animation(paths, fps, root, *, expected_hashes=None, idle=False, stop
 
 
 def render_local_art(engine, prompt, reference, root, status=lambda _:None, stop=lambda:False,
-                     *, mask=None, region=None, seed=None, color=None, selection_audit=None):
-    """Non-destructive regional edit with immutable outside pixels and alpha.
-    A requested exact palette change is a raster operation, never called SDXL.
-    All other local changes use the actual diffusion inpainting pipeline.
-    """
-    from PIL import ImageChops, ImageColor
+                     *, mask=None, region=None, seed=None, color=None, guide_color=None, selection_audit=None):
+    """Non-destructive regional edit; optional hue-guided SDXL with measured rejection."""
+    from PIL import ImageChops
     from local_engine import open_image, GenerationCancelled
     from studio_refine import selection_mask, context_crop, difference_mask
     from art_options import check_export_memory
-    import colorsys
+    from regional_quality import palette_guide,inspect_region
     source_hash=digest(reference)
     mask_hash=digest(mask) if mask is not None and not isinstance(mask,Image.Image) else None
     src=open_image(reference)
@@ -311,37 +322,35 @@ def render_local_art(engine, prompt, reference, root, status=lambda _:None, stop
     box=context_crop(selected)
     crop=src.crop(box); local=selected.crop(box)
     if stop():raise GenerationCancelled('Операцію зупинено.')
+    rejected=None;quality={'status':'not_requested'};chosen_mode='palette' if color is not None else 'sdxl'
+    support=local.point(lambda v:255 if v else 0)
     if color is not None:
-        # Preserve the source's tonal variation, edges and texture; no generative
-        # hallucinations. Black lines remain black; target hue is explicit.
-        if not isinstance(color,str) or len(color)!=7 or not color.startswith('#'):
-            raise ValueError('Колір має бути у форматі #RRGGBB.')
-        r,g,b=ImageColor.getrgb(color)
-        h,s,v=colorsys.rgb_to_hsv(r/255,g/255,b/255)
-        if s<.05: h=0
-        recolored=Image.new('RGBA',crop.size)
-        pixels=[]
-        for R,G,B,A in crop.getdata():
-            _,ss,vv=colorsys.rgb_to_hsv(R/255,G/255,B/255)
-            # Source shading relative to target value; preserve very dark lines.
-            rgb=colorsys.hsv_to_rgb(h,s*min(1,ss/.18),min(1,vv*v/.78))
-            pixels.append((*[round(c*255) for c in rgb],A))
-        recolored.putdata(pixels)
-        result=Image.composite(recolored,crop,local)
+        result=palette_guide(crop,local,color)
         generation={'mode':'palette','color':color,'model':None}
     else:
         if not prompt.strip():raise ValueError('Опишіть зміну.')
-        status('SDXL: редагую тільки виділену ділянку…')
-        # 512px context, aspect-preserving grid, at least 256px on each side.
-        scale=min(512/crop.width,512/crop.height)
-        native=tuple(max(256,min(512,round(d*scale/64)*64)) for d in crop.size)
-        result=open_image(engine.render(prompt,status,reference=crop,mask=local,
-           size=native,seed=seed,strength=.68,steps=24,guidance_scale=6.0,
+        guide=palette_guide(crop,local,guide_color) if guide_color else crop
+        status('SDXL: локальна зміна зі збереженням палітри та контурів…')
+        edge=768 if guide_color else 512
+        scale=min(edge/crop.width,edge/crop.height)
+        native=tuple(max(256,min(edge,round(d*scale/64)*64)) for d in crop.size)
+        generated=open_image(engine.render(prompt+', preserve original costume shape, coherent matte colors, clean subtle folds',
+           status,reference=guide,mask=local,size=native,seed=seed,
+           strength=.38 if guide_color else .48,steps=26 if guide_color else 24,guidance_scale=5.0,
+           negative_detail='neon colors, oversaturation, color clipping, multicolored patches, jagged artifacts, incoherent texture',
            sprite=False,preserve_alpha=True,stop=stop))
         generation=dict(engine.last_run or {})
-        if result.size!=crop.size:raise ValueError('Модель повернула неправильний розмір ділянки.')
-        # LocalEngine already blends the soft mask once.
-        result=Image.composite(result,crop,local.point(lambda v:255 if v else 0))
+        if generated.size!=crop.size:raise ValueError('Модель повернула неправильний розмір ділянки.')
+        generated.putalpha(crop.getchannel('A'))
+        result=Image.composite(generated,crop,support)
+        quality=inspect_region(guide,result,local,guide_color)
+        if quality['status']=='rejected':
+            rejected=result
+            # The color-only fallback is not a completed material edit. Keep
+            # rejected SDXL evidence separate; no silent success/overwrite.
+            result=guide if guide_color else crop
+            chosen_mode='palette_fallback' if guide_color else 'original_retained'
+            status('SDXL-кандидат відхилено через колірні дефекти. '+('Збережено лише палітру.' if guide_color else 'Оригінал незмінний.'))
     result.putalpha(crop.getchannel('A'))
     out=src.copy();out.paste(result,box[:2])
     changed=difference_mask(src,out)
@@ -349,16 +358,19 @@ def render_local_art(engine, prompt, reference, root, status=lambda _:None, stop
     same_alpha=src.getchannel('A').tobytes()==out.getchannel('A').tobytes()
     count=changed.histogram()[255]
     if outside.getbbox() or not same_alpha:raise RuntimeError('Зміни поза маскою відхилено.')
-    if not count:raise ValueError('Не вдалося змінити вибрану ділянку.')
+    if not count and chosen_mode!='original_retained':raise ValueError('Не вдалося змінити вибрану ділянку.')
     if digest(reference)!=source_hash or (mask_hash is not None and digest(mask)!=mask_hash):
         raise ValueError('Джерело або маска змінилися.')
     def build(folder):
         out.save(folder/'image.png');selected.save(folder/'mask.png')
         info={'kind':'local_edit','prompt':prompt,'source_sha256':source_hash,
               'mask_sha256':digest(folder/'mask.png'),'raw_sha256':digest(folder/'image.png'),
-              'crop_box':list(box),'changed_pixels':count,
-              'outside_mask_changed_pixels':0,'alpha_unchanged':same_alpha,
-              'generation':generation,'selection':selection_audit,'art_review':'pending'}
+              'crop_box':list(box),'changed_pixels':count,'outside_mask_changed_pixels':0,'alpha_unchanged':same_alpha,
+              'generation':generation,'selection':selection_audit,'guide_color':guide_color,
+              'selected_mode':chosen_mode,'quality_audit':quality,'art_review':'pending'}
+        if rejected is not None:
+            frame=src.copy();frame.paste(rejected,box[:2]);frame.save(folder/'rejected_sdxl.png')
+            info['rejected_sdxl_sha256']=digest(folder/'rejected_sdxl.png')
         if stop():raise GenerationCancelled('Операцію зупинено.')
         (folder/'report.json').write_text(json.dumps(info,ensure_ascii=False,indent=2),encoding='utf-8')
     folder=_publish(root,build)

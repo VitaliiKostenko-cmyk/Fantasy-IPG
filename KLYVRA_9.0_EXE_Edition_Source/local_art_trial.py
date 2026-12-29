@@ -39,10 +39,14 @@ def main():
                  cpu_dtype=preflight['selected_dtype'],scheduler='euler_ancestral'))
     try:
         folder,info=render_local_art(engine,'forest green short medieval fabric cape, detailed woven cloth, crisp ink lines, soft folds, two-tone cel shading, clean hand-drawn anime illustration',
-                       original,root/'inpaint',lambda s:print(s,flush=True),mask=root/'selection.png',seed=757,selection_audit=audit)
+                       original,root/'inpaint',lambda s:print(s,flush=True),mask=root/'selection.png',seed=757,guide_color='#386746',selection_audit=audit)
         assert info['generation']['mode']=='mask' and info['generation']['denoising_trace']
         assert info['outside_mask_changed_pixels']==0 and info['alpha_unchanged']
-        shutil.copy2(folder/'image.png',root/'04_sdxl_inpaint.png')
+        if info.get('selected_mode')=='sdxl':
+            shutil.copy2(folder/'image.png',root/'04_sdxl_inpaint.png')
+        else:
+            shutil.copy2(folder/'rejected_sdxl.png',root/'04_rejected_sdxl.png')
+            shutil.copy2(folder/'image.png',root/'05_palette_fallback.png')
         (root/'04_sdxl_inpaint.json').write_text(json.dumps(info,indent=2))
         print(json.dumps(info),flush=True)
     finally:engine.release()

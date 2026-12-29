@@ -134,6 +134,53 @@ def cape_mask(source):
       "foreground_box":[x,y,X,Y],"panels":panels,"candidate_pixels":int(support.sum()),
       "review_required":True,"semantic_model":None}
 
+def hair_mask(source):
+    """Conservative chromatic hair candidate from head seeds, not face detection."""
+    im=source.convert("RGBA")
+    fg,(x,y,X,Y)=foreground(im)
+    w,h=X-x,Y-y
+    if h<1.4*w or h<96:raise ValueError("Автовиділення волосся: потрібен один персонаж у повний зріст.")
+    hsv=np.asarray(im.convert("RGB").convert("HSV")).astype(np.int16)
+    hue,sat,val=(hsv[:,:,i] for i in range(3))
+    sample=np.zeros(fg.shape,bool)
+    sample[y+int(h*.025):y+int(h*.105),x+int(w*.30):x+int(w*.70)]=True
+    seed=sample&fg&(sat>=130)&(val>=55)
+    if seed.sum()<max(28,w*h*.001):raise ValueError("Волосся не має надійного кольорового зразка.")
+    hist=np.bincount(hue[seed],minlength=256)
+    smooth=sum(np.roll(hist,d) for d in range(-5,6));peak=int(smooth.argmax())
+    if smooth[peak]<.62*seed.sum():raise ValueError("Неоднозначний колір волосся.")
+    distance=np.abs(hue-peak);distance=np.minimum(distance,256-distance)
+    saturation=max(125,int(np.percentile(sat[seed],20))-35)
+    roi=np.zeros(fg.shape,bool)
+    roi[y:y+int(h*.285),x+int(w*.15):x+int(w*.85)]=True
+    candidate=fg&roi&(sat>=saturation)&(val>=45)&(distance<=5)
+    labels,parts=_components(candidate,max(20,int(w*h*.00015)))
+    core=np.zeros(fg.shape,bool)
+    for i,area in parts:
+        part=labels==i
+        if (part&seed).sum()>=max(12,seed.sum()*.035):core |= part
+    if core.sum()<max(60,w*h*.002):raise ValueError("Не вдалося відокремити волосся.")
+    # Neighboring strands may be separated by drawn ink. Only include connected
+    # components immediately adjacent to seeded hair; do not flood the outfit.
+    span=max(3,min(24,round(h*.025)))*2+1
+    def dilate(values):
+        try:
+            import cv2
+            return cv2.dilate(values.astype(np.uint8),np.ones((span,span),np.uint8))>0
+        except ImportError:
+            from scipy.ndimage import maximum_filter
+            return maximum_filter(values,size=span)
+    for _ in range(3):
+        near=dilate(core)
+        for i,area in parts:
+            part=labels==i
+            if (part&near).sum()>=max(8,area*.12):core|=part
+    if not .002<=core.sum()/(w*h)<=.10:raise ValueError("Розмір області волосся неоднозначний.")
+    mask=_smooth_support(core)
+    return mask,{"method":"seeded_hair_color_v1","target":"hair","foreground_box":[x,y,X,Y],
+      "hue":peak,"saturation_floor":saturation,"candidate_pixels":int(core.sum()),
+      "review_required":True,"semantic_model":None,"partial_strands_possible":True}
+
 def clipseg_mask(source,target,model_path):
     """Optional locally installed model. Explicitly refuse ambiguous regions."""
     from transformers import CLIPSegProcessor,CLIPSegForImageSegmentation
@@ -168,12 +215,21 @@ def propose_mask(source,target,model_path=None):
     if target not in TARGETS:raise ValueError("Невідома ціль локального редагування.")
     if model_path:return clipseg_mask(source,target,model_path)
     if target=="cape":return cape_mask(source)
+    if target=="hair":return hair_mask(source)
     raise ValueError("Для цієї деталі необхідний локальний CLIPSeg або ручна маска.")
 
-def audit_single_figure(image):
+def audit_single_figure(image, *, plain=True):
     """Plain-background connected components are a warning, not person detection."""
     try:
         _,box=foreground(image.convert("RGBA"))
-        return {"status":"one_connected_foreground","bbox":list(box),"visual_review_required":True}
+        x,y,X,Y=box
+        margins=[x,y,image.width-X,image.height-Y]
+        # Foreground can be a figure plus ornament touching the canvas. Do not
+        # pass such a silhouette as a clean isolated figure or polish it blindly.
+        if plain and (min(margins[0],margins[2])<max(2,image.width*.025)
+                      or min(margins[1],margins[3])<max(2,image.height*.008)):
+            return {"status":"review_required","reason":"foreground_touches_safe_margin",
+                    "bbox":list(box),"margins":margins,"visual_review_required":True}
+        return {"status":"one_connected_foreground","bbox":list(box),"margins":margins,"visual_review_required":True}
     except ValueError as exc:
         return {"status":"review_required","reason":str(exc),"visual_review_required":True}

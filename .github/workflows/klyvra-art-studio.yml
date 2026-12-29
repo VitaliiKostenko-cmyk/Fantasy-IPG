@@ -5,6 +5,9 @@ on:
     paths:
       - 'KLYVRA_9.0_EXE_Edition_Source/art_studio.py'
       - 'KLYVRA_9.0_EXE_Edition_Source/art_region.py'
+      - 'KLYVRA_9.0_EXE_Edition_Source/regional_quality.py'
+      - 'KLYVRA_9.0_EXE_Edition_Source/art_regression_trial.py'
+      - 'KLYVRA_9.0_EXE_Edition_Source/semantic_region_trial.py'
       - 'KLYVRA_9.0_EXE_Edition_Source/test_art_region.py'
       - 'KLYVRA_9.0_EXE_Edition_Source/art_options.py'
       - 'KLYVRA_9.0_EXE_Edition_Source/natural_art.py'
@@ -56,8 +59,28 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: actual-auto-region-v3
+          name: actual-auto-region-v4
           path: KLYVRA_9.0_EXE_Edition_Source/auto-region-trial
+          if-no-files-found: warn
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 52499597053
+          name: original-art-local-edit-combined-v3
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: KLYVRA_9.0_EXE_Edition_Source/prior-edit-v3
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 52499597053
+          name: original-art-quality-v3
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: KLYVRA_9.0_EXE_Edition_Source/prior-text-v3
+      - name: Real v3 failure regression and auto hair selection
+        run: python art_regression_trial.py --edit prior-edit-v3 --text prior-text-v3 --output art-regression-v4
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: art-regression-v4
+          path: KLYVRA_9.0_EXE_Edition_Source/art-regression-v4
           if-no-files-found: warn
   windows-desktop:
     runs-on: windows-2022
@@ -106,7 +129,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: original-art-local-edit-combined-v3
+          name: original-art-local-edit-combined-v4
           path: KLYVRA_9.0_EXE_Edition_Source/local-art-trial
           if-no-files-found: warn
       - name: Pretrained Animagine text generation with memory preflight
@@ -119,7 +142,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: original-art-quality-v3
+          name: original-art-quality-v4
           path: KLYVRA_9.0_EXE_Edition_Source/art-quality-trial
           if-no-files-found: warn
   pretrained-context-edit:
@@ -151,6 +174,40 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: original-art-local-edit-v3
+          name: original-art-local-edit-v4
           path: KLYVRA_9.0_EXE_Edition_Source/local-art-trial
+          if-no-files-found: warn
+
+  pretrained-semantic-region:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[semantic-region]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: KLYVRA_9.0_EXE_Edition_Source
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 52393727949
+          name: original-art-quality-ab
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: KLYVRA_9.0_EXE_Edition_Source/prior-art
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install --no-cache-dir torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+      - run: python -m pip install --no-cache-dir transformers==4.49.0 "Pillow>=10,<13" numpy scipy opencv-python-headless
+      - name: Download explicit public segmentation weights for local inference
+        run: python -c "from huggingface_hub import snapshot_download; snapshot_download('CIDAS/clipseg-rd64-refined', local_dir='clipseg-model', allow_patterns=['*.json','*.txt','*.safetensors','pytorch_model.bin'])"
+      - name: Local pretrained CLIPSeg on the verified original illustration
+        env:
+          OMP_NUM_THREADS: '4'
+          MKL_NUM_THREADS: '4'
+        run: python semantic_region_trial.py --source prior-art/01_original.png --model clipseg-model --output semantic-region-trial
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: semantic-region-v4
+          path: KLYVRA_9.0_EXE_Edition_Source/semantic-region-trial
           if-no-files-found: warn

@@ -140,3 +140,14 @@ class SpriteDetailTests(unittest.TestCase):
             self.assertEqual(audit["status"],"rejected" if drift else "complete")
             self.assertEqual(result is None,drift)
             self.assertEqual(engine.calls[0]["strength"],.25)
+
+class ReferenceContainTests(unittest.TestCase):
+    def test_reference_preserves_top_bottom_on_wide_canvas(self):
+        from art_options import reference_canvas
+        im=Image.new('RGB',(80,200),'#888888')
+        d=ImageDraw.Draw(im);d.rectangle((20,0,60,10),fill='red');d.rectangle((20,189,60,199),fill='blue')
+        result=reference_canvas(im,(192,128))
+        self.assertEqual(result.size,(192,128))
+        self.assertEqual(result.getpixel((96,2)),(255,0,0))
+        self.assertEqual(result.getpixel((96,125)),(0,0,255))
+        self.assertEqual(result.getpixel((0,64)),(136,136,136))

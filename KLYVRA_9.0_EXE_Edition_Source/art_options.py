@@ -103,6 +103,28 @@ def canvas_image(image, size, *, alpha=False):
     rgb=image.convert("RGBA");bg=Image.new("RGBA",rgb.size,"white");bg.alpha_composite(rgb)
     return ImageOps.fit(bg.convert("RGB"),size,Image.Resampling.LANCZOS) if bg.size!=tuple(size) else bg.convert("RGB")
 
+def reference_canvas(image, size, *, alpha=False):
+    """Preserve the whole reference on the generation grid (no center crop)."""
+    im=image.convert("RGBA")
+    w,h=im.size
+    scale=min(size[0]/w,size[1]/h)
+    part=im.resize((max(1,round(w*scale)),max(1,round(h*scale))),Image.Resampling.LANCZOS)
+    if alpha:
+        result=Image.new("RGBA",size)
+    else:
+        from statistics import median
+        # Match a neutral color sampled from the frame perimeter; never stretch
+        # or cut off a face/boots merely because the requested aspect changed.
+        rgb=im.convert("RGB")
+        points=[rgb.getpixel((x,y)) for x,y in ((0,0),(w//2,0),(w-1,0),(0,h//2),
+                (w-1,h//2),(0,h-1),(w//2,h-1),(w-1,h-1))]
+        color=tuple(round(median(p[i] for p in points)) for i in range(3))
+        result=Image.new("RGBA",size,(*color,255))
+    offset=((size[0]-part.width)//2,(size[1]-part.height)//2)
+    if alpha:result.paste(part,offset)
+    else:result.alpha_composite(part,offset)
+    return result if alpha else result.convert("RGB")
+
 def save_export(image, folder, options, *, name="export", alpha=False):
     size=options.size or image.size
     check_export_memory(size)

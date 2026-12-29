@@ -423,7 +423,7 @@ class SimpleApp:
                 row=self.art_session.checked();previous=row['recipe']
                 source=self.art_session.resolve_pointer(previous['reference'])
                 mask=self.art_session.resolve_pointer(previous['mask'])
-                region=None; color=previous.get('color');prompt=previous['prompt']
+                region=None; color=previous.get('color');guide_color=previous.get('guide_color');prompt=previous['prompt']
                 selection_audit=previous.get('selection')
                 spec=replace(row['spec'],seed=None,format='png')
                 kind=row['kind']
@@ -440,6 +440,8 @@ class SimpleApp:
                     source=self.art_session.snapshot(refs[0]) if refs else row['path'];mask=None
                 kind=row['kind'] if row else 'image'
                 region=req.region;color=req.color;prompt=req.prompt
+                from art_region import target_color
+                guide_color=target_color(prompt) if color is None else None
                 spec=req.options(row['spec'] if row else ArtOptions())
                 spec=replace(spec,seed=req.settings.get('seed'),format='png')
             if kind=='sprite':
@@ -459,12 +461,16 @@ class SimpleApp:
                 spec=replace(spec,model='auto')
             engine=None if color else self.get_engine(kind,spec.model)
             folder,report=render_local_art(engine,english,source,self.output/'local_edits',status,self.stop.is_set,
-                      mask=mask,region=region,seed=spec.seed,color=color,selection_audit=selection_audit)
+                      mask=mask,region=region,seed=spec.seed,color=color,guide_color=guide_color,selection_audit=selection_audit)
             path=(folder/'image.png').resolve()
+            if report.get('selected_mode')=='original_retained':
+                return 'SDXL-кандидат відхилено: виявлено колірні дефекти. Оригінал залишено без змін; відхилений варіант у '+str(folder),None
             recipe={'mode':'local_edit','prompt':prompt,'reference':self.art_session.pointer(source),
-                    'mask':self.art_session.pointer(folder/'mask.png'),'color':color,'selection':selection_audit}
+                    'mask':self.art_session.pointer(folder/'mask.png'),'color':color,'guide_color':guide_color,'selection':selection_audit}
             self.art_session.remember(kind,path,prompt,spec,model=report['generation'].get('model'),recipe=recipe)
             self.q.put(('refs_used',None))
+            if report.get('selected_mode')=='palette_fallback':
+                return 'SDXL-кандидат відхилено. Показано лише перефарбування, не заміну фактури. Оригінал збережено.',path
             return ('Локальна зміна готова. Поза маскою змінено 0 пікселів; прозорість збережено. '
                     + ('Точне перефарбування без SDXL.' if color else 'Перевірте результат SDXL.')
                     + (' Автоматична область є кандидатом: перевірте межі; оригінал незмінний.' if selection_audit else '')),path

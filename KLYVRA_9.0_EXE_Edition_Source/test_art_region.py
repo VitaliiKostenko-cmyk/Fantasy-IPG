@@ -64,3 +64,51 @@ class CompositionTests(unittest.TestCase):
             self.assertIn('duplicate character',engine.kw['negative_detail'])
             self.assertEqual(r['composition_audit']['status'],'review_required')
             self.assertEqual(r['refinement']['status'],'skipped_composition_review')
+
+class QualityGuardTests(unittest.TestCase):
+    def test_neon_rejection_and_guide_fallback(self):
+        from regional_quality import inspect_region,palette_guide
+        im=Image.new('RGBA',(100,120),'#a78040')
+        mask=Image.new('L',im.size);ImageDraw.Draw(mask).rectangle((20,20,60,80),fill=255)
+        guide=palette_guide(im,mask,'#386746')
+        bad=Image.new('RGBA',im.size,'#ffff00')
+        audit=inspect_region(guide,bad,mask,'#386746')
+        self.assertIn('target_color_not_preserved',audit['issues'])
+        self.assertIn('new_neon_saturation',audit['issues'])
+        self.assertEqual(inspect_region(guide,guide,mask,'#386746')['status'],'candidate')
+        class Engine:
+            last_run={'mode':'mask','model':'stub'}
+            def render(self,prompt,status,**kwargs):
+                self.kw=kwargs
+                return Image.new('RGBA',kwargs['reference'].size,'#ffff00')
+        with tempfile.TemporaryDirectory() as t:
+            p=Path(t)/'ref.png';im.save(p);engine=Engine()
+            folder,r=render_local_art(engine,'green velvet',p,Path(t)/'out',mask=mask,guide_color='#386746')
+            self.assertEqual(r['selected_mode'],'palette_fallback')
+            self.assertEqual(r['quality_audit']['status'],'rejected')
+            self.assertTrue((folder/'rejected_sdxl.png').is_file())
+            self.assertEqual(Image.open(folder/'image.png').tobytes(),guide.tobytes())
+            self.assertEqual(r['outside_mask_changed_pixels'],0)
+            self.assertEqual(engine.kw['strength'],.38)
+            self.assertEqual(max(engine.kw['size']),768)
+            self.assertIn('neon colors',engine.kw['negative_detail'])
+            folder,r=render_local_art(engine,'new fabric',p,Path(t)/'out',mask=mask)
+            self.assertEqual(r['selected_mode'],'original_retained')
+            self.assertEqual(r['changed_pixels'],0)
+            self.assertEqual(Image.open(folder/'image.png').tobytes(),im.tobytes())
+    def test_hair_seed_and_face_protect(self):
+        from art_region import hair_mask
+        im=fixture(); d=ImageDraw.Draw(im)
+        d.polygon([(96,39),(98,22),(116,15),(140,22),(145,39),(128,31),(111,37)],fill='#d75915')
+        mask,audit=hair_mask(im)
+        self.assertEqual(audit['method'],'seeded_hair_color_v1')
+        self.assertGreater(mask.getpixel((118,25)),0)
+        self.assertEqual(mask.getpixel((119,50)),0)
+        self.assertEqual(mask.getpixel((55,110)),0)
+        with self.assertRaises(ValueError):hair_mask(fixture())
+    def test_margin_guard(self):
+        im=fixture()
+        d=ImageDraw.Draw(im);d.rectangle((0,110,60,120),fill='#264baf')
+        a=audit_single_figure(im)
+        self.assertEqual(a['status'],'review_required')
+        self.assertEqual(a.get('reason'),'foreground_touches_safe_margin')
