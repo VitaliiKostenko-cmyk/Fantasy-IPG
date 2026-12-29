@@ -36,11 +36,22 @@ def render_art(engine, prompt, reference, kind, root, status=lambda _:None, stop
     source_sha = digest(reference) if reference else None
     identity_sha = digest(identity) if identity else None
     request = prompt
+    negative_detail=""
+    # Anime profiles need a coherent visual description, not mixed framing
+    # instructions. Apply only for new text-to-image illustration.
+    if kind=='image' and reference is None and spec.model=='anime':
+        import re
+        if re.search(r"\b(?:full figure|full[- ]body|head to toe)\b",prompt,re.I):
+            request=re.sub(r"\b(?:portrait of|portrait|close-up)\b","",request,flags=re.I)
+            request="best quality, full body, head to toe, feet visible, generous margins, "+request.strip(" ,")
+            negative_detail="cropped feet, cropped head, close-up, inset panel, picture frame, malformed hands, extra fingers"
+        request += ", clean line art, coherent cel shading, detailed expressive face"
     if kind == 'equipment':
         # Put the actual item first so a long template cannot consume CLIP's token budget.
         request = ('single isolated ' + prompt + ', original equipment item, full object, centered, '
                    'plain contrasting background, no person, crisp 2D cel shading, detailed material and edges')
     kwargs={'reference':reference,'sprite':False,'preserve_alpha':False,'stop':stop}
+    if negative_detail:kwargs['negative_detail']=negative_detail
     if identity is not None:kwargs['identity']=identity
     if strength is not None:kwargs['strength']=strength
     if options is not None:
@@ -266,3 +277,76 @@ def export_animation(paths, fps, root, *, expected_hashes=None, idle=False, stop
         (folder/'animation.json').write_text(json.dumps(manifest,indent=2),encoding='utf-8')
         if stop():raise RuntimeError('Операцію зупинено.')
     return _publish(root,build)
+
+
+def render_local_art(engine, prompt, reference, root, status=lambda _:None, stop=lambda:False,
+                     *, mask=None, region=None, seed=None, color=None):
+    """Non-destructive regional edit with immutable outside pixels and alpha.
+    A requested exact palette change is a raster operation, never called SDXL.
+    All other local changes use the actual diffusion inpainting pipeline.
+    """
+    from PIL import ImageChops, ImageColor
+    from local_engine import open_image, GenerationCancelled
+    from studio_refine import selection_mask, context_crop, difference_mask
+    from art_options import check_export_memory
+    import colorsys
+    source_hash=digest(reference)
+    mask_hash=digest(mask) if mask is not None and not isinstance(mask,Image.Image) else None
+    src=open_image(reference)
+    check_export_memory(src.size)
+    selected=selection_mask(src,mask,region)
+    box=context_crop(selected)
+    crop=src.crop(box); local=selected.crop(box)
+    if stop():raise GenerationCancelled('Операцію зупинено.')
+    if color is not None:
+        # Preserve the source's tonal variation, edges and texture; no generative
+        # hallucinations. Black lines remain black; target hue is explicit.
+        if not isinstance(color,str) or len(color)!=7 or not color.startswith('#'):
+            raise ValueError('Колір має бути у форматі #RRGGBB.')
+        r,g,b=ImageColor.getrgb(color)
+        h,s,v=colorsys.rgb_to_hsv(r/255,g/255,b/255)
+        if s<.05: h=0
+        recolored=Image.new('RGBA',crop.size)
+        pixels=[]
+        for R,G,B,A in crop.getdata():
+            _,ss,vv=colorsys.rgb_to_hsv(R/255,G/255,B/255)
+            # Source shading relative to target value; preserve very dark lines.
+            rgb=colorsys.hsv_to_rgb(h,s*min(1,ss/.18),min(1,vv*v/.78))
+            pixels.append((*[round(c*255) for c in rgb],A))
+        recolored.putdata(pixels)
+        result=Image.composite(recolored,crop,local)
+        generation={'mode':'palette','color':color,'model':None}
+    else:
+        if not prompt.strip():raise ValueError('Опишіть зміну.')
+        status('SDXL: редагую тільки виділену ділянку…')
+        # 512px context, aspect-preserving grid, at least 256px on each side.
+        scale=min(512/crop.width,512/crop.height)
+        native=tuple(max(256,min(512,round(d*scale/64)*64)) for d in crop.size)
+        result=open_image(engine.render(prompt,status,reference=crop,mask=local,
+           size=native,seed=seed,strength=.68,steps=24,guidance_scale=6.0,
+           sprite=False,preserve_alpha=True,stop=stop))
+        generation=dict(engine.last_run or {})
+        if result.size!=crop.size:raise ValueError('Модель повернула неправильний розмір ділянки.')
+        # LocalEngine already blends the soft mask once.
+        result=Image.composite(result,crop,local.point(lambda v:255 if v else 0))
+    result.putalpha(crop.getchannel('A'))
+    out=src.copy();out.paste(result,box[:2])
+    changed=difference_mask(src,out)
+    outside=ImageChops.multiply(changed,selected.point(lambda v:0 if v else 255))
+    same_alpha=src.getchannel('A').tobytes()==out.getchannel('A').tobytes()
+    count=changed.histogram()[255]
+    if outside.getbbox() or not same_alpha:raise RuntimeError('Зміни поза маскою відхилено.')
+    if not count:raise ValueError('Не вдалося змінити вибрану ділянку.')
+    if digest(reference)!=source_hash or (mask_hash is not None and digest(mask)!=mask_hash):
+        raise ValueError('Джерело або маска змінилися.')
+    def build(folder):
+        out.save(folder/'image.png');selected.save(folder/'mask.png')
+        info={'kind':'local_edit','prompt':prompt,'source_sha256':source_hash,
+              'mask_sha256':digest(folder/'mask.png'),'raw_sha256':digest(folder/'image.png'),
+              'crop_box':list(box),'changed_pixels':count,
+              'outside_mask_changed_pixels':0,'alpha_unchanged':same_alpha,
+              'generation':generation,'art_review':'pending'}
+        if stop():raise GenerationCancelled('Операцію зупинено.')
+        (folder/'report.json').write_text(json.dumps(info,ensure_ascii=False,indent=2),encoding='utf-8')
+    folder=_publish(root,build)
+    return folder,json.loads((folder/'report.json').read_text(encoding='utf-8'))

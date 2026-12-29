@@ -111,3 +111,42 @@ class ArtStudioTests(unittest.TestCase):
         app=SimpleApp.__new__(SimpleApp)
         result,_=app.perform('project_create',('shopkeeper','game'),[],lambda _:None)
         self.assertIn('лише з графікою',result)
+
+class BoundedArtTests(unittest.TestCase):
+    def test_protected_pixels_alpha_and_retry_source(self):
+        from art_studio import render_local_art
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory);source=root/'source.png'
+            im=Image.new('RGBA',(100,120),(140,70,40,255))
+            im.putpixel((25,25),(0,0,0,0));im.save(source);h=digest(source)
+            class Engine:
+                last_run={'mode':'mask','model':'test stub'}
+                def render(self,prompt,status,**kw):
+                    self.kw=kw
+                    return Image.new('RGBA',kw['reference'].size,'green')
+            engine=Engine()
+            folder,report=render_local_art(engine,'green cloth',source,root/'out',region=(20,20,60,70))
+            with Image.open(folder/'image.png') as result:
+                self.assertEqual(result.getpixel((0,0)),im.getpixel((0,0)))
+                self.assertEqual(result.getpixel((25,25)),im.getpixel((25,25)))
+                self.assertEqual(result.getpixel((40,40)),(0,128,0,255))
+                self.assertEqual(result.getchannel('A').tobytes(),im.getchannel('A').tobytes())
+            self.assertEqual(report['outside_mask_changed_pixels'],0)
+            self.assertEqual(digest(source),h)
+            self.assertIsNotNone(engine.kw['mask'])
+            self.assertEqual(engine.kw['size'],(448,512))
+    def test_palette_and_invalid_mask(self):
+        from art_studio import render_local_art
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory);source=root/'source.png'
+            Image.new('RGBA',(48,48),'orange').save(source)
+            folder,report=render_local_art(None,'green',source,root/'out',region=(4,5,20,30),color='#386746')
+            with Image.open(folder/'image.png') as result:
+                r,g,b,a=result.getpixel((10,10))
+                self.assertGreater(g,r);self.assertGreater(g,b)
+                self.assertEqual(result.getpixel((0,0)),(255,165,0,255))
+            self.assertEqual(report['generation']['mode'],'palette')
+            with self.assertRaises(ValueError):
+                render_local_art(None,'green',source,root/'out',region=(4,5,60,30),color='#386746')
+            with self.assertRaises(ValueError):
+                render_local_art(None,'green',source,root/'out',mask=Image.new('L',(48,48)),color='#386746')

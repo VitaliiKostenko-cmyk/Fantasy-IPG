@@ -15,6 +15,9 @@ class ArtRequest:
     fps: int = 8
     reference_role: str = "composition"
     version: int = 0
+    region: tuple | None = None
+    masked: bool = False
+    color: str | None = None
 
     def options(self, previous=None):
         base=previous or ArtOptions()
@@ -28,7 +31,7 @@ def _match(pattern, text):
 # Deliberately independent of the exact grammar in the legacy advanced API.
 START=r"^(?:будь ласка[ ,]+|будь ласочка[ ,]+|please[ ,]+)?(?:можеш\s+(?:мені\s+)?|чи можеш\s+|can you\s+)?(?:намалюй|намалювати|згенеруй|згенерувати|створи|створити|зроби|зробити|підготуй|draw|generate|create|make)\b[\s,:-]*"
 WANT=r"^(?:я\s+)?(?:хочу(?:\s+(?:побачити|отримати|щоб ти (?:намалював|згенерував|створив)))?|мені\s+(?:потріб\w*|треба)|потріб\w*|треба|i want|i need)\b[\s,:-]*"
-EDIT=r"^(?:тепер\s+|а\s+тепер\s+|ще\s+)?(?:зміни|заміни|поміняй|перефарбуй|додай|прибери|забери|відредагуй|доопрацюй|перероби|виправ|покращ|збільш|зменш|збережи|change|edit|replace|remove|add|improve)\b"
+EDIT=r"^(?:тепер\s+|а\s+тепер\s+|ще\s+)?(?:зміни|заміни|поміняй|перефарбуй|додай|прибери|забери|відредагуй|доопрацюй|перероби|виправ|покращ|збільш|зменш|збережи|change|edit|replace|remove|add|improve|recolor)\b"
 VISUAL=r"\b(?:облич\w*|волосс\w*|плащ\w*|одяг\w*|костюм\w*|тіл\w*|поз\w*|ракурс\w*|оч[іей]\w*|колір|кольор\w*|фон\w*|тл\w*|зображенн\w*|спрайт\w*|ілюстрац\w*|освітленн\w*|контур\w*|анатом\w*|пропорц\w*|детал\w*|малюн\w*|картин\w*|рук\w*|ног\w*|вух\w*|portrait|art|image|sprite|hair|face|pose|cape|background|color|detail)\b"
 SPRITE=r"\b(?:спрайт\w*|персонаж\w*|ельф\w*|стражниц\w*|стражник\w*|воїн\w*|чарівниц\w*|маг\w*|геро\w*|рицар\w*|лицар\w*|sprite|character|elf|knight|warrior)\b"
 EXPLICIT_SPRITE=r"\b(?:спрайт\w*|2d[ -]?модел\w*|модел\w+\s+персонаж\w*|sprite)\b"
@@ -86,6 +89,12 @@ def extract_settings(text, kind="image"):
     ArtOptions(**settings)
     return settings
 
+def clean_visual_prompt(prompt):
+    prompt=re.sub(r"\bseed\s+\d{1,19}\b","",prompt,flags=re.I)
+    prompt=re.sub(r"(?<!\d)\d{1,9}\s*[xх×]\s*\d{1,9}(?!\d)","",prompt,flags=re.I)
+    prompt=re.sub(r"\b(?:balanced|draft)\s*$","",prompt,flags=re.I)
+    return prompt.strip(" ,.:;")
+
 def route_message(text, has_reference=False, last_kind=None, reference_count=None):
     """Return legacy action or one natural request; plain visual descriptions also render."""
     from studio_dialog import parse_art
@@ -99,6 +108,18 @@ def route_message(text, has_reference=False, last_kind=None, reference_count=Non
             return "natural_art",(ArtRequest(intent,last_kind or "image"),)
     selected=re.fullmatch(r"(?:покажи|обери|вибери|поверни|show|select)\s+(?:варіант|версію|version)\s+(\d+)",low)
     if selected:return "natural_art",(ArtRequest("select",last_kind or "image",version=int(selected[1])),)
+    # Explicit local edit syntax. White mask pixels select the edit; black
+    # pixels protect the source. Two attachments are source then mask.
+    region_match=re.search(r"(?:в області|у області|in region)\s+(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*$",t,re.I)
+    masked_match=re.search(r"(?:за маскою|using mask|with mask)\s*$",t,re.I)
+    if (region_match or masked_match) and _match(EDIT,t):
+        match=region_match or masked_match
+        prompt=t[:match.start()].strip(" ,.;")
+        color_match=re.search(r"#[0-9a-f]{6}\b",prompt,re.I)
+        color=color_match[0] if color_match and _match(r"^(?:перефарбуй|recolor)\b",prompt) else None
+        settings=extract_settings(prompt,last_kind or "image")
+        return "natural_art",(ArtRequest("local_edit",last_kind or "image",clean_visual_prompt(prompt),settings,
+             region=tuple(map(int,region_match.groups())) if region_match else None,masked=bool(masked_match),color=color),)
     try:action,args=parse_art(t,has_reference)
     except ValueError:
         # An apparent legacy option header can contain natural prose. Let the
@@ -161,6 +182,11 @@ def route_message(text, has_reference=False, last_kind=None, reference_count=Non
     fragment=bool(last_kind) and _match(r"^(?:плащ|волосся|очі|фон|костюм|сукня|шолом|color|hair|cape|background)\s+(?:має|повин|нехай|буде|трохи|син|червон|зелен|темн|світл|blue|red|green|darker|lighter)\w*",t)
     edit=fragment or _match(EDIT,t) or referential or relative or continuation or _match(r"^(?:тепер\s+)?зроби\b.+\b(?:синім|синьою|червоним|червоною|зеленим|зеленою|темнішим|світлішим|коротшим|довшим|прозорим)\b",t)
     if reference_role=="appearance" and re.match(START,t,re.I) and not referential and not relative and not _match(EDIT,t):edit=False
+    # Unselected object-specific recolors are ambiguous; global img2img
+    # can move the color to the eyes/hair instead. Ask for a selection.
+    localized_color = _match(r"\b(?:плащ\w*|костюм\w*|волосс\w*|рукав\w*|cape|cloak|hair|sleeve|uniform)\b",t) and _match(r"\b(?:зелени\w*|зелен\w*|син\w*|червон\w*|колір|перефарбуй|green|blue|red|color|colour|recolor)\b",t)
+    if edit and localized_color and (has_reference or last_kind) and last_kind!="sprite" and not _match(r"\b(?:перемалюй усе|весь кадр|whole image|entire image|global edit)\b",t):
+        return natural("local_choice",last_kind or kind,t,settings)
     if edit and (has_reference or last_kind):
         # Attachments are the explicit target; otherwise preserve active asset type.
         return natural("edit",kind if has_reference else last_kind,t,settings,reference_role=reference_role)
@@ -176,7 +202,7 @@ def route_message(text, has_reference=False, last_kind=None, reference_count=Non
     if "format" in settings:
         prompt=re.sub(r"(?:\b(?:у|в)\s+форматі\s+|\bформат\s+)?\b(?:png|jpe?g|webp|tiff?|bmp)\b","",prompt,flags=re.I)
     if "seed" in settings:prompt=re.sub(r"\bseed\s+\d{1,19}\b","",prompt,flags=re.I)
-    prompt=prompt.strip(" ,.:;")
+    prompt=clean_visual_prompt(prompt)
     if not prompt or re.fullmatch(r"(?:зображення|картинку|ілюстрацію|спрайт|модель|image|picture)",prompt,re.I):
         return natural("ask")
     # No model download or magic keywords needed: a bare description belongs to art.
@@ -229,6 +255,7 @@ def compose_edit(change, description, status=lambda _:None, request_fn=None):
     """Rewrite a final visual description when the local model is available.
     No model installation or tool calls from model output; fallback prioritizes
     the actual change rather than reintroducing contradictory old attributes."""
+    change=clean_visual_prompt(change)
     fallback=change+(", збережи решту деталей, ідентичність та стиль референсу" if _match(r"[А-Яа-яІіЇїЄєҐґ]",change) else ", preserve the other details, identity and visual style of the reference")
     if not description:return fallback
     try:

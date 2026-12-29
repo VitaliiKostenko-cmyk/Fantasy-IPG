@@ -10,6 +10,7 @@ on:
       - 'KLYVRA_9.0_EXE_Edition_Source/chat_engine.py'
       - 'KLYVRA_9.0_EXE_Edition_Source/test_studio_desktop.py'
       - 'KLYVRA_9.0_EXE_Edition_Source/art_quality_trial.py'
+      - 'KLYVRA_9.0_EXE_Edition_Source/local_art_trial.py'
       - 'KLYVRA_9.0_EXE_Edition_Source/local_engine.py'
       - 'KLYVRA_9.0_EXE_Edition_Source/test_art_options.py'
       - 'KLYVRA_9.0_EXE_Edition_Source/test_real_diffusion.py'
@@ -21,6 +22,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read
 env:
   PYTHONUTF8: '1'
 jobs:
@@ -73,15 +75,47 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install --no-cache-dir torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
       - run: python -m pip install --no-cache-dir diffusers==0.32.2 transformers==4.49.0 accelerate==1.4.0 peft==0.14.0 "Pillow>=10,<13" "safetensors>=0.4" numpy scipy opencv-python-headless psutil
-      - name: Pretrained Animagine dialog and context edit with memory preflight
+      - name: Pretrained Animagine text generation with memory preflight
         env:
           OMP_NUM_THREADS: '4'
           MKL_NUM_THREADS: '4'
           PYTHONUNBUFFERED: '1'
-        run: python art_quality_trial.py --output art-quality-trial
+        run: python art_quality_trial.py --output art-quality-trial --text-only
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: original-art-quality-ab
+          name: original-art-quality-v2
           path: KLYVRA_9.0_EXE_Edition_Source/art-quality-trial
+          if-no-files-found: warn
+  pretrained-context-edit:
+    if: contains(github.event.head_commit.message, '[pretrained-art]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: KLYVRA_9.0_EXE_Edition_Source
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 52393727949
+          name: original-art-quality-ab
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: KLYVRA_9.0_EXE_Edition_Source/prior-art
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install --no-cache-dir torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+      - run: python -m pip install --no-cache-dir diffusers==0.32.2 transformers==4.49.0 accelerate==1.4.0 peft==0.14.0 "Pillow>=10,<13" "safetensors>=0.4" numpy scipy opencv-python-headless psutil
+      - name: Exact palette and real masked SDXL A/B on verified prior output
+        env:
+          OMP_NUM_THREADS: '4'
+          MKL_NUM_THREADS: '4'
+          PYTHONUNBUFFERED: '1'
+        run: python local_art_trial.py --prior prior-art --output local-art-trial
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: original-art-local-edit-ab
+          path: KLYVRA_9.0_EXE_Edition_Source/local-art-trial
           if-no-files-found: warn

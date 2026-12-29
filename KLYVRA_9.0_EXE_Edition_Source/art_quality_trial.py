@@ -14,7 +14,9 @@ from simple import SimpleApp
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--output",required=True)
-    root=Path(p.parse_args().output).resolve()
+    p.add_argument("--text-only",action="store_true")
+    args=p.parse_args()
+    root=Path(args.output).resolve()
     root.mkdir(parents=True,exist_ok=True)
     report=probe()
     (root/"preflight.json").write_text(json.dumps(report,indent=2))
@@ -40,11 +42,16 @@ def main():
         return app.art_session.checked()
 
     try:
-        first=send("Draw an anime portrait of an original adult fantasy town guard woman in a practical indigo and ochre medieval uniform, full figure, short cape, auburn braided hair, leather boots, relaxed stance, mature expressive face, clean 2D linework, flat cel shading, plain background, 640x960 balanced seed 757")
+        first=send("Draw an anime illustration of an original adult fantasy town guard woman in a practical indigo and ochre medieval uniform, full figure, short cape, auburn braided hair, leather boots, relaxed stance, mature expressive face, clean 2D linework, flat cel shading, plain background, visible boots, generous margins, 640x960 balanced seed 757")
         shutil.copy2(first["path"],root/"01_original.png")
         first_report=json.loads((first["path"].parent/"report.json").read_text())
         (root/"01_generation.json").write_text(json.dumps(first_report,indent=2))
-        second=send("Change the short cape to forest green, preserve the medieval uniform, braided auburn hair and clean cel shading, seed 757")
+        if args.text_only:
+            assert first_report["generation"]["mode"]=="text" and first_report["generation"]["denoising_trace"]
+            (root/"summary.json").write_text(json.dumps({"status":"complete","first":first["sha256"],
+                "art_review":"pending","mode":"pretrained SDXL text"},indent=2))
+            return
+        second=send("Change the short cape to forest green, whole image, preserve the medieval uniform, braided auburn hair and clean cel shading, seed 757")
         shutil.copy2(second["path"],root/"02_context_edit.png")
         second_report=json.loads((second["path"].parent/"report.json").read_text())
         (root/"02_generation.json").write_text(json.dumps(second_report,indent=2))

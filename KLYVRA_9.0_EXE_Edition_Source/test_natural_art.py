@@ -118,6 +118,23 @@ class NaturalPipelineTests(unittest.TestCase):
         with Image.open(export) as im:self.assertEqual((im.size,im.format),((123,187),"WEBP"))
         self.assertEqual(self.app.art_session.checked()["spec"].size,(123,187))
         _,preview=self.submit("Покажи останнє зображення");self.assertEqual(preview,self.app.art_session.checked()["path"])
+    def test_masked_palette_dialog_retries_immutable_inputs(self):
+        source=self.root/"source.png";mask=self.root/"mask.png"
+        Image.new("RGBA",(64,96),"orange").save(source)
+        im=Image.new("L",(64,96),0);ImageDraw.Draw(im).rectangle((20,20,39,39),fill=255);im.save(mask)
+        _,first=self.submit("Перефарбуй плащ у #386746 за маскою",[source,mask])
+        row=self.app.art_session.checked()
+        self.assertEqual(row["recipe"]["mode"],"local_edit")
+        original_ptr=row["recipe"]["reference"];mask_ptr=row["recipe"]["mask"]
+        self.assertEqual(len(self.calls),0)
+        source.unlink();mask.unlink()
+        _,second=self.submit("Ще раз")
+        self.assertNotEqual(first,second)
+        self.assertEqual(digest(first),digest(second))
+        self.assertEqual(self.app.art_session.checked()["recipe"]["reference"],original_ptr)
+        self.assertEqual(self.app.art_session.checked()["recipe"]["mask"]["sha256"],mask_ptr["sha256"])
+        self.assertEqual(len(self.calls),0)
+        _,undo=self.submit("undo");self.assertEqual(undo,first)
     def test_attachment_is_target_not_previous_picture(self):
         self.submit("Ліс 320x240 чернетка")
         ref=self.root/"ref.png";Image.new("RGB",(64,96),"red").save(ref)
@@ -206,3 +223,20 @@ class EditComposerTests(unittest.TestCase):
         self.assertEqual(edit_strength("Зміни ракурс"),.62)
         self.assertEqual(edit_strength("Трохи покращ обличчя"),.24)
         self.assertEqual(route("Плащ має бути синім","sprite").intent,"edit")
+
+class LocalRouteTests(unittest.TestCase):
+    def test_region_and_mask_routes(self):
+        for message in ('Зміни тканину на зелену в області 2,3,40,50','Change cloth to green in region 2,3,40,50'):
+            action,(req,)=route_message(message,True,'image',1)
+            self.assertEqual(action,'natural_art');self.assertEqual(req.intent,'local_edit')
+            self.assertEqual(req.region,(2,3,40,50))
+        action,(req,)=route_message('Перефарбуй плащ у #386746 за маскою',True,'image',2)
+        self.assertEqual(req.intent,'local_edit');self.assertTrue(req.masked)
+        self.assertEqual(req.color,'#386746')
+    def test_unsafe_global_recolor_requests_selection(self):
+        self.assertEqual(route("Change the short cape to forest green, preserve uniform, seed 757","image").intent,"local_choice")
+        self.assertEqual(route("Change the short cape to forest green, whole image","image").intent,"edit")
+    def test_machine_parameters_not_in_conditioning(self):
+        from natural_art import clean_visual_prompt
+        self.assertEqual(clean_visual_prompt('green cape, seed 757'),'green cape')
+        self.assertEqual(clean_visual_prompt('full figure 640x960 balanced seed 757'),'full figure')

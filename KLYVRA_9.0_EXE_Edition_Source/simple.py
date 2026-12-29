@@ -351,6 +351,10 @@ class SimpleApp:
                 return ('\n'.join(('● ' if active else '○ ')+f"{number}. {row['prompt'][:110]}" for number,row,active in rows) or 'Варіантів ще немає.')+'\nНапишіть «Покажи варіант 2», щоб вибрати його.',None
             row=self.art_session.select(delta=-1 if intent=='undo' else 1,version=req.version if intent=='select' else None)
             return 'Варіант вибрано. Можна продовжити редагування; інші файли залишилися без змін.',row['path']
+        if intent=='local_choice':
+            return ('Для зміни лише цієї деталі потрібна ділянка, щоб не змінити обличчя чи інший одяг. '
+                    'Додайте маску або координати (наприклад «… в області 380,160,490,340»). '
+                    'Для повного перемальовування напишіть «… весь кадр».'),None
         if intent=='ask':return 'Що саме створити або змінити? Просто опишіть результат, який хочете побачити.',None
         if intent=='missing_target':return 'Спочатку створіть або прикріпіть зображення, яке потрібно змінити.',None
         if intent=='unsupported_3d':return 'Поки я створюю 2D-зображення і спрайти, а не геометрію 3D-моделей. Можу намалювати концепт або ракурси.',None
@@ -406,6 +410,51 @@ class SimpleApp:
                 self.art_session.remember('image',folder/'source.png','Прикріплене зображення',spec)
             self.q.put(('refs_used',None))
             return 'Готово. Збережено без повторної генерації: '+str(folder/info['file'])+' • '+'×'.join(map(str,info['size'])),folder/info['file']
+        # Local edits have an independent, hash-bound recipe and never feed
+        # a newly generated image back into itself on retry.
+        local_row=self.art_session.load()
+        is_local_retry=(intent=='repeat' and not refs and local_row and
+                         (local_row.get('recipe') or {}).get('mode')=='local_edit')
+        if intent=='local_edit' or is_local_retry:
+            from art_studio import render_local_art
+            if is_local_retry:
+                row=self.art_session.checked();previous=row['recipe']
+                source=self.art_session.resolve_pointer(previous['reference'])
+                mask=self.art_session.resolve_pointer(previous['mask'])
+                region=None; color=previous.get('color');prompt=previous['prompt']
+                spec=replace(row['spec'],seed=None,format='png')
+                kind=row['kind']
+            else:
+                if req.masked:
+                    if len(refs)==2:
+                        source,mask=map(self.art_session.snapshot,refs);row=None
+                    elif len(refs)==1:
+                        row=self.art_session.checked();source=row['path'];mask=self.art_session.snapshot(refs[0])
+                    else:return 'Прикріпіть маску до поточного зображення або два файли: зображення, потім чорно-білу маску.',None
+                else:
+                    if len(refs)>1:return 'Для прямокутної області потрібне одне зображення.',None
+                    row=None if refs else self.art_session.checked()
+                    source=self.art_session.snapshot(refs[0]) if refs else row['path'];mask=None
+                kind=row['kind'] if row else 'image'
+                region=req.region;color=req.color;prompt=req.prompt
+                spec=req.options(row['spec'] if row else ArtOptions())
+                spec=replace(spec,seed=req.settings.get('seed'),format='png')
+            if kind=='sprite':
+                return 'Для зареєстрованого спрайта використайте «Доопрацюй маскою» — там зберігається журнал перевірки спрайтів.',None
+            with Image.open(source) as original:spec=replace(spec,size=original.size)
+            english=prompt if color else translate_prompt(prompt,status,self.stop.is_set)
+            if spec.model!='auto' and (os.getenv('KLYVRA_GRAPHICS_MODEL') or self.trial_lora_base or (self.engine and self.engine.config.lora)):
+                spec=replace(spec,model='auto')
+            engine=None if color else self.get_engine(kind,spec.model)
+            folder,report=render_local_art(engine,english,source,self.output/'local_edits',status,self.stop.is_set,
+                      mask=mask,region=region,seed=spec.seed,color=color)
+            path=folder/'image.png'
+            recipe={'mode':'local_edit','prompt':prompt,'reference':self.art_session.pointer(source),
+                    'mask':self.art_session.pointer(folder/'mask.png'),'color':color}
+            self.art_session.remember(kind,path,prompt,spec,model=report['generation'].get('model'),recipe=recipe)
+            self.q.put(('refs_used',None))
+            return ('Локальна зміна готова. Поза маскою змінено 0 пікселів; прозорість збережено. '
+                    + ('Точне перефарбування без SDXL.' if color else 'Перевірте результат SDXL.')),path
         if intent not in ('new','edit','repeat'):raise ValueError('Невідомий художній запит.')
         if intent=='repeat' and refs:raise ValueError('Для повтору не потрібні нові вкладення. Опишіть новий запит із референсом.')
         row=self.art_session.checked() if intent in ('edit','repeat') and not refs else None
