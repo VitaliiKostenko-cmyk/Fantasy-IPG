@@ -23,7 +23,7 @@ def main():
         except ValueError as exc:
             cases[target]={'status':'refused','reason':str(exc)}
     result={'model':'CIDAS/clipseg-rd64-refined','source_sha256':digest(a.source),
-            'cases':cases,'selection_version':'clipseg_multiview_v3_face_crop_shared_session','visual_review_required':True}
+            'cases':cases,'selection_version':'clipseg_multiview_v4_relative_anchor_shared_session','visual_review_required':True}
     (a.output/'semantic_report.json').write_text(json.dumps(result,indent=2),encoding='utf-8')
     print(json.dumps(result),flush=True)
 if __name__=='__main__':main()

@@ -180,6 +180,21 @@ def bounded_prompts(pipe, prompt, sprite, single_character=False, negative_detai
         if single_character and sprite:
             negative_style = ", ".join(x for x in (SINGLE_NEGATIVE, ART_NEGATIVE_CORE, negative_detail, ANATOMY_NEGATIVE) if x)
         args["negative_prompt_2"] = fit_prompt(tok2,negative_style,NEGATIVE) if sprite else fit_prompt(tok2,neg)
+    # Natural-language Art Studio full-figure requests were using identical
+    # clipped prompts on both encoders. Reserve independent art/anatomy cues
+    # rather than losing late costume/face descriptors after the prefix.
+    if not sprite and not single_character and prompt.startswith("solo, one adult character, full body,"):
+        clauses=[x.strip() for x in prompt.split(",") if x.strip()]
+        ignored={"solo","one adult character","full body","feet visible","centered","clean lineart","cel shading",
+                 "1girl","adult woman","simple background","flat uniform backdrop","blank margins","best quality"}
+        subject=", ".join(x for x in clauses if x.casefold() not in ignored)
+        anchor="solo adult, full body, visible feet, coherent hands, clean cel shading"
+        args["prompt"]=fit_subject_prompt(tok,anchor,subject,"natural adult proportions, refined linework")
+        args["negative_prompt"]=fit_negative_clauses(tok,"extra limbs, malformed hands, bad anatomy, cropped head, cropped feet",negative_detail,NEGATIVE)
+        if tok2 is not None:
+            anchor2="solo adult, full body, fine ink lines, expressive face, layered cel shadows, coherent anatomy"
+            args["prompt_2"]=fit_subject_prompt(tok2,anchor2,subject,"detailed material folds, best quality",tail_priority=True)
+            args["negative_prompt_2"]=fit_negative_clauses(tok2,"chibi, doll face, thick outlines, flat unfinished drawing, photorealistic, extra fingers, malformed hands",negative_detail,NEGATIVE)
     if draft:
         # Keep framing/anatomy on encoder 1 and the caller's actual costume
         # constraints on encoder 2, without overflowing both CLIP budgets.

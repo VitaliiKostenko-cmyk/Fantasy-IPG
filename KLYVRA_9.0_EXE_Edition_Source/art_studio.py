@@ -310,6 +310,34 @@ def export_animation(paths, fps, root, *, expected_hashes=None, idle=False, stop
     return _publish(root,build)
 
 
+def regional_canvas(engine, crop_size, *, face=False, detailed=False, guide_color=None):
+    """Bound native inference pixels without shrinking the exported reference."""
+    import math
+    fn=getattr(engine,"diagnostics",None)
+    diag=fn() if callable(fn) else {}
+    free=float(diag.get("free_gib") or 0)
+    edge=768 if face or detailed or guide_color else 512
+    # Detailed regions need more samples than the old 640 face canvas. Stay
+    # conservative on CPU and on limited VRAM, preserving the source dimensions.
+    cap=590_000 if face else 590_000
+    if free>=7 and detailed:edge,cap=832,690_000
+    if diag.get("device")=="cuda" and 0<free<2.0:edge,cap=min(edge,640),400_000
+    cfg=getattr(engine,"config",None)
+    if getattr(cfg,"family",None)=="sd15":edge,cap=min(edge,640),400_000
+    if diag.get("device")=="cpu":
+        try:
+            from cpu_preflight import available_ram
+            if available_ram()<2.5:edge,cap=min(edge,512),260_000
+        except (ImportError,OSError):pass
+    w,h=crop_size
+    scale=min(edge/max(w,h),math.sqrt(cap/(w*h)))
+    native=[max(256,min(edge,round(d*scale/64)*64)) for d in crop_size]
+    while native[0]*native[1]>cap:
+        k=0 if native[0]>=native[1] else 1
+        if native[k]<=256:break
+        native[k]-=64
+    return tuple(native)
+
 def render_local_art(engine, prompt, reference, root, status=lambda _:None, stop=lambda:False,
                      *, mask=None, region=None, seed=None, color=None, guide_color=None, selection_audit=None):
     """Non-destructive regional edit; optional hue-guided SDXL with measured rejection."""
@@ -331,6 +359,7 @@ def render_local_art(engine, prompt, reference, root, status=lambda _:None, stop
     from art_region import local_target
     face=((selection_audit or {}).get("target") or local_target(prompt))=="face" and color is None and guide_color is None
     structure_audit={"status":"not_requested"}
+    metal=(selection_audit or {}).get("target")=="armor" and color is None and guide_color is None
     if color is not None:
         result=palette_guide(crop,local,color)
         generation={'mode':'palette','color':color,'model':None}
@@ -340,16 +369,16 @@ def render_local_art(engine, prompt, reference, root, status=lambda _:None, stop
         status('SDXL: локальна зміна зі збереженням палітри та контурів…')
         detailed=detail_requested(prompt)
         # Higher denoise is opt-in for material detail, not a default for simple recoloring.
-        edge=640 if face else (768 if guide_color or detailed else 512)
-        scale=min(edge/crop.width,edge/crop.height)
-        native=tuple(max(256,min(edge,round(d*scale/64)*64)) for d in crop.size)
+        native=regional_canvas(engine,crop.size,face=face,detailed=detailed,guide_color=guide_color)
         detail_prompt=(', visible subtle fabric weave, refined seam lines, coherent small folds, preserve existing ink contours' if detailed else '')
         suffix=(', same facial features, original eye color, natural expression, crisp eyelash and iris linework, subtle two-tone cel shading, preserve face proportions and original ink contours' if face else ', preserve original costume shape, coherent matte colors, clean subtle folds'+detail_prompt)
+        if metal:suffix=', preserve original armor silhouette, existing seams and metal palette, layered steel plate, subtle engraved trim, crisp controlled cel-shaded metal highlights'
         negative='neon colors, oversaturation, color clipping, multicolored patches, jagged artifacts, incoherent texture'
+        if metal:negative+=', fabric weave, distorted metal seams, extraneous ornaments'
         if face:negative+=', asymmetric pupils, distorted eyes, extra eyes, altered expression, photorealistic skin, heavy makeup'
         generated=open_image(engine.render(prompt+suffix,
            status,reference=guide,mask=local,size=native,seed=seed,
-           strength=.32 if face else ((.46 if guide_color else .48) if detailed else (.38 if guide_color else .48)),
+           strength=.40 if face else ((.46 if guide_color else .48) if detailed else (.38 if guide_color else .48)),
            steps=36 if face else (32 if detailed else (26 if guide_color else 24)),guidance_scale=4.8 if face else (5.2 if detailed else 5.0),
            negative_detail=negative,
            sprite=False,preserve_alpha=True,stop=stop))
@@ -383,7 +412,7 @@ def render_local_art(engine, prompt, reference, root, status=lambda _:None, stop
               'mask_sha256':digest(folder/'mask.png'),'raw_sha256':digest(folder/'image.png'),
               'crop_box':list(box),'changed_pixels':count,'outside_mask_changed_pixels':0,'alpha_unchanged':same_alpha,
               'generation':generation,'selection':selection_audit,'guide_color':guide_color,
-              'selected_mode':chosen_mode,'quality_audit':quality,'detail_audit':detail_audit,'face_structure_audit':structure_audit,'regional_profile':'face_detail_v1' if face else 'material_or_general','art_review':'pending'}
+              'selected_mode':chosen_mode,'quality_audit':quality,'detail_audit':detail_audit,'face_structure_audit':structure_audit,'regional_profile':'face_detail_v2' if face else ('armor_detail_v1' if metal else 'material_or_general'),'art_review':'pending'}
         if rejected is not None:
             frame=src.copy();frame.paste(rejected,box[:2]);frame.save(folder/'rejected_sdxl.png')
             info['rejected_sdxl_sha256']=digest(folder/'rejected_sdxl.png')

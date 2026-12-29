@@ -7,7 +7,7 @@ No image is sent to a remote inference API.
 """
 from pathlib import Path
 import re
-from PIL import Image, ImageFilter
+from PIL import Image, ImageFilter, ImageDraw
 import numpy as np
 
 TARGETS={
@@ -193,7 +193,7 @@ def face_mask(source):
     roi[y+round(h*.025):y+round(h*.19),x+round(w*.23):x+round(w*.80)]=True
     seed=np.zeros(fg.shape,bool)
     seed[y+round(h*.055):y+round(h*.12),x+round(w*.43):x+round(w*.64)]=True
-    skin=fg&roi&(hue>=5)&(hue<=35)&(sat>=20)&(sat<=125)&(val>=155)
+    skin=fg&roi&(hue>=5)&(hue<=35)&(sat>=10)&(sat<=125)&(val>=155)
     labels,parts=_components(skin,max(32,round(w*h*.0005)))
     ranked=sorted(((int(((labels==i)&seed).sum()),i,area) for i,area in parts),reverse=True)
     if not ranked or ranked[0][0]<max(30,round(seed.sum()*.14)):
@@ -208,8 +208,35 @@ def face_mask(source):
             and .002<=core.sum()/(w*h)<=.055):
         raise ValueError("Геометрія області обличчя неоднозначна.")
     if ys.max()>=y+round(h*.19)-1:raise ValueError("Обличчя зливається з нижньою областю.")
+    # Ink may connect an eye to the exterior of the skin component (v6
+    # excluded most of one eye on the real reference). Fill bounded gaps
+    # between skin pixels and within their convex envelope, not hair.
+    base=core.copy()
+    rows=[]
+    for iy in range(int(ys.min()),int(ys.max())+1):
+        xx=np.flatnonzero(core[iy])
+        if len(xx)>=2:rows.extend([(int(xx[0]),iy),(int(xx[-1]),iy)])
+    points=sorted(set(rows))
+    def cross(o,a,b):return (a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0])
+    def half(points):
+        chain=[]
+        for p in points:
+            while len(chain)>=2 and cross(chain[-2],chain[-1],p)<=0:chain.pop()
+            chain.append(p)
+        return chain
+    hull=half(points)[:-1]+half(reversed(points))[:-1]
+    if len(hull)<3:raise ValueError("Не вдалося замкнути контур обличчя.")
+    envelope=Image.new("L",im.size)
+    ImageDraw.Draw(envelope).polygon(hull,fill=255)
+    interior=np.asarray(envelope.filter(ImageFilter.MinFilter(3)))>0
+    # Only internal ink and muted colors, not vivid hair or background.
+    additions=interior&roi&fg&~core&((sat<=145)|(val<=65))
+    if additions.sum()>max(24,core.sum()*.25):
+        raise ValueError("Надто велика неоднозначна область очей/контуру.")
+    core|=additions
     mask=Image.fromarray(core.astype(np.uint8)*255).filter(ImageFilter.MinFilter(3))
-    return _smooth_support(np.asarray(mask)>0),{"method":"bounded_face_palette_v1","target":"face",
+    return _smooth_support(np.asarray(mask)>0),{"method":"bounded_face_palette_v2","target":"face",
+        "interior_ink_recovered":int(additions.sum()),
         "foreground_box":[x,y,X,Y],"candidate_pixels":int((np.asarray(mask)>0).sum()),
         "review_required":True,"semantic_model":None,"palette_scope":"warm_skin_only"}
 
@@ -219,8 +246,8 @@ def face_mask(source):
 SEMANTIC_QUERIES={
     "cape":("short shoulder cape", "cloak covering the shoulders", "cape fabric"),
     "hair":("hair on the head", "hairstyle and braids", "strands of hair"),
-    "face":("face of the illustrated character", "facial features and cheeks", "eyes nose and mouth of the character"),
-    "sleeve":("garment sleeves", "fabric covering the arms", "sleeves of the tunic"),
+    "face":("face", "human face", "facial features"),
+    "sleeve":("sleeve", "clothing sleeve", "fabric covering the arm"),
     "uniform":("medieval uniform clothing", "clothed costume", "fabric garment"),
 }
 
@@ -280,6 +307,30 @@ def _score_support(scores,contrast,fg):
     if not .002<=fraction<=.55:raise ValueError("CLIPSeg: ненадійний розмір області.")
     return support,int((support&core).sum())
 
+def anchor_support(score,contrast,fg,anchor):
+    """Independent local geometry + relative neural evidence, fail closed.
+
+    Never turns a weak probability map into a free-standing semantic mask.
+    Compare against the nearby foreground ring, not easy background pixels.
+    """
+    active=(np.asarray(anchor.convert("L"))>0)&fg
+    if active.sum()<40:raise ValueError("CLIPSeg: замало незалежної області для перевірки.")
+    bb=anchor.getbbox();span=max(7,min(61,round(max(bb[2]-bb[0],bb[3]-bb[1])*.28)))|1
+    near=np.asarray(Image.fromarray(active.astype(np.uint8)*255).filter(ImageFilter.MaxFilter(span)))>0
+    ring=near&fg&~active
+    if ring.sum()<40:raise ValueError("CLIPSeg: недостатньо сусідніх пікселів для порівняння.")
+    inner=float(np.median(score[active]));outer=float(np.median(score[ring]))
+    contrast_inner=float(np.median(contrast[active]))
+    threshold=max(.18,outer+.065)
+    evidence=active&(score>=threshold)&(contrast>=.045)
+    fraction=float(evidence.sum()/active.sum())
+    if inner-outer<.055 or contrast_inner<.045 or fraction<.45:
+        raise ValueError("CLIPSeg: відносна впевненість недостатня.")
+    return evidence,int(evidence.sum()),{"inside_median":round(inner,4),"nearby_median":round(outer,4),
+        "median_margin":round(contrast_inner,4),"supported_fraction":round(fraction,4),
+        "threshold":round(threshold,4),"not_independent_mask":True}
+
+
 class ClipsegSession:
     """Load local weights once; bound query batches to two images."""
     def __init__(self,model_path):
@@ -301,7 +352,7 @@ class ClipsegSession:
         return np.concatenate(outputs,axis=0)
 
 
-def clipseg_mask(source,target,model_path,*,predict=None):
+def clipseg_mask(source,target,model_path,*,predict=None,anchor=None):
     """Local model, original coordinates, confidence-bounded mask."""
     path=Path(model_path).expanduser().resolve()
     if predict is None:predict=ClipsegSession(path)
@@ -327,7 +378,16 @@ def clipseg_mask(source,target,model_path,*,predict=None):
         # than taking independent maxima from unrelated predictions.
         better=ps-np.maximum(0,.16-margin)>region-np.maximum(0,.16-old)
         np.copyto(region,ps,where=better);np.copyto(old,margin,where=better)
-    support,seeds=_score_support(score,contrast,fg)
+    try:support,seeds=_score_support(score,contrast,fg)
+    except ValueError:
+        if anchor is None:raise
+        # Low absolute scores occur on stylized drawings. Use CLIPSeg only
+        # to corroborate independently validated geometry, never grow it.
+        support,seeds,relative=anchor_support(score,contrast,fg,anchor)
+        return _smooth_support(support),{"method":"clipseg_anchor_relative_v1","target":target,
+            "candidate_pixels":int(support.sum()),"strong_seed_pixels":seeds,
+            "relative_evidence":relative,"views":[list(v) for v in views],
+            "queries":list(queries),"review_required":True,"semantic_model":path.name}
     return _smooth_support(support),{"method":"clipseg_multiview_v3_"+target if target in ("face","sleeve") else "clipseg_multiview_v2","target":target,
         "candidate_pixels":int(support.sum()),"strong_seed_pixels":seeds,
         "mean_score":round(float(score[support].mean()),3),"views":[list(v) for v in views],
@@ -347,6 +407,10 @@ def reconcile_masks(heuristic,semantic):
     comparison={"semantic_pixels":nb,"heuristic_pixels":na,"intersection_pixels":intersection,
         "semantic_overlap":round(sem_overlap,4),"heuristic_overlap":round(local_overlap,4),
         "iou":round(intersection/max(1,int((a|b).sum())),4)}
+    if sa.get("method")=="clipseg_anchor_relative_v1":
+        if sem_overlap>=.98 and local_overlap>=.45:
+            return h,dict(ha,semantic_status="relative_anchor_only",semantic_audit=sa,mask_comparison=comparison)
+        raise ValueError("CLIPSeg: відносна перевірка не підтримує незалежну маску.")
     if sem_overlap>=.55 and local_overlap<.67:
         return h,dict(ha,semantic_status="partial",semantic_audit=sa,mask_comparison=comparison)
     if local_overlap>=.67 and sem_overlap>=.55:
@@ -365,7 +429,7 @@ def propose_mask(source,target,model_path=None,*,predict=None):
     if selector:
         try:heuristic=selector(source)
         except ValueError:pass
-    try:semantic=clipseg_mask(source,target,model_path,**({"predict":predict} if predict is not None else {}))
+    try:semantic=clipseg_mask(source,target,model_path,**({"predict":predict} if predict is not None else {}),**({"anchor":heuristic[0]} if heuristic else {}))
     except (ValueError,ImportError,OSError,RuntimeError) as exc:
         # A failed optional model must not disable a working bounded selector.
         # Record the fallback explicitly; it is not a neural segmentation.

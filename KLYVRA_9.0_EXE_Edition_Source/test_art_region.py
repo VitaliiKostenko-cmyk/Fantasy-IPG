@@ -250,8 +250,8 @@ class FaceRegionV6Tests(unittest.TestCase):
             p=Path(t)/'ref.png';im.save(p);e=Engine()
             _,r=render_local_art(e,'refine face detail',p,Path(t)/'out',mask=m,selection_audit={'target':'face'})
             self.assertEqual(r['selected_mode'],'original_retained')
-            self.assertEqual(r['regional_profile'],'face_detail_v1')
-            self.assertEqual(e.kw['strength'],.32)
+            self.assertEqual(r['regional_profile'],'face_detail_v2')
+            self.assertEqual(e.kw['strength'],.40)
             self.assertNotIn('fabric weave',e.prompt)
             self.assertTrue(r['alpha_unchanged'])
             self.assertEqual(r['changed_pixels'],0)
@@ -297,3 +297,51 @@ class FaceRegionV6Tests(unittest.TestCase):
         self.assertEqual(req[0].target,"face")
         action,req=route_message("Зміни колір очей на синій",False,"image")
         self.assertEqual(req[0].intent,"local_choice")
+
+class ArtV7Tests(unittest.TestCase):
+    def test_relative_segmentation_requires_real_local_evidence(self):
+        from art_region import anchor_support
+        fg=np.ones((80,80),bool)
+        mask=Image.new('L',(80,80));ImageDraw.Draw(mask).rectangle((25,25,50,50),fill=255)
+        a=np.asarray(mask)>0
+        score=np.full((80,80),.12,np.float32);margin=np.full_like(score,.02)
+        score[a]=.36;margin[a]=.16
+        evidence,_,report=anchor_support(score,margin,fg,mask)
+        self.assertTrue(np.array_equal(evidence,a));self.assertTrue(report['not_independent_mask'])
+        with self.assertRaises(ValueError):anchor_support(np.full_like(score,.36),np.full_like(score,.16),fg,mask)
+        with self.assertRaises(ValueError):anchor_support(score,np.zeros_like(score),fg,mask)
+
+    def test_regional_canvas_memory_budget(self):
+        from art_studio import regional_canvas
+        from types import SimpleNamespace
+        class Engine:
+            config=SimpleNamespace(family='sdxl')
+            def __init__(self,free):self.free=free
+            def diagnostics(self):return {'device':'cuda','free_gib':self.free}
+        small=regional_canvas(Engine(1.5),(300,240),face=True,detailed=True)
+        large=regional_canvas(Engine(8),(300,240),face=True,detailed=True)
+        self.assertLessEqual(small[0]*small[1],400_000)
+        self.assertGreater(large[0]*large[1],small[0]*small[1])
+        self.assertTrue(all(x%64==0 for x in large))
+
+    def test_face_halves_report_eye_removal(self):
+        from regional_quality import inspect_face_structure
+        im=Image.new("RGBA",(140,110),"#edc69e");d=ImageDraw.Draw(im)
+        d.ellipse((30,36,45,52),fill='#292026');d.ellipse((88,36,103,52),fill='#292026')
+        mask=Image.new('L',im.size);ImageDraw.Draw(mask).rectangle((12,12,125,95),fill=255)
+        bad=im.copy();ImageDraw.Draw(bad).rectangle((25,30,50,57),fill='#edc69e')
+        audit=inspect_face_structure(im,bad,mask)
+        self.assertIn('facial_ink_left',audit['issues'])
+        self.assertEqual(audit['status'],'rejected')
+
+    def test_art_prompt_uses_independent_clip_priorities(self):
+        from local_engine import bounded_prompts
+        from test_studio_1010 import Tok
+        from types import SimpleNamespace
+        pipe=SimpleNamespace(tokenizer=Tok(),tokenizer_2=Tok())
+        prompt='solo, one adult character, full body, feet visible, centered, clean lineart, cel shading, adult fantasy guard, auburn braids, blue armor, brown boots, gray background, expressive eyes, detailed steel seams'
+        r=bounded_prompts(pipe,prompt,False)
+        self.assertIn('coherent hands',r['prompt'])
+        self.assertIn('expressive face',r['prompt_2'])
+        self.assertIn('malformed hands',r['negative_prompt'])
+        self.assertNotEqual(r['prompt'],r['prompt_2'])

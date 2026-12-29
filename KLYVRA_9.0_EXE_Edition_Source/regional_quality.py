@@ -107,10 +107,22 @@ def inspect_face_structure(reference,candidate,mask):
     n=int(a.sum());m=int(b.sum())
     if n<20:
         return {"method":"face_ink_structure_v1","status":"manual_review","reference_edges":n,"issues":["insufficient_reference_ink"]}
-    retained=float((a&near(b)).sum()/n);ratio=m/n
-    issues=[]
+    nearby=near(b)
+    retained=float((a&nearby).sum()/n);ratio=m/n
+    issues=[];halves={}
+    # Aggregate retention hid the missing or flattened smaller eye in v6.
+    # Compare horizontal halves only when both contain measurable source ink.
+    bb=mask.getbbox()
+    center=(bb[0]+bb[2])//2 if bb else a.shape[1]//2
+    for name,span in (("left",slice(None,center)),("right",slice(center,None))):
+        ai=a[:,span];bi=b[:,span];count=int(ai.sum())
+        if count>=18:
+            r=float((ai&nearby[:,span]).sum()/count);density=float(bi.sum()/count)
+            halves[name]={"reference_edges":count,"retained_fraction":round(r,4),"edge_ratio":round(density,4)}
+            if r<.65 or not .55<=density<=3.0:issues.append("facial_ink_"+name)
+        else:halves[name]={"reference_edges":count,"status":"insufficient_ink"}
     if retained<.72:issues.append("facial_ink_displaced")
     if not .65<=ratio<=2.8:issues.append("facial_ink_density_changed")
-    return {"method":"face_ink_structure_v1","status":"rejected" if issues else "candidate",
+    return {"method":"face_ink_structure_v2","status":"rejected" if issues else "candidate",
             "reference_edges":n,"candidate_edges":m,"retained_edge_fraction":round(retained,4),
-            "edge_density_ratio":round(ratio,4),"issues":issues,"visual_review_required":True}
+            "edge_density_ratio":round(ratio,4),"half_audit":halves,"issues":issues,"visual_review_required":True}

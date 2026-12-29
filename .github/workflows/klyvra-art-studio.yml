@@ -17,6 +17,7 @@ on:
       - 'KLYVRA_9.0_EXE_Edition_Source/test_studio_desktop.py'
       - 'KLYVRA_9.0_EXE_Edition_Source/art_quality_trial.py'
       - 'KLYVRA_9.0_EXE_Edition_Source/local_art_trial.py'
+      - 'KLYVRA_9.0_EXE_Edition_Source/reference_v7_trial.py'
       - 'KLYVRA_9.0_EXE_Edition_Source/local_engine.py'
       - 'KLYVRA_9.0_EXE_Edition_Source/test_art_options.py'
       - 'KLYVRA_9.0_EXE_Edition_Source/test_real_diffusion.py'
@@ -145,7 +146,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: original-art-quality-v6
+          name: original-art-quality-v7
           path: KLYVRA_9.0_EXE_Edition_Source/art-quality-trial
           if-no-files-found: warn
   pretrained-context-edit:
@@ -163,21 +164,29 @@ jobs:
           name: original-art-quality-ab
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: KLYVRA_9.0_EXE_Edition_Source/prior-art
+      - name: Download the verified v5 original guard by immutable artifact ID
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p prior-guard
+          gh api "repos/${GITHUB_REPOSITORY}/actions/artifacts/18146624892/zip" > prior-guard.zip
+          echo 'd26ae8d881fed33a7c60db40e146050e5a93914d27bbfdbbf26e0303e192932c  prior-guard.zip' | sha256sum -c
+          unzip -oq prior-guard.zip -d prior-guard
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - run: python -m pip install --no-cache-dir torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
       - run: python -m pip install --no-cache-dir diffusers==0.32.2 transformers==4.49.0 accelerate==1.4.0 peft==0.14.0 "Pillow>=10,<13" "safetensors>=0.4" numpy scipy opencv-python-headless psutil
-      - name: Exact palette and real masked SDXL A/B on verified prior output
+      - name: Real SDXL face A/B and guarded original armor detail
         env:
           OMP_NUM_THREADS: '4'
           MKL_NUM_THREADS: '4'
           PYTHONUNBUFFERED: '1'
-        run: python local_art_trial.py --prior prior-art --output local-art-trial --face-trial
+        run: python reference_v7_trial.py --source prior-art/01_original.png --guard prior-guard/01_original.png --output local-art-trial
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: original-art-local-edit-v6
+          name: original-art-local-edit-v7
           path: KLYVRA_9.0_EXE_Edition_Source/local-art-trial
           if-no-files-found: warn
 
@@ -211,6 +220,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: semantic-region-v6
+          name: semantic-region-v7
           path: KLYVRA_9.0_EXE_Edition_Source/semantic-region-trial
           if-no-files-found: warn
