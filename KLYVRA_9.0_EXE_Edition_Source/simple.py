@@ -474,7 +474,7 @@ class SimpleApp:
             return ('Локальна зміна готова. Поза маскою змінено 0 пікселів; прозорість збережено. '
                     + ('Точне перефарбування без SDXL.' if color else 'Перевірте результат SDXL.')
                     + (' Автоматична область є кандидатом: перевірте межі; оригінал незмінний.' if selection_audit else '')
-                    + (' CLIPSeg не підтвердив повну область; застосовано обмежений локальний метод.' if selection_audit and selection_audit.get('semantic_status') in ('partial','unavailable_or_refused') else '')),path
+                    + (' CLIPSeg не підтвердив повну область; застосовано обмежений локальний метод.' if selection_audit and selection_audit.get('semantic_status') in ('partial','unavailable_or_refused','relative_anchor_only','relative_anchor_crop_only') else '')),path
         if intent not in ('new','edit','repeat'):raise ValueError('Невідомий художній запит.')
         if intent=='repeat' and refs:raise ValueError('Для повтору не потрібні нові вкладення. Опишіть новий запит із референсом.')
         row=self.art_session.checked() if intent in ('edit','repeat') and not refs else None

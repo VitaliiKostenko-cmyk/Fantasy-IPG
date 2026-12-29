@@ -250,7 +250,7 @@ class FaceRegionV6Tests(unittest.TestCase):
             p=Path(t)/'ref.png';im.save(p);e=Engine()
             _,r=render_local_art(e,'refine face detail',p,Path(t)/'out',mask=m,selection_audit={'target':'face'})
             self.assertEqual(r['selected_mode'],'original_retained')
-            self.assertEqual(r['regional_profile'],'face_detail_v2')
+            self.assertEqual(r['regional_profile'],'face_detail_v3')
             self.assertEqual(e.kw['strength'],.40)
             self.assertNotIn('fabric weave',e.prompt)
             self.assertTrue(r['alpha_unchanged'])
@@ -334,14 +334,64 @@ class ArtV7Tests(unittest.TestCase):
         self.assertIn('facial_ink_left',audit['issues'])
         self.assertEqual(audit['status'],'rejected')
 
-    def test_art_prompt_uses_independent_clip_priorities(self):
+    def test_art_prompt_shares_identity_and_pose_between_clip_encoders(self):
         from local_engine import bounded_prompts
         from test_studio_1010 import Tok
         from types import SimpleNamespace
         pipe=SimpleNamespace(tokenizer=Tok(),tokenizer_2=Tok())
         prompt='solo, one adult character, full body, feet visible, centered, clean lineart, cel shading, adult fantasy guard, auburn braids, blue armor, brown boots, gray background, expressive eyes, detailed steel seams'
         r=bounded_prompts(pipe,prompt,False)
-        self.assertIn('coherent hands',r['prompt'])
-        self.assertIn('expressive face',r['prompt_2'])
+        self.assertIn('auburn braids',r['prompt'])
+        self.assertIn('blue armor',r['prompt_2'])
+        self.assertIn('brown boots',r['prompt_2'])
         self.assertIn('malformed hands',r['negative_prompt'])
-        self.assertNotEqual(r['prompt'],r['prompt_2'])
+        self.assertEqual(r['prompt'],r['prompt_2'])
+
+class ArtV8Tests(unittest.TestCase):
+    def test_shared_clip_budget_keeps_identity_wardrobe_and_explicit_mask(self):
+        from local_engine import bounded_prompts
+        from types import SimpleNamespace
+        import re
+        # A punctuation-sensitive stand-in; CI also records real CLIP tokens.
+        class Tok:
+            model_max_length=77
+            def num_special_tokens_to_add(self,pair=False):return 2
+            def encode(self,t,add_special_tokens=False):return re.findall(r"[\w]+|[^\w\s]",t)
+            def decode(self,ids,skip_special_tokens=True):return " ".join(ids)
+        pipe=SimpleNamespace(tokenizer=Tok(),tokenizer_2=Tok())
+        p="solo, one adult character, full body, feet visible, centered, clean lineart, cel shading, 1girl, adult woman, simple background, flat uniform backdrop, blank margins, plain light gray background, an original adult fantasy guard woman, standing three-quarter view, auburn braids, expressive brown eyes, navy short shoulder cape, ochre fitted tunic with leather seam lines, brown trousers, leather boots, anatomically coherent hands, detailed iris highlights, natural adult proportions, thin expressive ink lines, crisp two-tone cel shading, expressive eyes, detailed face, best quality"
+        r=bounded_prompts(pipe,p,False)
+        self.assertEqual(r["prompt"],r["prompt_2"])
+        for word in ("adult woman","auburn braids","brown eyes","full body","ochre fitted tunic","brown trousers","leather boots","cel shading"):
+            self.assertIn(word,r["prompt"])
+        self.assertIn("face mask",r["negative_prompt"])
+        self.assertLessEqual(len(pipe.tokenizer.encode(r["prompt"])),75)
+        masked=bounded_prompts(pipe,p+", wearing a helmet",False)
+        self.assertNotIn("helmet",masked["negative_prompt"])
+
+    def test_zero_vram_and_small_total_are_bounded(self):
+        from art_studio import regional_canvas
+        from types import SimpleNamespace
+        class Engine:
+            config=SimpleNamespace(family='sdxl')
+            def __init__(self,free,total):self.free,self.total=free,total
+            def diagnostics(self):return {'device':'cuda','free_gib':self.free,'total_gib':self.total}
+        for free,total in [(0,8),(3,4)]:
+            w,h=regional_canvas(Engine(free,total),(300,240),face=True,detailed=True)
+            self.assertLessEqual(w*h,260_000)
+
+    def test_bounded_crop_verifies_only_local_mask(self):
+        from art_region import corroborate_anchor_crop
+        im=fixture();mask=Image.new("L",im.size)
+        ImageDraw.Draw(mask).rectangle((108,40,132,59),fill=255)
+        local=(mask,{"method":"local","target":"face"})
+        box=(96,28,145,72) # computed 12px pad, right/bottom exclusive
+        def predict(frame,queries):
+            raw=np.full((4,frame.height,frame.width),.08,np.float32)
+            raw[:3,12:32,12:37]=.78
+            return raw
+        returned,a=corroborate_anchor_crop(im,"face",local,"fake",predict)
+        self.assertEqual(returned.tobytes(),mask.tobytes())
+        self.assertEqual(a["semantic_status"],"relative_anchor_crop_only")
+        with self.assertRaises(ValueError):
+            corroborate_anchor_crop(im,"face",local,"fake",lambda frame,q:np.full((4,frame.height,frame.width),.65,np.float32))

@@ -65,7 +65,7 @@ def detail_requested(prompt):
     import re
     return bool(re.search(r"\b(?:detailed|detail|detailing|embroider\w*|woven|weave|stitch\w*|intricate|texture|textured|детал\w*|вишив\w*|фактур\w*|тканн\w*)\b",prompt,re.I))
 
-def inspect_detail(reference,candidate,mask):
+def inspect_detail(reference,candidate,mask,*,min_ratio=.85):
     """Measure visible luminance detail strictly inside the selected region.
 
     A cheap technical guard, not a perceptual or artistic quality classifier.
@@ -84,12 +84,12 @@ def inspect_detail(reference,candidate,mask):
     change=float(np.mean(np.abs(a-b)))
     ratio=actual/max(base,.10)
     issues=[]
-    if base>=.45 and ratio<.85:issues.append("lost_fine_detail")
+    if base>=.45 and ratio<min_ratio:issues.append("lost_fine_detail")
     if actual>max(3.5,base*3.0):issues.append("excess_high_frequency")
     if change<.35 or (base<.25 and actual<.40):issues.append("insufficient_detail_change")
     return {"method":"regional_detail_guard_v1","status":"rejected" if issues else "candidate",
         "pixels":n,"reference_highpass_mean":round(base,5),"candidate_highpass_mean":round(actual,5),
-        "detail_ratio":round(ratio,5),"highpass_change":round(change,5),"issues":issues,
+        "detail_ratio":round(ratio,5),"minimum_ratio":min_ratio,"highpass_change":round(change,5),"issues":issues,
         "visual_review_required":True}
 
 def inspect_face_structure(reference,candidate,mask):

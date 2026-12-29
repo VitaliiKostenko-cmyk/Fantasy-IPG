@@ -211,7 +211,6 @@ def face_mask(source):
     # Ink may connect an eye to the exterior of the skin component (v6
     # excluded most of one eye on the real reference). Fill bounded gaps
     # between skin pixels and within their convex envelope, not hair.
-    base=core.copy()
     rows=[]
     for iy in range(int(ys.min()),int(ys.max())+1):
         xx=np.flatnonzero(core[iy])
@@ -231,13 +230,27 @@ def face_mask(source):
     interior=np.asarray(envelope.filter(ImageFilter.MinFilter(3)))>0
     # Only internal ink and muted colors, not vivid hair or background.
     additions=interior&roi&fg&~core&((sat<=145)|(val<=65))
-    if additions.sum()>max(24,core.sum()*.25):
+    # The v5 original guard has large brown irises/strong lashes. Its skin
+    # component wraps around both eyes, but erosion removed much of the ink.
+    # Permit only bounded gaps between skin on both sides in the eye-height
+    # band; never grow the outside contour or bridge to colored hair.
+    eye_band=np.zeros_like(core)
+    for iy in range(int(ys.min()+bh*.28),int(ys.min()+bh*.66)+1):
+        xx=np.flatnonzero(core[iy])
+        if len(xx)>=4 and xx[-1]-xx[0]>=bw*.44:
+            eye_band[iy,xx[0]+2:xx[-1]-1]=True
+    pupil_fill=eye_band&interior&roi&fg&~core&((val<=165)|(sat<=145))
+    additions|=pupil_fill
+    if additions.sum()>max(24,core.sum()*.36):
         raise ValueError("Надто велика неоднозначна область очей/контуру.")
     core|=additions
     mask=Image.fromarray(core.astype(np.uint8)*255).filter(ImageFilter.MinFilter(3))
-    return _smooth_support(np.asarray(mask)>0),{"method":"bounded_face_palette_v2","target":"face",
-        "interior_ink_recovered":int(additions.sum()),
-        "foreground_box":[x,y,X,Y],"candidate_pixels":int((np.asarray(mask)>0).sum()),
+    # Reapply only the strongly bounded interior, so eyes do not develop
+    # holes after the erosion used to protect the face/hair contour.
+    stable=(np.asarray(mask)>0)|(pupil_fill&eye_band)
+    return _smooth_support(stable),{"method":"bounded_face_palette_v3","target":"face",
+        "interior_ink_recovered":int(additions.sum()),"eye_band_recovered":int(pupil_fill.sum()),
+        "foreground_box":[x,y,X,Y],"candidate_pixels":int(stable.sum()),
         "review_required":True,"semantic_model":None,"palette_scope":"warm_skin_only"}
 
 # CLIPSeg scores are heuristic probabilities, not calibrated certainty.
@@ -419,6 +432,40 @@ def reconcile_masks(heuristic,semantic):
         return h,dict(ha,semantic_status="corroborated",semantic_audit=sa,mask_comparison=comparison)
     raise ValueError("CLIPSeg та локальне виділення суперечать одне одному. Потрібна ручна маска.")
 
+def corroborate_anchor_crop(source,target,heuristic,model_path,predict):
+    """On global disagreement, ask the real network about an independent crop.
+
+    No union with global or crop masks. Accept only the prevalidated region if
+    the crop model discriminates it from the nearby foreground and competitor.
+    Useful for small drawn faces and shoulder capes at 352px model resolution.
+    """
+    h,ha=heuristic
+    x,y,X,Y=h.getbbox()
+    pad=max(8,round(max(X-x,Y-y)*.48))
+    box=(max(0,x-pad),max(0,y-pad),min(source.width,X+pad),min(source.height,Y+pad))
+    fg,_=foreground(source)
+    im=source.convert("RGBA")
+    rgb=Image.new("RGBA",im.size,(235,235,235,255));rgb.alpha_composite(im)
+    queries=SEMANTIC_QUERIES[target]+(("hair and clothing" if target=="face" else "hair and face"),)
+    raw=np.asarray(predict(rgb.crop(box).convert("RGB"),queries),dtype=np.float32)
+    if raw.ndim!=3 or raw.shape[0]!=len(queries) or not np.isfinite(raw).all():
+        raise ValueError("CLIPSeg: некоректна локальна карта.")
+    w,t=box[2]-box[0],box[3]-box[1]
+    def resize(a):return np.asarray(Image.fromarray(a).resize((w,t),Image.Resampling.BILINEAR))
+    ps=np.median(raw[:-1],axis=0)
+    score=resize(ps);margin=resize(ps-raw[-1])
+    ff=fg[box[1]:box[3],box[0]:box[2]]
+    local=h.crop(box)
+    evidence,n,relative=anchor_support(score,margin,ff,local)
+    # Strong, spatially discriminating support on the independent crop,
+    # even if a globally stronger competing region was proposed.
+    audit=dict(ha,semantic_status="relative_anchor_crop_only",semantic_audit={
+        "method":"clipseg_anchor_crop_v1","semantic_model":Path(model_path).name,
+        "views":[list(box)],"queries":list(queries),"relative_evidence":relative,
+        "supported_pixels":n,"global_disagreement":True,"review_required":True})
+    return h,audit
+
+
 def propose_mask(source,target,model_path=None,*,predict=None):
     if target not in TARGETS:raise ValueError("Невідома ціль локального редагування.")
     selector={"cape":cape_mask,"hair":hair_mask,"face":face_mask}.get(target)
@@ -429,7 +476,14 @@ def propose_mask(source,target,model_path=None,*,predict=None):
     if selector:
         try:heuristic=selector(source)
         except ValueError:pass
-    try:semantic=clipseg_mask(source,target,model_path,**({"predict":predict} if predict is not None else {}),**({"anchor":heuristic[0]} if heuristic else {}))
+    try:
+        if predict is None:
+            session=None
+            def predict(frame,queries):
+                nonlocal session
+                if session is None:session=ClipsegSession(model_path)
+                return session(frame,queries)
+        semantic=clipseg_mask(source,target,model_path,predict=predict,**({"anchor":heuristic[0]} if heuristic else {}))
     except (ValueError,ImportError,OSError,RuntimeError) as exc:
         # A failed optional model must not disable a working bounded selector.
         # Record the fallback explicitly; it is not a neural segmentation.
@@ -437,7 +491,12 @@ def propose_mask(source,target,model_path=None,*,predict=None):
             mask,audit=heuristic
             return mask,dict(audit,semantic_status="unavailable_or_refused",semantic_error=str(exc))
         raise
-    if heuristic:return reconcile_masks(heuristic,semantic)
+    if heuristic:
+        try:return reconcile_masks(heuristic,semantic)
+        except ValueError:
+            if target in ("face","cape") and predict is not None:
+                return corroborate_anchor_crop(source,target,heuristic,model_path,predict)
+            raise
     mask,audit=semantic
     return mask,dict(audit,semantic_status="semantic_only")
     

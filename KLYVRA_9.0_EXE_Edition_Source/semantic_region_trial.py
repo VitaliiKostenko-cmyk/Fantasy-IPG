@@ -8,22 +8,31 @@ from studio_assets import digest
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--source',type=Path,required=True);p.add_argument('--model',type=Path,required=True)
-    p.add_argument('--output',type=Path,required=True)
+    p.add_argument('--output',type=Path,required=True);p.add_argument('--guard',type=Path)
     a=p.parse_args();a.output.mkdir(parents=True,exist_ok=True)
     if digest(a.source)!='ff8edad3db25d858e5dc15d8e7002bb814072cc747eee6cd605094d68d6c861b':
         raise ValueError('Unexpected source artifact')
-    im=Image.open(a.source)
-    cases={}
     predictor=ClipsegSession(a.model)
-    for target in ('cape','hair','sleeve','face'):
-        try:
-            mask,audit=propose_mask(im,target,a.model,predict=predictor)
-            mask.save(a.output/(target+'_mask.png'))
-            cases[target]={'status':'candidate','mask_sha256':digest(a.output/(target+'_mask.png')),'audit':audit}
-        except ValueError as exc:
-            cases[target]={'status':'refused','reason':str(exc)}
+    def probe_case(path,targets,prefix=""):
+        im=Image.open(path)
+        cases={}
+        for target in targets:
+            try:
+                mask,audit=propose_mask(im,target,a.model,predict=predictor)
+                name=prefix+target+'_mask.png'
+                mask.save(a.output/name)
+                cases[target]={'status':'candidate','mask_sha256':digest(a.output/name),'audit':audit}
+            except ValueError as exc:
+                cases[target]={'status':'refused','reason':str(exc)}
+        return cases
     result={'model':'CIDAS/clipseg-rd64-refined','source_sha256':digest(a.source),
-            'cases':cases,'selection_version':'clipseg_multiview_v4_relative_anchor_shared_session','visual_review_required':True}
+            'cases':probe_case(a.source,('cape','hair','sleeve','face')),
+            'selection_version':'clipseg_multiview_v5_local_anchor_crop_shared_session','visual_review_required':True}
+    if a.guard:
+        if digest(a.guard)!='d5a247d8853b4135d5bbec3f7217d15f06f78c48a60128c5d7563c9bc5397072':
+            raise ValueError('Unexpected guard reference')
+        result['guard_sha256']=digest(a.guard)
+        result['guard_cases']=probe_case(a.guard,('face','sleeve'),prefix='guard_')
     (a.output/'semantic_report.json').write_text(json.dumps(result,indent=2),encoding='utf-8')
     print(json.dumps(result),flush=True)
 if __name__=='__main__':main()

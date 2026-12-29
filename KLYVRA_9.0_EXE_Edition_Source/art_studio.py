@@ -89,6 +89,19 @@ def render_art(engine, prompt, reference, kind, root, status=lambda _:None, stop
     if single:
         from art_region import audit_single_figure
         composition=audit_single_figure(first,plain=plain)
+        # A connected silhouette is not evidence that an exposed human face
+        # was drawn correctly. Warm-palette failure is only a review warning,
+        # not a detector of a mask or a judgment about skin color.
+        face_expected=bool(re.search(r"\b(?:eyes|face|woman|man)\b",prompt,re.I)) and not bool(
+            re.search(r"\b(?:mask|masked|helmet|faceless|rear view|back view|glowing eyes|monster|undead)\b",prompt,re.I))
+        if face_expected and composition.get("status")=="one_connected_foreground":
+            from art_region import face_mask
+            try:
+                _,fa=face_mask(first)
+                composition["face_visibility_audit"]={"status":"bounded_palette_candidate","pixels":fa["candidate_pixels"],"visual_review_required":True}
+            except ValueError as exc:
+                composition.update(status="review_required",reason="visible_face_unverified")
+                composition["face_visibility_audit"]={"status":"unverified","reason":str(exc),"visual_review_required":True}
     refinement={'status':'not_requested'}
     if options is not None and QUALITY[spec.quality][1] and composition.get('status')=='review_required':
         refinement={'status':'skipped_composition_review'}
@@ -314,14 +327,19 @@ def regional_canvas(engine, crop_size, *, face=False, detailed=False, guide_colo
     """Bound native inference pixels without shrinking the exported reference."""
     import math
     fn=getattr(engine,"diagnostics",None)
-    diag=fn() if callable(fn) else {}
+    diag=(fn() or {}) if callable(fn) else {}
     free=float(diag.get("free_gib") or 0)
+    total=float(diag.get("total_gib") or 0)
     edge=768 if face or detailed or guide_color else 512
     # Detailed regions need more samples than the old 640 face canvas. Stay
     # conservative on CPU and on limited VRAM, preserving the source dimensions.
-    cap=590_000 if face else 590_000
+    cap=590_000
     if free>=7 and detailed:edge,cap=832,690_000
-    if diag.get("device")=="cuda" and 0<free<2.0:edge,cap=min(edge,640),400_000
+    if diag.get("device")=="cuda":
+        # Zero free VRAM is critical pressure, not an unknown budget. Low
+        # total capacity limits the crop even if a cold pipeline is unloaded.
+        if free<1.0 or (0<total<=4):edge,cap=min(edge,512),260_000
+        elif free<2.5 or (0<total<=6):edge,cap=min(edge,640),400_000
     cfg=getattr(engine,"config",None)
     if getattr(cfg,"family",None)=="sd15":edge,cap=min(edge,640),400_000
     if diag.get("device")=="cpu":
@@ -378,7 +396,7 @@ def render_local_art(engine, prompt, reference, root, status=lambda _:None, stop
         if face:negative+=', asymmetric pupils, distorted eyes, extra eyes, altered expression, photorealistic skin, heavy makeup'
         generated=open_image(engine.render(prompt+suffix,
            status,reference=guide,mask=local,size=native,seed=seed,
-           strength=.40 if face else ((.46 if guide_color else .48) if detailed else (.38 if guide_color else .48)),
+           strength=.40 if face else (.36 if metal else ((.46 if guide_color else .48) if detailed else (.38 if guide_color else .48))),
            steps=36 if face else (32 if detailed else (26 if guide_color else 24)),guidance_scale=4.8 if face else (5.2 if detailed else 5.0),
            negative_detail=negative,
            sprite=False,preserve_alpha=True,stop=stop))
@@ -388,7 +406,7 @@ def render_local_art(engine, prompt, reference, root, status=lambda _:None, stop
         result=Image.composite(generated,crop,support)
         quality=inspect_region(guide,result,local,guide_color)
         if face:structure_audit=inspect_face_structure(guide,result,local)
-        if detailed and not face:detail_audit=inspect_detail(guide,result,local)
+        if detailed:detail_audit=inspect_detail(guide,result,local,min_ratio=.95 if metal else .90 if face else .85)
         if quality['status']=='rejected' or detail_audit['status']=='rejected' or structure_audit['status']=='rejected':
             rejected=result
             # The color-only fallback is not a completed material edit. Keep
@@ -412,7 +430,7 @@ def render_local_art(engine, prompt, reference, root, status=lambda _:None, stop
               'mask_sha256':digest(folder/'mask.png'),'raw_sha256':digest(folder/'image.png'),
               'crop_box':list(box),'changed_pixels':count,'outside_mask_changed_pixels':0,'alpha_unchanged':same_alpha,
               'generation':generation,'selection':selection_audit,'guide_color':guide_color,
-              'selected_mode':chosen_mode,'quality_audit':quality,'detail_audit':detail_audit,'face_structure_audit':structure_audit,'regional_profile':'face_detail_v2' if face else ('armor_detail_v1' if metal else 'material_or_general'),'art_review':'pending'}
+              'selected_mode':chosen_mode,'quality_audit':quality,'detail_audit':detail_audit,'face_structure_audit':structure_audit,'regional_profile':'face_detail_v3' if face else ('armor_detail_v2' if metal else 'material_or_general'),'art_review':'pending'}
         if rejected is not None:
             frame=src.copy();frame.paste(rejected,box[:2]);frame.save(folder/'rejected_sdxl.png')
             info['rejected_sdxl_sha256']=digest(folder/'rejected_sdxl.png')

@@ -120,6 +120,72 @@ def fit_negative_clauses(tokenizer,*groups):
     return ", ".join(selected)
 
 
+def natural_figure_conditioning(tok,tok2,prompt,negative_detail=""):
+    """Shared, whole-clause SDXL tag budget for original anime figures.
+
+    Require identity, visible face/hair/eyes, stance and footwear in both
+    encoders before optional embellishments. Never prioritize the tail over
+    character identity. Expand remaining detail in source order, independently
+    of the tokenizers' differing BPE boundaries.
+    """
+    import re
+    clauses=[c.strip() for c in prompt.split(",") if c.strip()]
+    boilerplate={"solo","one adult character","full body","feet visible","centered","clean lineart","cel shading",
+        "1girl","1boy","adult woman","adult man","simple background","flat uniform backdrop","blank margins","best quality"}
+    source=[c for c in clauses if c.casefold() not in boilerplate]
+    female=bool(re.search(r"\b(?:woman|female|1girl)\b",prompt,re.I))
+    male=not female and bool(re.search(r"\b(?:man|male|1boy)\b",prompt,re.I))
+    gender="1girl, adult woman" if female else "1boy, adult man" if male else "adult character"
+    def compact(c):
+        c=re.sub(r"^(?:an? |the )(?=original|adult|fantasy)","",c,flags=re.I)
+        c=re.sub(r"\b(?:expressive|detailed|anatomically coherent|natural adult|thin expressive|crisp two-tone)\s+(?=brown eyes|blue eyes|green eyes|iris highlights|hands|proportions|ink lines|cel shading)","",c,flags=re.I)
+        # Collapse redundant adjectives while keeping requested material/colors.
+        c=re.sub(r"\s+with (?:leather )?seam lines$","",c,flags=re.I)
+        return c.strip()
+    source=[compact(c) for c in source]
+    bg=[c for c in source if re.search(r"\bbackground\b",c,re.I)]
+    # The first content clause is the original subject except when the direct
+    # request started with background/framing.
+    subject=next((c for c in source if re.search(r"\b(?:woman|man|elf|guard|knight|mage|warrior|traveler|character|person|merchant|ranger|witch)\b",c,re.I)),None)
+    if subject:
+        subject=re.sub(r"\b(?:original|adult|woman|man)\b","",subject,flags=re.I)
+        subject=" ".join(subject.split())
+    def matches(pat):
+        return [c for c in source if re.search(pat,c,re.I) and not re.search(r"\bbackground\b",c,re.I)]
+    identity=matches(r"\b(?:hair|braids?|hairstyle|ponytail|updo|eyes|skin|ears|complexion)\b")
+    # Distinguish explicit eye/hair identity from generic quality modifiers.
+    identity=[c for c in identity if c.casefold() not in ('expressive eyes','detailed eyes','eyes')]
+    pose=matches(r"\b(?:standing|seated|sitting|kneeling|walking|profile|three-quarter|front view|rear view|back view)\b")
+    wardrobe=matches(r"\b(?:cape|cloak|tunic|armor|armour|dress|skirt|trousers|pants|boots?|shoes?|belt|gloves?|shirt|coat|jacket|vest|robe|uniform|pauldrons?|greaves?)\b")
+    # Keep a single canonical shared order. Prioritize face and the request's
+    # garments before decorative/quality text. Model-facing tag "1girl" is
+    # accompanied by the explicit adult descriptor.
+    parts=["solo",gender,subject or "", "full body", *pose[:2], *identity[:4],
+        *wardrobe[:7], "clean lineart", "cel shading", bg[0] if bg else "", "best quality"]
+    tokenizers=[t for t in (tok,tok2) if t is not None]
+    def packed(groups):
+        accepted=[];seen=set()
+        for group in groups:
+            for c in (v.strip() for v in group.split(",") if v.strip()):
+                key=c.casefold()
+                if key in seen:continue
+                candidate=", ".join(accepted+[c])
+                if all(len(t.encode(candidate,add_special_tokens=False))<=t.model_max_length-t.num_special_tokens_to_add(pair=False) for t in tokenizers):
+                    accepted.append(c);seen.add(key)
+        return ", ".join(accepted)
+    core=packed(parts+["visible feet","natural hands","expressive face","two-tone shadows"])
+    # No asymmetric tail selection. Both CLIP encoders see the exact same
+    # character description; use optional clauses only if both can carry them.
+    full=packed([core]+[c for c in source if c not in identity+wardrobe+pose+bg and c!=subject
+                         and not re.search(r"\b(?:original adult|adult fantasy)\b",c,re.I)])
+    forbidden="helmet, face mask, glowing eyes, monster face" if (female or male) and not re.search(r"\b(?:helmet|mask|glowing eyes|monster|undead|faceless|hooded|masked|visor)\b",prompt,re.I) else ""
+    neg=packed(["multiple characters, cropped head, cropped feet, extra limbs, extra fingers, malformed hands, twisted joints, overlapping feet",
+        forbidden,"chibi, doll, photorealistic, 3d render, sketch, blurry, low quality",negative_detail,NEGATIVE])
+    out={"prompt":full,"negative_prompt":neg}
+    if tok2 is not None:out.update(prompt_2=full,negative_prompt_2=neg)
+    return out
+
+
 def bounded_prompts(pipe, prompt, sprite, single_character=False, negative_detail="", framing_retry=False, *, view=None, pose=None, draft=False, profile_id=None):
     tok = getattr(pipe,"tokenizer",None)
     tok2 = getattr(pipe,"tokenizer_2",None)
@@ -180,21 +246,11 @@ def bounded_prompts(pipe, prompt, sprite, single_character=False, negative_detai
         if single_character and sprite:
             negative_style = ", ".join(x for x in (SINGLE_NEGATIVE, ART_NEGATIVE_CORE, negative_detail, ANATOMY_NEGATIVE) if x)
         args["negative_prompt_2"] = fit_prompt(tok2,negative_style,NEGATIVE) if sprite else fit_prompt(tok2,neg)
-    # Natural-language Art Studio full-figure requests were using identical
-    # clipped prompts on both encoders. Reserve independent art/anatomy cues
-    # rather than losing late costume/face descriptors after the prefix.
+    # v7 demonstrated that different SDXL encoders can lose the same character's
+    # identity: the second prompt contained no woman, hair, or eye color.
+    # Pack a shared identity/wardrobe/pose core against BOTH actual tokenizers.
     if not sprite and not single_character and prompt.startswith("solo, one adult character, full body,"):
-        clauses=[x.strip() for x in prompt.split(",") if x.strip()]
-        ignored={"solo","one adult character","full body","feet visible","centered","clean lineart","cel shading",
-                 "1girl","adult woman","simple background","flat uniform backdrop","blank margins","best quality"}
-        subject=", ".join(x for x in clauses if x.casefold() not in ignored)
-        anchor="solo adult, full body, visible feet, coherent hands, clean cel shading"
-        args["prompt"]=fit_subject_prompt(tok,anchor,subject,"natural adult proportions, refined linework")
-        args["negative_prompt"]=fit_negative_clauses(tok,"extra limbs, malformed hands, bad anatomy, cropped head, cropped feet",negative_detail,NEGATIVE)
-        if tok2 is not None:
-            anchor2="solo adult, full body, fine ink lines, expressive face, layered cel shadows, coherent anatomy"
-            args["prompt_2"]=fit_subject_prompt(tok2,anchor2,subject,"detailed material folds, best quality",tail_priority=True)
-            args["negative_prompt_2"]=fit_negative_clauses(tok2,"chibi, doll face, thick outlines, flat unfinished drawing, photorealistic, extra fingers, malformed hands",negative_detail,NEGATIVE)
+        args.update(natural_figure_conditioning(tok,tok2,prompt,negative_detail))
     if draft:
         # Keep framing/anatomy on encoder 1 and the caller's actual costume
         # constraints on encoder 2, without overflowing both CLIP budgets.
