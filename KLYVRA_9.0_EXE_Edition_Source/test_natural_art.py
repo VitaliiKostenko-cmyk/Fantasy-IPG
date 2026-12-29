@@ -135,6 +135,21 @@ class NaturalPipelineTests(unittest.TestCase):
         self.assertEqual(self.app.art_session.checked()["recipe"]["mask"]["sha256"],mask_ptr["sha256"])
         self.assertEqual(len(self.calls),0)
         _,undo=self.submit("undo");self.assertEqual(undo,first)
+    def test_auto_mask_roundtrip_and_ambiguous_reference(self):
+        from test_art_region import fixture
+        ref=self.root/"cape.png";fixture().save(ref)
+        _,first=self.submit("Change the short cape to forest green",[ref])
+        self.assertTrue(first.is_file());self.assertEqual(len(self.calls),0)
+        row=self.app.art_session.checked();recipe=row["recipe"]
+        self.assertEqual(recipe["selection"]["target"],"cape")
+        self.assertEqual(recipe["color"],"#386746")
+        ref.unlink()
+        _,second=self.submit("Ще раз")
+        self.assertEqual(digest(first),digest(second));self.assertEqual(len(self.calls),0)
+        bad=self.root/"blank.png";Image.new("RGB",(240,400),"white").save(bad)
+        text,path=self.submit("Change the short cape to forest green",[bad])
+        self.assertIsNone(path);self.assertIn("Нічого не змінено",text)
+        self.assertEqual(self.app.art_session.checked()["path"],second)
     def test_attachment_is_target_not_previous_picture(self):
         self.submit("Ліс 320x240 чернетка")
         ref=self.root/"ref.png";Image.new("RGB",(64,96),"red").save(ref)
@@ -234,8 +249,15 @@ class LocalRouteTests(unittest.TestCase):
         self.assertEqual(req.intent,'local_edit');self.assertTrue(req.masked)
         self.assertEqual(req.color,'#386746')
     def test_unsafe_global_recolor_requests_selection(self):
-        self.assertEqual(route("Change the short cape to forest green, preserve uniform, seed 757","image").intent,"local_choice")
+        req=route("Change the short cape to forest green, preserve uniform, seed 757","image")
+        self.assertEqual(req.intent,"auto_local_edit");self.assertEqual(req.target,"cape")
+        self.assertEqual(req.color,"#386746")
         self.assertEqual(route("Change the short cape to forest green, whole image","image").intent,"edit")
+    def test_named_detail_routes_and_material_not_palette(self):
+        req=route("Change hair to black","image")
+        self.assertEqual((req.intent,req.target,req.color),("auto_local_edit","hair","#25262a"))
+        req=route("Change the cape to green velvet","image")
+        self.assertEqual((req.intent,req.target,req.color),("auto_local_edit","cape",None))
     def test_machine_parameters_not_in_conditioning(self):
         from natural_art import clean_visual_prompt
         self.assertEqual(clean_visual_prompt('green cape, seed 757'),'green cape')

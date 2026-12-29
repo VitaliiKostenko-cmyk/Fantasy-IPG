@@ -329,6 +329,7 @@ class SimpleApp:
             return 'Нативне зображення збережено: '+str(folder)+'; експорт не завершено: '+str(info.get('export_error')),folder/('equipment.png' if info.get('matte')=='candidate' else 'image.png')
         export=info['export']
         msg='Збережено: '+str(folder/export['file'])+' • '+ '×'.join(map(str,export['size']))
+        if info.get('composition_audit',{}).get('status')=='review_required':msg+='\nКомпозиція потребує перевірки: можливі кілька силуетів або неоднозначне тло. AI не підтвердив якість.'
         if info.get('refinement',{}).get('status')=='fallback':msg+='\nДругий прохід не завершено; збережено перший.'
         if export['resampled']:msg+='\nЕкспорт масштабовано з нативного розміру '+ '×'.join(map(str,export['native_size']))+'.'
         if action=='equipment' and info.get('matte')!='candidate':msg+='\nМаска потребує ручної правки.'
@@ -415,13 +416,15 @@ class SimpleApp:
         local_row=self.art_session.load()
         is_local_retry=(intent=='repeat' and not refs and local_row and
                          (local_row.get('recipe') or {}).get('mode')=='local_edit')
-        if intent=='local_edit' or is_local_retry:
+        if intent in ('local_edit','auto_local_edit') or is_local_retry:
             from art_studio import render_local_art
+            selection_audit=None
             if is_local_retry:
                 row=self.art_session.checked();previous=row['recipe']
                 source=self.art_session.resolve_pointer(previous['reference'])
                 mask=self.art_session.resolve_pointer(previous['mask'])
                 region=None; color=previous.get('color');prompt=previous['prompt']
+                selection_audit=previous.get('selection')
                 spec=replace(row['spec'],seed=None,format='png')
                 kind=row['kind']
             else:
@@ -441,20 +444,30 @@ class SimpleApp:
                 spec=replace(spec,seed=req.settings.get('seed'),format='png')
             if kind=='sprite':
                 return 'Для зареєстрованого спрайта використайте «Доопрацюй маскою» — там зберігається журнал перевірки спрайтів.',None
-            with Image.open(source) as original:spec=replace(spec,size=original.size)
+            with Image.open(source) as original:
+                spec=replace(spec,size=original.size)
+                if intent=='auto_local_edit':
+                    from art_region import propose_mask
+                    status('Шукаю область локальної зміни…')
+                    try:mask,selection_audit=propose_mask(original,req.target,os.getenv('KLYVRA_CLIPSEG_MODEL'))
+                    except (ValueError, ImportError, OSError, RuntimeError) as exc:
+                        return str(exc)+' Нічого не змінено. Прикріпіть маску або вкажіть область.',None
+                    region=None
+            if self.stop.is_set():raise RuntimeError('Операцію зупинено.')
             english=prompt if color else translate_prompt(prompt,status,self.stop.is_set)
             if spec.model!='auto' and (os.getenv('KLYVRA_GRAPHICS_MODEL') or self.trial_lora_base or (self.engine and self.engine.config.lora)):
                 spec=replace(spec,model='auto')
             engine=None if color else self.get_engine(kind,spec.model)
             folder,report=render_local_art(engine,english,source,self.output/'local_edits',status,self.stop.is_set,
-                      mask=mask,region=region,seed=spec.seed,color=color)
+                      mask=mask,region=region,seed=spec.seed,color=color,selection_audit=selection_audit)
             path=(folder/'image.png').resolve()
             recipe={'mode':'local_edit','prompt':prompt,'reference':self.art_session.pointer(source),
-                    'mask':self.art_session.pointer(folder/'mask.png'),'color':color}
+                    'mask':self.art_session.pointer(folder/'mask.png'),'color':color,'selection':selection_audit}
             self.art_session.remember(kind,path,prompt,spec,model=report['generation'].get('model'),recipe=recipe)
             self.q.put(('refs_used',None))
             return ('Локальна зміна готова. Поза маскою змінено 0 пікселів; прозорість збережено. '
-                    + ('Точне перефарбування без SDXL.' if color else 'Перевірте результат SDXL.')),path
+                    + ('Точне перефарбування без SDXL.' if color else 'Перевірте результат SDXL.')
+                    + (' Автоматична область є кандидатом: перевірте межі; оригінал незмінний.' if selection_audit else '')),path
         if intent not in ('new','edit','repeat'):raise ValueError('Невідомий художній запит.')
         if intent=='repeat' and refs:raise ValueError('Для повтору не потрібні нові вкладення. Опишіть новий запит із референсом.')
         row=self.art_session.checked() if intent in ('edit','repeat') and not refs else None

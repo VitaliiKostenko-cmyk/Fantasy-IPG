@@ -4,6 +4,8 @@ on:
     branches: [klyvra-10.26-art-rc]
     paths:
       - 'KLYVRA_9.0_EXE_Edition_Source/art_studio.py'
+      - 'KLYVRA_9.0_EXE_Edition_Source/art_region.py'
+      - 'KLYVRA_9.0_EXE_Edition_Source/test_art_region.py'
       - 'KLYVRA_9.0_EXE_Edition_Source/art_options.py'
       - 'KLYVRA_9.0_EXE_Edition_Source/natural_art.py'
       - 'KLYVRA_9.0_EXE_Edition_Source/test_natural_art.py'
@@ -42,7 +44,21 @@ jobs:
       - name: Art operations and actual tiny SDXL/LoRA contracts
         env:
           KLYVRA_REQUIRE_DIFFUSERS: '1'
-        run: python -m unittest -v test_art_studio test_art_options test_natural_art test_studio_assets test_lora_readiness test_lora_pilot test_diffusers_contract test_real_diffusion test_studio_1025
+        run: python -m unittest -v test_art_studio test_art_region test_art_options test_natural_art test_studio_assets test_lora_readiness test_lora_pilot test_diffusers_contract test_real_diffusion test_studio_1025
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 52393727949
+          name: original-art-quality-ab
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: KLYVRA_9.0_EXE_Edition_Source/prior-art
+      - name: Auto mask and exact recolor of actual SDXL frame
+        run: python local_art_trial.py --prior prior-art --output auto-region-trial --palette-only
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: actual-auto-region-v3
+          path: KLYVRA_9.0_EXE_Edition_Source/auto-region-trial
+          if-no-files-found: warn
   windows-desktop:
     runs-on: windows-2022
     timeout-minutes: 15
@@ -59,7 +75,7 @@ jobs:
       - name: Actual Windows Tk desktop, animation and route checks
         env:
           KLYVRA_DESKTOP_SMOKE: '1'
-        run: python -m unittest -v test_art_studio test_art_options test_natural_art test_studio_desktop test_installer_paths
+        run: python -m unittest -v test_art_studio test_art_region test_art_options test_natural_art test_studio_desktop test_installer_paths
   pretrained-art-quality:
     # Opt-in, since hosted CPU runners previously failed the full-checkpoint RAM preflight.
     if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[pretrained-art]')
@@ -75,7 +91,26 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install --no-cache-dir torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
       - run: python -m pip install --no-cache-dir diffusers==0.32.2 transformers==4.49.0 accelerate==1.4.0 peft==0.14.0 "Pillow>=10,<13" "safetensors>=0.4" numpy scipy opencv-python-headless psutil
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 52393727949
+          name: original-art-quality-ab
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: KLYVRA_9.0_EXE_Edition_Source/prior-art
+      - name: Actual auto-mask inpainting on the same full-checkpoint runner
+        env:
+          OMP_NUM_THREADS: '4'
+          MKL_NUM_THREADS: '4'
+          PYTHONUNBUFFERED: '1'
+        run: python local_art_trial.py --prior prior-art --output local-art-trial
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: original-art-local-edit-combined-v3
+          path: KLYVRA_9.0_EXE_Edition_Source/local-art-trial
+          if-no-files-found: warn
       - name: Pretrained Animagine text generation with memory preflight
+        if: always()
         env:
           OMP_NUM_THREADS: '4'
           MKL_NUM_THREADS: '4'
@@ -84,11 +119,11 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: original-art-quality-v2
+          name: original-art-quality-v3
           path: KLYVRA_9.0_EXE_Edition_Source/art-quality-trial
           if-no-files-found: warn
   pretrained-context-edit:
-    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[pretrained-art]') || contains(github.event.head_commit.message, '[pretrained-context]')
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[pretrained-context]')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
@@ -116,6 +151,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: original-art-local-edit-ab
+          name: original-art-local-edit-v3
           path: KLYVRA_9.0_EXE_Edition_Source/local-art-trial
           if-no-files-found: warn

@@ -42,14 +42,14 @@ def main():
         return app.art_session.checked()
 
     try:
-        first=send("Draw an anime illustration of an original adult fantasy town guard woman in a practical indigo and ochre medieval uniform, full figure, short cape, auburn braided hair, leather boots, relaxed stance, mature expressive face, clean 2D linework, flat cel shading, plain background, visible boots, generous margins, 640x960 balanced seed 757")
+        first=send("Draw an anime illustration of a solo original adult fantasy guard woman, full body, auburn braided hair, expressive brown eyes, indigo wool short cape, ochre medieval tunic, leather belt, fitted boots, relaxed standing pose, plain neutral background, 640x960 balanced seed 757")
         shutil.copy2(first["path"],root/"01_original.png")
         first_report=json.loads((first["path"].parent/"report.json").read_text())
         (root/"01_generation.json").write_text(json.dumps(first_report,indent=2))
         if args.text_only:
             assert first_report["generation"]["mode"]=="text" and first_report["generation"]["denoising_trace"]
             (root/"summary.json").write_text(json.dumps({"status":"complete","first":first["sha256"],
-                "art_review":"pending","mode":"pretrained SDXL text"},indent=2))
+                "art_review":"pending","mode":"pretrained SDXL text","composition_audit":first_report.get("composition_audit")},indent=2))
             return
         second=send("Change the short cape to forest green, whole image, preserve the medieval uniform, braided auburn hair and clean cel shading, seed 757")
         shutil.copy2(second["path"],root/"02_context_edit.png")

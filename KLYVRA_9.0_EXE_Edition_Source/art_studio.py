@@ -37,15 +37,21 @@ def render_art(engine, prompt, reference, kind, root, status=lambda _:None, stop
     identity_sha = digest(identity) if identity else None
     request = prompt
     negative_detail=""
-    # Anime profiles need a coherent visual description, not mixed framing
-    # instructions. Apply only for new text-to-image illustration.
+    # Animagine is tag-conditioned. Keep framing and the intended number
+    # of figures ahead of free-form descriptors in BOTH CLIP token budgets.
+    single=False
     if kind=='image' and reference is None and spec.model=='anime':
         import re
-        if re.search(r"\b(?:full figure|full[- ]body|head to toe)\b",prompt,re.I):
-            request=re.sub(r"\b(?:portrait of|portrait|close-up)\b","",request,flags=re.I)
-            request="best quality, full body, head to toe, feet visible, generous margins, "+request.strip(" ,")
-            negative_detail="cropped feet, cropped head, close-up, inset panel, picture frame, malformed hands, extra fingers"
-        request += ", clean line art, coherent cel shading, detailed expressive face"
+        full=bool(re.search(r"\b(?:full figure|full[- ]body|head to toe)\b",prompt,re.I))
+        group=bool(re.search(r"\b(?:group|twins|crowd|character sheet|turnaround|lineup|multiple views|(?:two|three|four|multiple|several) (?:characters|women|men|people|figures|guards)|pair of)\b",prompt,re.I))
+        single=full and not group and bool(re.search(r"\b(?:solo|single character|one character|one adult|adult woman|adult man|woman|man|elf|warrior|guard)\b",prompt,re.I))
+        if single:
+            body=re.sub(r"\b(?:portrait of|portrait|close-up|full figure|full[- ]body|head to toe|visible boots|generous margins|solo|single character)\b","",prompt,flags=re.I)
+            body=", ".join(c.strip() for c in body.split(",") if c.strip())
+            request="solo, one adult character, full body, centered composition, clean lineart, cel shading, detailed face, "+body
+            negative_detail="multiple characters, 2girls, 3girls, duplicate character, character sheet, reference sheet, turnaround, lineup, collage, multiple views, panels, cropped feet, cropped head, close-up, malformed hands, extra fingers"
+        else:
+            request += ", clean line art, coherent cel shading, detailed expressive face"
     if kind == 'equipment':
         # Put the actual item first so a long template cannot consume CLIP's token budget.
         request = ('single isolated ' + prompt + ', original equipment item, full object, centered, '
@@ -68,8 +74,14 @@ def render_art(engine, prompt, reference, kind, root, status=lambda _:None, stop
     if stop():raise GenerationCancelled('Операцію зупинено.')
     first_gen=dict(engine.last_run or {})
     im=first
+    composition={'status':'not_requested'}
+    if single:
+        from art_region import audit_single_figure
+        composition=audit_single_figure(first)
     refinement={'status':'not_requested'}
-    if options is not None and QUALITY[spec.quality][1]:
+    if options is not None and QUALITY[spec.quality][1] and composition.get('status')=='review_required':
+        refinement={'status':'skipped_composition_review'}
+    elif options is not None and QUALITY[spec.quality][1]:
         target=spec.size or first.size
         from dataclasses import replace
         # Generate more detail at the largest safe native canvas, not at the
@@ -80,7 +92,7 @@ def render_art(engine, prompt, reference, kind, root, status=lambda _:None, stop
         try:
             polished=engine.render(request,status,reference=src,sprite=False,preserve_alpha=False,
                 size=native,steps=30,strength=.30,seed=first_gen.get('seed',spec.seed),
-                guidance_scale=5.5,stop=stop)
+                guidance_scale=5.5,negative_detail=negative_detail,stop=stop)
             if polished.size!=native:raise ValueError('Невідповідний розмір другого проходу.')
             im=polished;refinement={'status':'complete','generation':dict(engine.last_run or {})}
         except GenerationCancelled:raise
@@ -94,11 +106,12 @@ def render_art(engine, prompt, reference, kind, root, status=lambda _:None, stop
     if identity and digest(identity)!=identity_sha:raise ValueError('Референс зовнішності змінився під час генерації.')
     if stop():raise GenerationCancelled('Операцію зупинено.')
     generation=refinement.get('generation',first_gen)
+    if single and refinement['status']=='complete':composition=audit_single_figure(im)
     def build(folder):
         raw=folder/'image.png'
         im.convert('RGBA').save(raw)
         info={'kind':kind,'prompt':prompt,'reference_sha256':source_sha,'appearance_sha256':identity_sha,'requested_strength':strength,'generation':generation,
-              'initial_generation':first_gen,'refinement':refinement,'raw_sha256':digest(raw),'art_review':'pending'}
+              'initial_generation':first_gen,'refinement':refinement,'composition_audit':composition,'raw_sha256':digest(raw),'art_review':'pending'}
         if refinement['status']=='complete':
             first.save(folder/'first_pass.png');info['first_pass_sha256']=digest(folder/'first_pass.png')
         chosen=im;alpha=False
@@ -280,7 +293,7 @@ def export_animation(paths, fps, root, *, expected_hashes=None, idle=False, stop
 
 
 def render_local_art(engine, prompt, reference, root, status=lambda _:None, stop=lambda:False,
-                     *, mask=None, region=None, seed=None, color=None):
+                     *, mask=None, region=None, seed=None, color=None, selection_audit=None):
     """Non-destructive regional edit with immutable outside pixels and alpha.
     A requested exact palette change is a raster operation, never called SDXL.
     All other local changes use the actual diffusion inpainting pipeline.
@@ -345,7 +358,7 @@ def render_local_art(engine, prompt, reference, root, status=lambda _:None, stop
               'mask_sha256':digest(folder/'mask.png'),'raw_sha256':digest(folder/'image.png'),
               'crop_box':list(box),'changed_pixels':count,
               'outside_mask_changed_pixels':0,'alpha_unchanged':same_alpha,
-              'generation':generation,'art_review':'pending'}
+              'generation':generation,'selection':selection_audit,'art_review':'pending'}
         if stop():raise GenerationCancelled('Операцію зупинено.')
         (folder/'report.json').write_text(json.dumps(info,ensure_ascii=False,indent=2),encoding='utf-8')
     folder=_publish(root,build)

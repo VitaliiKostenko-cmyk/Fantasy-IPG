@@ -18,6 +18,7 @@ class ArtRequest:
     region: tuple | None = None
     masked: bool = False
     color: str | None = None
+    target: str | None = None
 
     def options(self, previous=None):
         base=previous or ArtOptions()
@@ -185,8 +186,17 @@ def route_message(text, has_reference=False, last_kind=None, reference_count=Non
     # Unselected object-specific recolors are ambiguous; global img2img
     # can move the color to the eyes/hair instead. Ask for a selection.
     localized_color = _match(r"\b(?:плащ\w*|костюм\w*|волосс\w*|рукав\w*|cape|cloak|hair|sleeve|uniform)\b",t) and _match(r"\b(?:зелени\w*|зелен\w*|син\w*|червон\w*|колір|перефарбуй|green|blue|red|color|colour|recolor)\b",t)
-    if edit and localized_color and (has_reference or last_kind) and last_kind!="sprite" and not _match(r"\b(?:перемалюй усе|весь кадр|whole image|entire image|global edit)\b",t):
-        return natural("local_choice",last_kind or kind,t,settings)
+    if edit and (has_reference or last_kind) and last_kind!="sprite" and reference_role=="composition" and not _match(r"\b(?:перемалюй усе|весь кадр|whole image|entire image|global edit)\b",t):
+        from art_region import local_target,target_color
+        target=local_target(t)
+        if target:
+            # Localized design changes must not silently become a whole-image edit.
+            # An explicitly requested color is palette-only unless materials,
+            # shapes or decorations are requested.
+            color=target_color(t)
+            if _match(r"\b(?:візерун\w*|орнамент\w*|вишив\w*|матеріал\w*|оксамит\w*|embroider\w*|pattern|velvet|material|texture|length|shape)\b",t):color=None
+            return "natural_art",(ArtRequest("auto_local_edit",last_kind or "image",clean_visual_prompt(t),settings,color=color,target=target),)
+        if localized_color:return natural("local_choice",last_kind or kind,t,settings)
     if edit and (has_reference or last_kind):
         # Attachments are the explicit target; otherwise preserve active asset type.
         return natural("edit",kind if has_reference else last_kind,t,settings,reference_role=reference_role)
