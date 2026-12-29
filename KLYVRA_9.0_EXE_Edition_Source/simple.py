@@ -448,7 +448,7 @@ class SimpleApp:
             engine=None if color else self.get_engine(kind,spec.model)
             folder,report=render_local_art(engine,english,source,self.output/'local_edits',status,self.stop.is_set,
                       mask=mask,region=region,seed=spec.seed,color=color)
-            path=folder/'image.png'
+            path=(folder/'image.png').resolve()
             recipe={'mode':'local_edit','prompt':prompt,'reference':self.art_session.pointer(source),
                     'mask':self.art_session.pointer(folder/'mask.png'),'color':color}
             self.art_session.remember(kind,path,prompt,spec,model=report['generation'].get('model'),recipe=recipe)

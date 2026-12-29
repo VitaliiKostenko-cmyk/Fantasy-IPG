@@ -46,6 +46,7 @@ def main():
     from cpu_preflight import probe
     from local_engine import EngineConfig, LocalEngine
     preflight=probe();(root/'preflight.json').write_text(json.dumps(preflight,indent=2))
+    print(json.dumps(preflight),flush=True)
     if preflight.get('error'):raise RuntimeError(preflight['error'])
     engine=LocalEngine(EngineConfig(family='sdxl',model='cagliostrolab/animagine-xl-3.1',
                  cpu_dtype=preflight['selected_dtype'],scheduler='euler_ancestral'))
