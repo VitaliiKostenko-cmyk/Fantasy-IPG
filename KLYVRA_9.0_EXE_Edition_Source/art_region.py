@@ -273,8 +273,13 @@ def _face_palette(source, *, deep=False):
         # near the independently supported face, not the complete eyelash/hair.
         # For other eye colors rely on the normal interior or a manual mask.
         # Exclude the cool pale hair and lower neck from this fallback.
-        from scipy.ndimage import distance_transform_edt
-        near=distance_transform_edt(~core)<=max(3,bw*.12)
+        try:
+            import cv2
+            distance=cv2.distanceTransform((~core).astype(np.uint8),cv2.DIST_L2,cv2.DIST_MASK_PRECISE)
+        except ImportError:
+            from scipy.ndimage import distance_transform_edt
+            distance=distance_transform_edt(~core)
+        near=distance<=max(3,bw*.12)
         deep_band=np.zeros_like(core)
         deep_band[int(ys.min()+bh*.27):int(ys.min()+bh*.67)+1,
                   max(0,int(xs.min()-bw*.12)):min(im.width,int(xs.max()+bw*.12)+1)]=True

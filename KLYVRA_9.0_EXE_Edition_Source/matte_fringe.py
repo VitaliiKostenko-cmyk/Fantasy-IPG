@@ -6,9 +6,9 @@ Never change opaque or majority-foreground pixels, RGB, or frame size.
 """
 import numpy as np
 from PIL import Image
-from scipy.ndimage import binary_propagation, median_filter
 
 def trim_low_alpha_backdrop(raw,candidate):
+    from scipy.ndimage import binary_propagation, median_filter
     raw=raw.convert("RGBA");candidate=candidate.convert("RGBA")
     if raw.size!=candidate.size or min(raw.size)<128 or raw.getchannel("A").getextrema()!=(255,255):
         raise ValueError("Requires matching original opaque source and candidate")

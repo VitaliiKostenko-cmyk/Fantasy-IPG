@@ -422,6 +422,21 @@ class ArtV9Tests(unittest.TestCase):
             self.assertEqual(digest(ref),CONTROL_HASH)
             r=json.loads((path.parent/'report.json').read_text())
             self.assertEqual(r['alpha_cleanup']['pixels_removed'],13385)
+    def test_minimal_windows_dependencies(self):
+        import sys,importlib.util
+        from unittest.mock import patch
+        from costume_detail_lab import source
+        from art_region import face_mask
+        from matte_fringe import clear_negligible_alpha
+        im=source()
+        with patch.dict(sys.modules,{"scipy":None,"scipy.ndimage":None}):
+            _,cleanup=clear_negligible_alpha(im)
+            self.assertEqual(cleanup["pixels_removed"],13385)
+            if importlib.util.find_spec("cv2") is None:
+                self.skipTest("OpenCV-only face path is verified in Windows CI")
+            mask,audit=face_mask(im)
+            self.assertEqual(audit["method"],"bounded_face_palette_v4_deep")
+            self.assertGreater(mask.getpixel((589,283)),200)
     def test_armor_target_restricted_view(self):
         from art_region import _semantic_views
         self.assertEqual(local_target('Refine the armor, preserve the face'),'armor')
