@@ -13,6 +13,7 @@ import numpy as np
 TARGETS={
     "cape":r"\b(?:плащ\w*|накидк\w*|cape|cloak)\b",
     "hair":r"\b(?:волосс\w*|hair)\b",
+    "face":r"\b(?:обличч\w*|face|facial features)\b",
     "sleeve":r"\b(?:рукав\w*|sleeves?)\b",
     "uniform":r"\b(?:костюм\w*|uniform|outfit)\b",
 }
@@ -181,12 +182,44 @@ def hair_mask(source):
       "hue":peak,"saturation_floor":saturation,"candidate_pixels":int(core.sum()),
       "review_required":True,"semantic_model":None,"partial_strands_possible":True}
 
+def face_mask(source):
+    """Conservative reference-palette face region; not a universal face detector."""
+    im=source.convert("RGBA")
+    fg,(x,y,X,Y)=foreground(im);w,h=X-x,Y-y
+    if h<1.4*w or h<160:raise ValueError("Для локальної маски обличчя потрібен персонаж у повний зріст.")
+    hsv=np.asarray(im.convert("RGB").convert("HSV")).astype(np.int16)
+    hue,sat,val=(hsv[:,:,i] for i in range(3))
+    roi=np.zeros(fg.shape,bool)
+    roi[y+round(h*.025):y+round(h*.19),x+round(w*.23):x+round(w*.80)]=True
+    seed=np.zeros(fg.shape,bool)
+    seed[y+round(h*.055):y+round(h*.12),x+round(w*.43):x+round(w*.64)]=True
+    skin=fg&roi&(hue>=5)&(hue<=35)&(sat>=20)&(sat<=125)&(val>=155)
+    labels,parts=_components(skin,max(32,round(w*h*.0005)))
+    ranked=sorted(((int(((labels==i)&seed).sum()),i,area) for i,area in parts),reverse=True)
+    if not ranked or ranked[0][0]<max(30,round(seed.sum()*.14)):
+        raise ValueError("Не вдалося надійно виділити обличчя за палітрою.")
+    n,i,area=ranked[0]
+    if len(ranked)>1 and ranked[1][0]>.4*n:raise ValueError("Неоднозначна область обличчя.")
+    # Fill enclosed eyes and lips, never disconnected color regions.
+    inverse,_=_components(~(labels==i),1)
+    core=(inverse!=inverse[0,0])&roi&fg
+    ys,xs=np.where(core);bw=xs.max()-xs.min()+1;bh=ys.max()-ys.min()+1
+    if not (.08*w<=bw<=.40*w and .035*h<=bh<=.15*h and .42<=bw/bh<=1.65
+            and .002<=core.sum()/(w*h)<=.055):
+        raise ValueError("Геометрія області обличчя неоднозначна.")
+    if ys.max()>=y+round(h*.19)-1:raise ValueError("Обличчя зливається з нижньою областю.")
+    mask=Image.fromarray(core.astype(np.uint8)*255).filter(ImageFilter.MinFilter(3))
+    return _smooth_support(np.asarray(mask)>0),{"method":"bounded_face_palette_v1","target":"face",
+        "foreground_box":[x,y,X,Y],"candidate_pixels":int((np.asarray(mask)>0).sum()),
+        "review_required":True,"semantic_model":None,"palette_scope":"warm_skin_only"}
+
 # CLIPSeg scores are heuristic probabilities, not calibrated certainty.
 # Use synonyms and two views to recover small details without simply lowering
 # the threshold everywhere. Each inference batch is small and local to the PC.
 SEMANTIC_QUERIES={
     "cape":("short shoulder cape", "cloak covering the shoulders", "cape fabric"),
     "hair":("hair on the head", "hairstyle and braids", "strands of hair"),
+    "face":("face of the illustrated character", "facial features and cheeks", "eyes nose and mouth of the character"),
     "sleeve":("garment sleeves", "fabric covering the arms", "sleeves of the tunic"),
     "uniform":("medieval uniform clothing", "clothed costume", "fabric garment"),
 }
@@ -206,10 +239,23 @@ def _semantic_views(im,target):
         # A full frame loses individual braids/small sleeves at CLIPSeg's 352px
         # input. Add a contextual upper-body crop; no hard crop on portraits.
         if h>=1.35*w and target!="uniform":
-            fraction={"hair":.39,"cape":.53,"sleeve":.68}[target]
+            fraction={"hair":.39,"cape":.53,"sleeve":.68,"face":.27}[target]
             pad=max(8,int(w*.09))
             crop=(max(0,x-pad),max(0,y-pad),min(im.width,X+pad),min(im.height,y+round(h*fraction)+pad))
             if crop!=box:views.append(crop)
+            if target=="face":
+                close=(max(0,x+round(w*.20)),max(0,y-pad),min(im.width,x+round(w*.85)),min(im.height,y+round(h*.20)))
+                if close not in views:views.append(close)
+                fg[y+round(h*.22):,:]=False
+            if target=="sleeve":
+                # Add side views for narrow sleeves at the model's small input
+                # resolution. Keep original coordinates; never union disjoint masks.
+                top=max(0,y+round(h*.13));bottom=min(im.height,y+round(h*.67))
+                for left,right in ((max(0,x-pad),x+round(w*.61)),(x+round(w*.39),min(im.width,X+pad))):
+                    side=(left,top,right,bottom)
+                    if side not in views:views.append(side)
+                fg[:y+round(h*.13),:]=False
+                fg[y+round(h*.72):,:]=False
     return fg,views
 
 def _score_support(scores,contrast,fg):
@@ -234,23 +280,31 @@ def _score_support(scores,contrast,fg):
     if not .002<=fraction<=.55:raise ValueError("CLIPSeg: ненадійний розмір області.")
     return support,int((support&core).sum())
 
-def clipseg_mask(source,target,model_path,*,predict=None):
-    """Original coordinates, multi-query local inference, confidence-bounded mask.
-
-    The optional predict callable is exclusively for tests/diagnostics; the
-    production path loads local pretrained weights and does not download data.
-    """
-    path=Path(model_path).expanduser().resolve()
-    if predict is None:
+class ClipsegSession:
+    """Load local weights once; bound query batches to two images."""
+    def __init__(self,model_path):
         from transformers import CLIPSegProcessor,CLIPSegForImageSegmentation
         import torch
+        path=Path(model_path).expanduser().resolve()
         if not path.is_dir():raise ValueError("Локальний каталог CLIPSeg не знайдено.")
-        processor=CLIPSegProcessor.from_pretrained(str(path),local_files_only=True)
-        model=CLIPSegForImageSegmentation.from_pretrained(str(path),local_files_only=True).eval()
-        def predict(frame,queries):
-            with torch.inference_mode():
-                inputs=processor(text=list(queries),images=[frame]*len(queries),padding=True,return_tensors="pt")
-                return model(**inputs).logits.sigmoid().cpu().numpy()
+        self.processor=CLIPSegProcessor.from_pretrained(str(path),local_files_only=True)
+        self.model=CLIPSegForImageSegmentation.from_pretrained(str(path),local_files_only=True).eval()
+        self.torch=torch
+    def __call__(self,frame,queries):
+        outputs=[]
+        with self.torch.inference_mode():
+            for start in range(0,len(queries),2):
+                chunk=list(queries[start:start+2])
+                inputs=self.processor(text=chunk,images=[frame]*len(chunk),padding=True,return_tensors="pt")
+                logits=self.model(**inputs).logits.sigmoid().cpu().numpy()
+                outputs.append(logits if logits.ndim==3 else logits[None])
+        return np.concatenate(outputs,axis=0)
+
+
+def clipseg_mask(source,target,model_path,*,predict=None):
+    """Local model, original coordinates, confidence-bounded mask."""
+    path=Path(model_path).expanduser().resolve()
+    if predict is None:predict=ClipsegSession(path)
     im=source.convert("RGBA")
     # Transparent RGB stored behind alpha must not influence identification.
     rgb=Image.new("RGBA",im.size,(235,235,235,255));rgb.alpha_composite(im);rgb=rgb.convert("RGB")
@@ -274,7 +328,7 @@ def clipseg_mask(source,target,model_path,*,predict=None):
         better=ps-np.maximum(0,.16-margin)>region-np.maximum(0,.16-old)
         np.copyto(region,ps,where=better);np.copyto(old,margin,where=better)
     support,seeds=_score_support(score,contrast,fg)
-    return _smooth_support(support),{"method":"clipseg_multiview_v2","target":target,
+    return _smooth_support(support),{"method":"clipseg_multiview_v3_"+target if target in ("face","sleeve") else "clipseg_multiview_v2","target":target,
         "candidate_pixels":int(support.sum()),"strong_seed_pixels":seeds,
         "mean_score":round(float(score[support].mean()),3),"views":[list(v) for v in views],
         "queries":list(queries),"foreground_constrained":bool(fg.sum()<fg.size),
@@ -301,9 +355,9 @@ def reconcile_masks(heuristic,semantic):
         return h,dict(ha,semantic_status="corroborated",semantic_audit=sa,mask_comparison=comparison)
     raise ValueError("CLIPSeg та локальне виділення суперечать одне одному. Потрібна ручна маска.")
 
-def propose_mask(source,target,model_path=None):
+def propose_mask(source,target,model_path=None,*,predict=None):
     if target not in TARGETS:raise ValueError("Невідома ціль локального редагування.")
-    selector={"cape":cape_mask,"hair":hair_mask}.get(target)
+    selector={"cape":cape_mask,"hair":hair_mask,"face":face_mask}.get(target)
     if not model_path:
         if selector:return selector(source)
         raise ValueError("Для цієї деталі необхідний локальний CLIPSeg або ручна маска.")
@@ -311,7 +365,7 @@ def propose_mask(source,target,model_path=None):
     if selector:
         try:heuristic=selector(source)
         except ValueError:pass
-    try:semantic=clipseg_mask(source,target,model_path)
+    try:semantic=clipseg_mask(source,target,model_path,**({"predict":predict} if predict is not None else {}))
     except (ValueError,ImportError,OSError,RuntimeError) as exc:
         # A failed optional model must not disable a working bounded selector.
         # Record the fallback explicitly; it is not a neural segmentation.

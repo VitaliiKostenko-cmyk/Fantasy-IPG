@@ -134,6 +134,10 @@ class ActualDiffusion(unittest.TestCase):
                 edited=engine.render("a",reference=src,mask=mask,seed=1,strength=1.,size=(64,64),steps=2,sprite=False)
                 self.assertEqual(edited.getpixel((0,0)),src.getpixel((0,0)))
                 self.assertEqual(edited.size,src.size)
+                self.assertTrue(engine.last_run["timing"]["mode_weights_reused"])
+                self.assertIs(engine.pipe.unet,resident_unet)
+                self.assertIs(engine.pipe.vae,resident_vae)
+                self.assertIn("process_ram",engine.last_run)
                 # New detail route: actual denoising in both modes on tiny
                 # random SDXL weights, plus an exact non-grid raster export.
                 from art_studio import render_art

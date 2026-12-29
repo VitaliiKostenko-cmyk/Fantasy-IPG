@@ -60,7 +60,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: actual-auto-region-v5
+          name: actual-auto-region-v6
           path: KLYVRA_9.0_EXE_Edition_Source/auto-region-trial
           if-no-files-found: warn
       - uses: actions/download-artifact@v4
@@ -141,11 +141,11 @@ jobs:
           OMP_NUM_THREADS: '4'
           MKL_NUM_THREADS: '4'
           PYTHONUNBUFFERED: '1'
-        run: python art_quality_trial.py --output art-quality-trial --text-only
+        run: python art_quality_trial.py --output art-quality-trial --text-only --v6
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: original-art-quality-v5
+          name: original-art-quality-v6
           path: KLYVRA_9.0_EXE_Edition_Source/art-quality-trial
           if-no-files-found: warn
   pretrained-context-edit:
@@ -173,11 +173,11 @@ jobs:
           OMP_NUM_THREADS: '4'
           MKL_NUM_THREADS: '4'
           PYTHONUNBUFFERED: '1'
-        run: python local_art_trial.py --prior prior-art --output local-art-trial
+        run: python local_art_trial.py --prior prior-art --output local-art-trial --face-trial
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: original-art-local-edit-v5
+          name: original-art-local-edit-v6
           path: KLYVRA_9.0_EXE_Edition_Source/local-art-trial
           if-no-files-found: warn
 
@@ -211,6 +211,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: semantic-region-v5
+          name: semantic-region-v6
           path: KLYVRA_9.0_EXE_Edition_Source/semantic-region-trial
           if-no-files-found: warn

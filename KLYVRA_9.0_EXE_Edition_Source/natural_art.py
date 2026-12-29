@@ -32,7 +32,7 @@ def _match(pattern, text):
 # Deliberately independent of the exact grammar in the legacy advanced API.
 START=r"^(?:будь ласка[ ,]+|будь ласочка[ ,]+|please[ ,]+)?(?:можеш\s+(?:мені\s+)?|чи можеш\s+|can you\s+)?(?:намалюй|намалювати|згенеруй|згенерувати|створи|створити|зроби|зробити|підготуй|draw|generate|create|make)\b[\s,:-]*"
 WANT=r"^(?:я\s+)?(?:хочу(?:\s+(?:побачити|отримати|щоб ти (?:намалював|згенерував|створив)))?|мені\s+(?:потріб\w*|треба)|потріб\w*|треба|i want|i need)\b[\s,:-]*"
-EDIT=r"^(?:тепер\s+|а\s+тепер\s+|ще\s+)?(?:зміни|заміни|поміняй|перефарбуй|додай|прибери|забери|відредагуй|доопрацюй|перероби|виправ|покращ|збільш|зменш|збережи|change|edit|replace|remove|add|improve|recolor)\b"
+EDIT=r"^(?:тепер\s+|а\s+тепер\s+|ще\s+)?(?:зміни|заміни|поміняй|перефарбуй|додай|прибери|забери|відредагуй|доопрацюй|деталізуй|перероби|виправ|покращ|збільш|зменш|збережи|change|edit|replace|remove|add|improve|recolor)\b"
 VISUAL=r"\b(?:облич\w*|волосс\w*|плащ\w*|одяг\w*|костюм\w*|тіл\w*|поз\w*|ракурс\w*|оч[іей]\w*|колір|кольор\w*|фон\w*|тл\w*|зображенн\w*|спрайт\w*|ілюстрац\w*|освітленн\w*|контур\w*|анатом\w*|пропорц\w*|детал\w*|малюн\w*|картин\w*|рук\w*|ног\w*|вух\w*|portrait|art|image|sprite|hair|face|pose|cape|background|color|detail)\b"
 SPRITE=r"\b(?:спрайт\w*|персонаж\w*|ельф\w*|стражниц\w*|стражник\w*|воїн\w*|чарівниц\w*|маг\w*|геро\w*|рицар\w*|лицар\w*|sprite|character|elf|knight|warrior)\b"
 EXPLICIT_SPRITE=r"\b(?:спрайт\w*|2d[ -]?модел\w*|модел\w+\s+персонаж\w*|sprite)\b"
@@ -194,9 +194,11 @@ def route_message(text, has_reference=False, last_kind=None, reference_count=Non
             # An explicitly requested color is palette-only unless materials,
             # shapes or decorations are requested.
             color=target_color(t)
+            if target=="face" and color:
+                return natural("local_choice",last_kind or kind,t,settings)
             if _match(r"\b(?:візерун\w*|орнамент\w*|вишив\w*|матеріал\w*|оксамит\w*|embroider\w*|pattern|velvet|material|texture|length|shape)\b",t):color=None
             return "natural_art",(ArtRequest("auto_local_edit",last_kind or "image",clean_visual_prompt(t),settings,color=color,target=target),)
-        if localized_color:return natural("local_choice",last_kind or kind,t,settings)
+        if localized_color or (_match(r"\b(?:очі|очей|eyes?|iris|зіниц\w*)\b",t) and _match(r"\b(?:колір|перефарбуй|color|colour|recolor)\b",t)):return natural("local_choice",last_kind or kind,t,settings)
     if edit and (has_reference or last_kind):
         # Attachments are the explicit target; otherwise preserve active asset type.
         return natural("edit",kind if has_reference else last_kind,t,settings,reference_role=reference_role)

@@ -219,3 +219,81 @@ class DetailV5Tests(unittest.TestCase):
             a=audit_single_figure(Image.fromarray(arr))
         self.assertEqual(a['reason'],'nonplain_background_texture')
         self.assertGreater(a['background_audit']['texture_fraction'],.08)
+
+class FaceRegionV6Tests(unittest.TestCase):
+    def test_face_region_encloses_ink_excludes_hair_and_costume(self):
+        from art_region import face_mask
+        im=fixture();d=ImageDraw.Draw(im)
+        d.polygon([(96,39),(98,22),(116,15),(140,22),(145,39),(128,31),(111,37)],fill='#d75915')
+        d.line((104,70,137,70),fill='#202020',width=3)
+        d.ellipse((109,42,114,47),fill='#252025');d.ellipse((126,42,131,47),fill='#252025')
+        mask,audit=face_mask(im)
+        self.assertGreater(mask.getpixel((111,44)),0)
+        self.assertEqual(mask.getpixel((118,24)),0)
+        self.assertEqual(mask.getpixel((120,110)),0)
+        self.assertEqual(audit['target'],'face')
+        with self.assertRaises(ValueError):face_mask(Image.new('RGB',im.size,'white'))
+
+    def test_face_ink_guard_and_profile(self):
+        from regional_quality import inspect_face_structure
+        im=Image.new("RGBA",(128,128),"#edc69e");d=ImageDraw.Draw(im)
+        d.ellipse((43,43,53,55),fill='#292026');d.ellipse((75,43,85,55),fill='#292026');d.line((58,77,71,77),fill='#292026',width=3)
+        m=Image.new('L',im.size);ImageDraw.Draw(m).rectangle((24,24,105,105),fill=255)
+        self.assertEqual(inspect_face_structure(im,im,m)['status'],'candidate')
+        self.assertEqual(inspect_face_structure(im,Image.new('RGBA',im.size,'#edc69e'),m)['status'],'rejected')
+        class Engine:
+            last_run={'mode':'mask'}
+            def render(self,prompt,status,**kw):
+                self.prompt=prompt;self.kw=kw
+                return Image.new('RGBA',kw['reference'].size,'#edc69e')
+        with tempfile.TemporaryDirectory() as t:
+            p=Path(t)/'ref.png';im.save(p);e=Engine()
+            _,r=render_local_art(e,'refine face detail',p,Path(t)/'out',mask=m,selection_audit={'target':'face'})
+            self.assertEqual(r['selected_mode'],'original_retained')
+            self.assertEqual(r['regional_profile'],'face_detail_v1')
+            self.assertEqual(e.kw['strength'],.32)
+            self.assertNotIn('fabric weave',e.prompt)
+            self.assertTrue(r['alpha_unchanged'])
+            self.assertEqual(r['changed_pixels'],0)
+
+    def test_face_multiview_coordinate_and_no_torso(self):
+        from art_region import clipseg_mask
+        im=fixture();calls=[]
+        def predict(frame,queries):
+            calls.append(frame.size)
+            result=np.full((4,frame.height,frame.width),.05,np.float32)
+            if len(calls)==1:
+                result[:3,35:55,108:132]=.85
+                result[:3,180:220,100:140]=.99
+            return result
+        mask,a=clipseg_mask(im,'face','test',predict=predict)
+        self.assertEqual(len(calls),3)
+        self.assertGreater(mask.getpixel((120,45)),0)
+        self.assertEqual(mask.getpixel((120,200)),0)
+        self.assertEqual(local_target('Improve the face, preserve hair'),'face')
+
+    def test_sleeve_crops_bound_head_and_lower_body(self):
+        from art_region import clipseg_mask
+        im=fixture();calls=[]
+        def predict(frame,queries):
+            calls.append(frame.size)
+            result=np.full((4,frame.height,frame.width),.05,np.float32)
+            if len(calls)==1:
+                result[:3,103:125,60:85]=.9
+                result[:3,27:55,110:132]=.95
+                result[:3,320:345,100:140]=.99
+            return result
+        mask,a=clipseg_mask(im,'sleeve','test',predict=predict)
+        self.assertEqual(len(calls),4)
+        self.assertGreater(mask.getpixel((70,111)),0)
+        self.assertEqual(mask.getpixel((120,40)),0)
+        self.assertEqual(mask.getpixel((120,330)),0)
+
+    def test_natural_target_face_and_eye_color_requires_selection(self):
+        from natural_art import route_message
+        action,req=route_message("Деталізуй обличчя",False,"image")
+        self.assertEqual(action,"natural_art")
+        self.assertEqual(req[0].intent,"auto_local_edit")
+        self.assertEqual(req[0].target,"face")
+        action,req=route_message("Зміни колір очей на синій",False,"image")
+        self.assertEqual(req[0].intent,"local_choice")

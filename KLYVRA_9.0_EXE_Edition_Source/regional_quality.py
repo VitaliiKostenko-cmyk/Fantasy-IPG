@@ -91,3 +91,26 @@ def inspect_detail(reference,candidate,mask):
         "pixels":n,"reference_highpass_mean":round(base,5),"candidate_highpass_mean":round(actual,5),
         "detail_ratio":round(ratio,5),"highpass_change":round(change,5),"issues":issues,
         "visual_review_required":True}
+
+def inspect_face_structure(reference,candidate,mask):
+    """Reject erased or displaced facial ink; not identity recognition."""
+    interior=np.asarray(mask.convert("L").filter(ImageFilter.MinFilter(3)))>=180
+    def edges(im):
+        g=np.asarray(im.convert('L'),dtype=np.float32)
+        dx=np.abs(g[:,2:]-g[:,:-2]);dy=np.abs(g[2:,:]-g[:-2,:])
+        magnitude=np.zeros(g.shape,np.float32)
+        magnitude[1:-1,1:-1]=np.maximum(dx[1:-1,:],dy[:,1:-1])
+        return (magnitude>=45)&interior
+    a,b=edges(reference),edges(candidate)
+    def near(edge):
+        return np.asarray(Image.fromarray(edge.astype(np.uint8)*255).filter(ImageFilter.MaxFilter(5)))>0
+    n=int(a.sum());m=int(b.sum())
+    if n<20:
+        return {"method":"face_ink_structure_v1","status":"manual_review","reference_edges":n,"issues":["insufficient_reference_ink"]}
+    retained=float((a&near(b)).sum()/n);ratio=m/n
+    issues=[]
+    if retained<.72:issues.append("facial_ink_displaced")
+    if not .65<=ratio<=2.8:issues.append("facial_ink_density_changed")
+    return {"method":"face_ink_structure_v1","status":"rejected" if issues else "candidate",
+            "reference_edges":n,"candidate_edges":m,"retained_edge_fraction":round(retained,4),
+            "edge_density_ratio":round(ratio,4),"issues":issues,"visual_review_required":True}

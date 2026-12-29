@@ -317,7 +317,7 @@ def render_local_art(engine, prompt, reference, root, status=lambda _:None, stop
     from local_engine import open_image, GenerationCancelled
     from studio_refine import selection_mask, context_crop, difference_mask
     from art_options import check_export_memory
-    from regional_quality import palette_guide,inspect_region,inspect_detail,detail_requested
+    from regional_quality import palette_guide,inspect_region,inspect_detail,detail_requested,inspect_face_structure
     source_hash=digest(reference)
     mask_hash=digest(mask) if mask is not None and not isinstance(mask,Image.Image) else None
     src=open_image(reference)
@@ -328,6 +328,9 @@ def render_local_art(engine, prompt, reference, root, status=lambda _:None, stop
     if stop():raise GenerationCancelled('Операцію зупинено.')
     rejected=None;quality={'status':'not_requested'};detail_audit={'status':'not_requested'};chosen_mode='palette' if color is not None else 'sdxl'
     support=local.point(lambda v:255 if v else 0)
+    from art_region import local_target
+    face=((selection_audit or {}).get("target") or local_target(prompt))=="face" and color is None and guide_color is None
+    structure_audit={"status":"not_requested"}
     if color is not None:
         result=palette_guide(crop,local,color)
         generation={'mode':'palette','color':color,'model':None}
@@ -337,23 +340,27 @@ def render_local_art(engine, prompt, reference, root, status=lambda _:None, stop
         status('SDXL: локальна зміна зі збереженням палітри та контурів…')
         detailed=detail_requested(prompt)
         # Higher denoise is opt-in for material detail, not a default for simple recoloring.
-        edge=768 if guide_color or detailed else 512
+        edge=640 if face else (768 if guide_color or detailed else 512)
         scale=min(edge/crop.width,edge/crop.height)
         native=tuple(max(256,min(edge,round(d*scale/64)*64)) for d in crop.size)
         detail_prompt=(', visible subtle fabric weave, refined seam lines, coherent small folds, preserve existing ink contours' if detailed else '')
-        generated=open_image(engine.render(prompt+', preserve original costume shape, coherent matte colors, clean subtle folds'+detail_prompt,
+        suffix=(', same facial features, original eye color, natural expression, crisp eyelash and iris linework, subtle two-tone cel shading, preserve face proportions and original ink contours' if face else ', preserve original costume shape, coherent matte colors, clean subtle folds'+detail_prompt)
+        negative='neon colors, oversaturation, color clipping, multicolored patches, jagged artifacts, incoherent texture'
+        if face:negative+=', asymmetric pupils, distorted eyes, extra eyes, altered expression, photorealistic skin, heavy makeup'
+        generated=open_image(engine.render(prompt+suffix,
            status,reference=guide,mask=local,size=native,seed=seed,
-           strength=(.46 if guide_color else .48) if detailed else (.38 if guide_color else .48),
-           steps=32 if detailed else (26 if guide_color else 24),guidance_scale=5.2 if detailed else 5.0,
-           negative_detail='neon colors, oversaturation, color clipping, multicolored patches, jagged artifacts, incoherent texture',
+           strength=.32 if face else ((.46 if guide_color else .48) if detailed else (.38 if guide_color else .48)),
+           steps=36 if face else (32 if detailed else (26 if guide_color else 24)),guidance_scale=4.8 if face else (5.2 if detailed else 5.0),
+           negative_detail=negative,
            sprite=False,preserve_alpha=True,stop=stop))
         generation=dict(engine.last_run or {})
         if generated.size!=crop.size:raise ValueError('Модель повернула неправильний розмір ділянки.')
         generated.putalpha(crop.getchannel('A'))
         result=Image.composite(generated,crop,support)
         quality=inspect_region(guide,result,local,guide_color)
-        if detailed:detail_audit=inspect_detail(guide,result,local)
-        if quality['status']=='rejected' or detail_audit['status']=='rejected':
+        if face:structure_audit=inspect_face_structure(guide,result,local)
+        if detailed and not face:detail_audit=inspect_detail(guide,result,local)
+        if quality['status']=='rejected' or detail_audit['status']=='rejected' or structure_audit['status']=='rejected':
             rejected=result
             # The color-only fallback is not a completed material edit. Keep
             # rejected SDXL evidence separate; no silent success/overwrite.
@@ -376,7 +383,7 @@ def render_local_art(engine, prompt, reference, root, status=lambda _:None, stop
               'mask_sha256':digest(folder/'mask.png'),'raw_sha256':digest(folder/'image.png'),
               'crop_box':list(box),'changed_pixels':count,'outside_mask_changed_pixels':0,'alpha_unchanged':same_alpha,
               'generation':generation,'selection':selection_audit,'guide_color':guide_color,
-              'selected_mode':chosen_mode,'quality_audit':quality,'detail_audit':detail_audit,'art_review':'pending'}
+              'selected_mode':chosen_mode,'quality_audit':quality,'detail_audit':detail_audit,'face_structure_audit':structure_audit,'regional_profile':'face_detail_v1' if face else 'material_or_general','art_review':'pending'}
         if rejected is not None:
             frame=src.copy();frame.paste(rejected,box[:2]);frame.save(folder/'rejected_sdxl.png')
             info['rejected_sdxl_sha256']=digest(folder/'rejected_sdxl.png')

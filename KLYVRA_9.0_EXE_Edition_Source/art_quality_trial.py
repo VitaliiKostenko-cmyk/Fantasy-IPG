@@ -15,6 +15,7 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--output",required=True)
     p.add_argument("--text-only",action="store_true")
+    p.add_argument("--v6",action="store_true")
     args=p.parse_args()
     root=Path(args.output).resolve()
     root.mkdir(parents=True,exist_ok=True)
@@ -42,7 +43,9 @@ def main():
         return app.art_session.checked()
 
     try:
-        first=send("Draw an anime illustration of an original adult fantasy guard woman, full body, standing three-quarter view, auburn braided hair, brown eyes, navy short shoulder cape, ochre fitted long-sleeved tunic, brown trousers, knee-high leather boots, simple belt, relaxed hands, plain light gray background, clean ink contours, two-tone shadows, 640x960 balanced seed 841")
+        baseline="Draw an anime illustration of an original adult fantasy guard woman, full body, standing three-quarter view, auburn braided hair, brown eyes, navy short shoulder cape, ochre fitted long-sleeved tunic, brown trousers, knee-high leather boots, simple belt, relaxed hands, plain light gray background, clean ink contours, two-tone shadows, 640x960 balanced seed 841"
+        refined="Draw an original adult fantasy guard woman, full body, standing three-quarter view, auburn braids, expressive brown eyes, navy short shoulder cape, ochre fitted tunic with leather seam lines, brown trousers, leather boots, anatomically coherent hands, detailed iris highlights, natural adult proportions, thin expressive ink lines, crisp two-tone cel shading, plain light gray background, 640x960 balanced seed 841"
+        first=send(refined if args.v6 else baseline)
         shutil.copy2(first["path"],root/"01_original.png")
         first_report=json.loads((first["path"].parent/"report.json").read_text())
         (root/"01_generation.json").write_text(json.dumps(first_report,indent=2))

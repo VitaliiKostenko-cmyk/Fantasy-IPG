@@ -485,12 +485,32 @@ class QualityRejected(RuntimeError):
     def __init__(self,message,path=None):
         super().__init__(message); self.path=path
 
+def process_memory():
+    """Process resident/peak memory, independent of VRAM."""
+    result={"rss_mib":None,"peak_rss_mib":None}
+    try:
+        import psutil
+        try:
+            info=psutil.Process().memory_info()
+            result["rss_mib"]=round(info.rss/2**20,2)
+            peak=getattr(info,"peak_wset",None)
+            if peak is not None:result["peak_rss_mib"]=round(peak/2**20,2)
+        except psutil.Error:pass
+    except (ImportError,OSError):pass
+    try:
+        import resource,sys
+        result["peak_rss_mib"]=round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss/(2**20 if sys.platform=="darwin" else 1024),2)
+    except (ImportError,OSError):pass
+    return result
+
 def convert_plain_sdxl_mode(pipe, mode):
-    """Share resident SDXL modules across text/img2img, without reloading weights.
-    Offload hooks, masks and adapters are deliberately excluded by the caller.
+    """Share resident four-channel SDXL modules across text, img2img and inpainting.
+    Offload hooks and adapters are deliberately excluded by the caller.
     """
-    from diffusers import AutoPipelineForText2Image,AutoPipelineForImage2Image
-    cls={"text":AutoPipelineForText2Image,"edit":AutoPipelineForImage2Image}[mode]
+    from diffusers import AutoPipelineForText2Image,AutoPipelineForImage2Image,AutoPipelineForInpainting
+    if getattr(pipe.unet.config,"in_channels",None)!=4:
+        raise ValueError("Only four-channel SDXL can safely share inpainting weights")
+    cls={"text":AutoPipelineForText2Image,"edit":AutoPipelineForImage2Image,"mask":AutoPipelineForInpainting}[mode]
     converted=cls.from_pipe(pipe,add_watermarker=getattr(pipe,"watermark",None) is not None)
     for name in ("unet","vae","text_encoder","text_encoder_2"):
         if getattr(converted,name,None) is not getattr(pipe,name,None):
@@ -690,7 +710,7 @@ class LocalEngine:
         source,old_control,old_ip,policy,cfg=self._key
         if (cfg!=self.config or cfg.family!="sdxl" or cfg.lora or
             old_control or old_ip or controlled or ip or policy not in ("cpu","cuda") or
-            (policy=="cuda" and self._cuda_disabled) or {source,mode}!={"text","edit"}):
+            (policy=="cuda" and self._cuda_disabled) or source==mode or not {source,mode}<={"text","edit","mask"}):
             return False
         try:
             converted=self._mode_converter(self.pipe,mode)
@@ -906,6 +926,7 @@ class LocalEngine:
             raise ValueError("Seed out of range")
         with self.lock:
             self.last_run = None
+            process_before=process_memory()
             # Free incompatible resident weights BEFORE sizing or choosing an offload
             # policy. Measuring while an old pipeline owns most VRAM systematically
             # underestimates the capacity of the next mode/adapter combination.
@@ -1103,6 +1124,7 @@ class LocalEngine:
                 if requested_size is None:self._auto_profile=(budget,level)
                 self.last_run = dict(seed=seed, family=self.config.family, device=policy, size=size,
                                      attempts=i+1, mode=mode, recovery=last_error, steps=settings["num_inference_steps"],
+                                     process_ram={"before":process_before,"after":process_memory()},
                                      vram={"before":memory_before,"after_load":memory_loaded,"after":memory_after,"auto_budget_gib":round(budget,2),
                                            "auto_recovery_level":level,"explicit_size":requested_size is not None,
                                            "idle_cache_trimmed":cache_trimmed,"conditioning_cache_evicted":conditioning_evicted,"proactive_offload":proactive_offload,"explicit_large_frame":large_explicit,"warm_pressure_floor_gib":pressure_floor,"device_lost_released":device_lost,"device_changed_released":device_changed,

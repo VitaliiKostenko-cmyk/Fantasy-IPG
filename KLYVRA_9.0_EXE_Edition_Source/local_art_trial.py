@@ -14,6 +14,7 @@ def main():
     parser.add_argument('--output',required=True,type=Path)
     parser.add_argument('--palette-only',action='store_true')
     parser.add_argument('--clipseg-model',type=Path)
+    parser.add_argument('--face-trial',action='store_true')
     args=parser.parse_args();root=args.output.resolve();root.mkdir(parents=True,exist_ok=True)
     original=args.prior/'01_original.png'
     if digest(original)!=EXPECTED:raise ValueError('Unexpected previous SDXL output hash')
@@ -49,5 +50,21 @@ def main():
             shutil.copy2(folder/'image.png',root/'05_palette_fallback.png')
         (root/'04_sdxl_inpaint.json').write_text(json.dumps(info,indent=2))
         print(json.dumps(info),flush=True)
+        if args.face_trial:
+            with Image.open(original) as src:
+                face,face_audit=propose_mask(src,'face',args.clipseg_model)
+                face.save(root/'06_face_mask.png')
+            folder,report=render_local_art(engine,'refine the same adult medieval traveler face, detailed brown eyes, neat iris highlights, clear nose and mouth, clean 2D cel shading',
+                         original,root/'face_inpaint',lambda s:print(s,flush=True),mask=root/'06_face_mask.png',seed=757,selection_audit=face_audit)
+            assert report['generation']['mode']=='mask' and report['generation']['denoising_trace']
+            assert report['generation']['timing']['pipeline_reused']
+            assert report['outside_mask_changed_pixels']==0 and report['alpha_unchanged']
+            if report['selected_mode']=='sdxl':
+                shutil.copy2(folder/'image.png',root/'07_face_sdxl.png')
+            else:
+                shutil.copy2(folder/'rejected_sdxl.png',root/'07_face_rejected.png')
+                shutil.copy2(folder/'image.png',root/'08_face_original_retained.png')
+            (root/'07_face_sdxl.json').write_text(json.dumps(report,indent=2))
+            print(json.dumps(report),flush=True)
     finally:engine.release()
 if __name__=='__main__':main()
